@@ -25,6 +25,14 @@ CONTEXT_SEC = 2                           # contexto extra em cada lado do bloco
 ANCHOR_MARGIN_SEC = 0.5                   # a marcação do usuário costuma vir um pouco atrasada
 MODEL_DIR = PROJECT_ROOT / "models" / "mms_fa"
 
+# Voz ativa (para corrigir palavras que o modelo chutou e acompanhar notas longas).
+ACTIVITY_BELOW_PEAK_DB = 25   # "voz ativa" = até 25 dB abaixo do pico (mesmo critério de lyrics.vocal_activity)
+ACTIVITY_FILL_SEC = 0.25      # buracos mais curtos que isto (respiração, consoante) contam como voz
+MIN_SILENCE_SEC = 1.0         # silêncio que separa dois trechos cantados
+LOW_SCORE = 0.1               # confiança abaixo disto: o modelo não reconheceu a palavra, a posição é um chute
+MAX_HOLD_SEC = 3.0            # quanto a última palavra da linha pode se estender acompanhando a voz
+HOLD_GAP_SEC = 0.5            # numa nota longa, quedas de volume mais curtas que isto não a encerram
+
 _EXTRA_LATIN = str.maketrans({"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "đ": "d", "ł": "l", "þ": "th", "ð": "d"})
 _APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "`": "'", "´": "'"})
 
@@ -48,9 +56,17 @@ def normalize_word(word: str) -> str:
 
 
 def build_windows(n_lines: int, anchors: dict[int, float] | None, duration: float,
-                  margin: float = ANCHOR_MARGIN_SEC) -> list[Window]:
-    """Divide a música em janelas de alinhamento a partir das âncoras {linha: início em s}."""
+                  margin: float = ANCHOR_MARGIN_SEC, ends: dict[int, float] | None = None) -> list[Window]:
+    """Divide a música em janelas de alinhamento a partir das âncoras {linha: início em s}.
+
+    ends = {linha: fim em s} (opcional, só em linhas com âncora): fecha a janela da linha ali,
+    em vez de no início da próxima marcação. As linhas seguintes, sem marcação, ficam com o resto.
+    """
     points = sorted((anchors or {}).items())
+    ends = ends or {}
+    for idx in sorted(ends):
+        if idx not in (anchors or {}):
+            raise ValueError(f"A linha {idx + 1} tem marcação de fim, mas não de início.")
     for idx, t in points:
         if not 0 <= idx < n_lines:
             raise ValueError(f"Marcação para a linha {idx + 1}, mas a letra tem {n_lines} linhas.")
@@ -70,8 +86,83 @@ def build_windows(n_lines: int, anchors: dict[int, float] | None, duration: floa
         windows.append(Window(0, first_anchor_line, 0.0, first_anchor_time))
     for k, (idx, t) in enumerate(points):
         next_idx, next_t = points[k + 1] if k + 1 < len(points) else (n_lines, duration)
-        windows.append(Window(idx, next_idx, max(0.0, t - margin), next_t))
+        if idx not in ends:
+            windows.append(Window(idx, next_idx, max(0.0, t - margin), next_t))
+            continue
+        end = ends[idx]
+        if not t < end <= next_t:
+            raise ValueError(
+                f"O fim da linha {idx + 1} ({end:.2f}s) precisa ficar depois do início dela ({t:.2f}s) "
+                f"e antes da próxima marcação ({next_t:.2f}s)."
+            )
+        # Sem margem no fim: a tecla é solta com atraso, depois do fim real da voz.
+        windows.append(Window(idx, idx + 1, max(0.0, t - margin), end))
+        if idx + 1 < next_idx:
+            windows.append(Window(idx + 1, next_idx, end, next_t))
     return windows
+
+
+# ---------- Voz ativa ----------
+
+def _runs(mask: np.ndarray) -> list[tuple[int, int, bool]]:
+    """Trechos contínuos de uma máscara: (início, fim exclusivo, valor)."""
+    if not len(mask):
+        return []
+    edges = np.flatnonzero(np.diff(mask.astype(np.int8))) + 1
+    starts = np.concatenate([[0], edges])
+    stops = np.concatenate([edges, [len(mask)]])
+    return [(int(s), int(e), bool(mask[s])) for s, e in zip(starts, stops)]
+
+
+def _frames(seconds: float) -> int:
+    return max(1, int(round(seconds / FRAME_SEC)))
+
+
+@dataclass
+class VoiceActivity:
+    """Onde há voz na faixa vocal, 1 valor por quadro de emissão (20 ms)."""
+    active: np.ndarray
+
+    @classmethod
+    def from_wav(cls, wav: torch.Tensor, n_frames: int,
+                 below_peak_db: float = ACTIVITY_BELOW_PEAK_DB) -> VoiceActivity:
+        mono = wav[0].numpy().astype(np.float64)
+        usable = len(mono) // FRAME_SAMPLES * FRAME_SAMPLES
+        db = 20 * np.log10(np.sqrt((mono[:usable].reshape(-1, FRAME_SAMPLES) ** 2).mean(axis=1)) + 1e-12)
+        active = np.zeros(n_frames, dtype=bool)
+        if len(db):
+            m = min(n_frames, len(db))
+            active[:m] = (db > np.percentile(db, 95) - below_peak_db)[:m]
+        # Preenche buracos curtos entre trechos de voz.
+        gap = _frames(ACTIVITY_FILL_SEC)
+        for s, e, value in _runs(active):
+            if not value and s > 0 and e < len(active) and e - s < gap:
+                active[s:e] = True
+        return cls(active)
+
+    def _frame(self, t: float) -> int:
+        return min(max(int(round(t / FRAME_SEC)), 0), len(self.active))
+
+    def has_silence(self, t0: float, t1: float, min_sec: float = MIN_SILENCE_SEC) -> bool:
+        """Existe um silêncio de pelo menos min_sec entre t0 e t1?"""
+        need = _frames(min_sec)
+        return any(not v and e - s >= need for s, e, v in _runs(self.active[self._frame(t0): self._frame(t1)]))
+
+    def voice_end(self, t: float, min_sec: float = MIN_SILENCE_SEC) -> float:
+        """Onde começa o primeiro silêncio de pelo menos min_sec a partir de t (t, se já está em silêncio)."""
+        f, need = self._frame(t), _frames(min_sec)
+        for s, e, v in _runs(self.active[f:]):
+            if not v and e - s >= need:
+                return (f + s) * FRAME_SEC
+        return len(self.active) * FRAME_SEC
+
+    def voice_start(self, t: float, min_sec: float = MIN_SILENCE_SEC) -> float:
+        """Onde termina o último silêncio de pelo menos min_sec antes de t."""
+        need = _frames(min_sec)
+        for s, e, v in reversed(_runs(self.active[: self._frame(t)])):
+            if not v and e - s >= need:
+                return e * FRAME_SEC
+        return 0.0
 
 
 def load_audio_16k(path: str | Path) -> torch.Tensor:
@@ -200,45 +291,124 @@ def _distribute(words: list[str], start: float, end: float) -> list[Word]:
     return [Word(w, start + i * step, start + (i + 1) * step, 0.0) for i, w in enumerate(words)]
 
 
+def _align_span(words: list[str], emission: torch.Tensor, start: float, end: float,
+                dictionary: dict[str, int]) -> list[Word]:
+    """Alinha uma sequência de palavras dentro do trecho [start, end] (segundos)."""
+    f0 = int(round(start / FRAME_SEC))
+    f1 = max(f0, int(round(end / FRAME_SEC)))
+    normalized = [normalize_word(w) for w in words]
+    alignable = [i for i, n in enumerate(normalized) if n]
+    aligned = align_window(
+        emission[f0:f1],
+        [[dictionary[c] for c in normalized[i]] for i in alignable],
+        dictionary["*"],
+    )
+    if aligned is None:
+        return _distribute(words, start, end)
+    timed: dict[int, Word] = {
+        i: Word(words[i], (f0 + s) * FRAME_SEC, (f0 + e) * FRAME_SEC, score)
+        for i, (s, e, score) in zip(alignable, aligned)
+    }
+    result, cursor = [], start
+    for i, text in enumerate(words):
+        # Palavras sem letras alinháveis (ex.: "2", "—") ficam com duração zero no ponto atual.
+        word = timed.get(i) or Word(text, cursor, cursor, None)
+        result.append(word)
+        cursor = word.end
+    return result
+
+
+def _mean_score(words: list[Word]) -> float:
+    scores = [w.score for w in words if w.score is not None]
+    return float(np.mean(scores)) if scores else 0.0
+
+
+def _split_at_silences(words: list[Word], activity: VoiceActivity) -> list[list[Word]]:
+    """Agrupa as palavras de uma linha em blocos separados por silêncios longos."""
+    groups = [[words[0]]]
+    for prev, word in zip(words, words[1:]):
+        if activity.has_silence(prev.end, word.start):
+            groups.append([])
+        groups[-1].append(word)
+    return groups
+
+
+def _reattach_stray_words(result: list[Line], emission: torch.Tensor, dictionary: dict[str, int],
+                          activity: VoiceActivity, anchors: dict[int, float], ends: dict[int, float],
+                          duration: float) -> None:
+    """Realinha linhas em que o modelo jogou palavras para o outro lado de um silêncio.
+
+    Acontece com vogais arrastadas ("oh yeeeah"): o modelo não reconhece a palavra e a empurra
+    para o fim da janela, colada na linha seguinte, ou a estica por cima de um silêncio. Se a
+    linha está partida por um silêncio e os pedaços isolados têm confiança baixa, a linha inteira
+    é alinhada de novo só dentro do trecho de voz do pedaço principal.
+    """
+    for n, line in enumerate(result):
+        groups = _split_at_silences(line.words, activity)
+        if len(groups) < 2:
+            continue
+        if n in anchors:
+            main = 0  # a marcação confirma onde a linha começa
+        else:
+            # O pedaço com mais palavras (empate: o primeiro, como em "Oh | yeah"), a não ser que
+            # outro tenha sido claramente reconhecido e ele não.
+            main = max(range(len(groups)), key=lambda k: (len(groups[k]), -k))
+            best = max(range(len(groups)), key=lambda k: _mean_score(groups[k]))
+            if _mean_score(groups[main]) < LOW_SCORE and _mean_score(groups[best]) >= 2 * LOW_SCORE:
+                main = best
+        if any(_mean_score(g) >= LOW_SCORE for k, g in enumerate(groups) if k != main):
+            continue  # o modelo reconheceu as duas partes: é uma pausa de verdade no meio da linha
+
+        start = activity.voice_start(groups[main][0].start)
+        end = activity.voice_end(groups[main][-1].end)
+        start = max(start, result[n - 1].end if n else 0.0, anchors[n] - ANCHOR_MARGIN_SEC if n in anchors else 0.0)
+        end = min(end, result[n + 1].start if n + 1 < len(result) else duration, ends.get(n, duration))
+        if end - start < FRAME_SEC:
+            continue
+        line.words = _align_span([w.text for w in line.words], emission, start, end, dictionary)
+
+
+def _follow_held_notes(result: list[Line], activity: VoiceActivity | None, ends: dict[int, float],
+                       duration: float) -> None:
+    """Estende a última palavra de cada linha enquanto a voz continua (nota longa), ou até o fim marcado.
+
+    O modelo marca o fim da palavra quando para de reconhecer as letras, bem antes do fim de uma
+    vogal sustentada; sem isto, o preenchimento do karaokê termina antes da voz.
+    """
+    for n, line in enumerate(result):
+        last = line.words[-1]
+        next_start = result[n + 1].start if n + 1 < len(result) else duration
+        if n in ends:
+            target = ends[n]
+        elif activity is not None:
+            target = min(activity.voice_end(last.end, min_sec=HOLD_GAP_SEC), last.end + MAX_HOLD_SEC)
+        else:
+            continue
+        last.end = max(last.end, min(target, next_start))
+
+
 def align_lines_to_emission(lines: list[str], emission: torch.Tensor, dictionary: dict[str, int],
-                            anchors: dict[int, float] | None = None) -> list[Line]:
+                            anchors: dict[int, float] | None = None, ends: dict[int, float] | None = None,
+                            activity: VoiceActivity | None = None) -> list[Line]:
+    """Alinha as linhas. Com `activity`, corrige palavras chutadas e acompanha notas longas."""
     duration = emission.shape[0] * FRAME_SEC
-    star = dictionary["*"]
+    anchors, ends = anchors or {}, ends or {}
     result: list[Line] = []
 
-    for window in build_windows(len(lines), anchors, duration):
-        f0 = int(round(window.start / FRAME_SEC))
-        f1 = max(f0, int(round(window.end / FRAME_SEC)))
+    for window in build_windows(len(lines), anchors, duration, ends=ends):
         window_lines = [line.split() for line in lines[window.first_line: window.end_line]]
-        flat = [w for line in window_lines for w in line]
-        normalized = [normalize_word(w) for w in flat]
-        alignable = [i for i, n in enumerate(normalized) if n]
-
-        aligned = align_window(
-            emission[f0:f1],
-            [[dictionary[c] for c in normalized[i]] for i in alignable],
-            star,
-        )
-        if aligned is None:
-            words = _distribute(flat, window.start, window.end)
-        else:
-            timed: dict[int, Word] = {
-                i: Word(flat[i], (f0 + s) * FRAME_SEC, (f0 + e) * FRAME_SEC, score)
-                for i, (s, e, score) in zip(alignable, aligned)
-            }
-            words, cursor = [], window.start
-            for i, text in enumerate(flat):
-                # Palavras sem letras alinháveis (ex.: "2", "—") ficam com duração zero no ponto atual.
-                word = timed.get(i) or Word(text, cursor, cursor, None)
-                words.append(word)
-                cursor = word.end
-
+        words = _align_span([w for line in window_lines for w in line], emission,
+                            window.start, window.end, dictionary)
         k = 0
         for line_words in window_lines:
             result.append(Line(words[k: k + len(line_words)]))
             k += len(line_words)
 
     _make_monotonic(result)
+    if activity is not None:
+        _reattach_stray_words(result, emission, dictionary, activity, anchors, ends, duration)
+        _make_monotonic(result)
+    _follow_held_notes(result, activity, ends, duration)
     return result
 
 
@@ -252,14 +422,19 @@ def _make_monotonic(lines: list[Line]) -> None:
             previous_end = word.end
 
 
-def align_lyrics(vocals_path: str | Path, lines: list[str],
-                 anchors: dict[int, float] | None = None) -> list[Line]:
-    """Alinha as linhas da letra com a voz separada. anchors = {índice da linha: início em s}."""
+def align_lyrics(vocals_path: str | Path, lines: list[str], anchors: dict[int, float] | None = None,
+                 ends: dict[int, float] | None = None) -> list[Line]:
+    """Alinha as linhas da letra com a voz separada.
+
+    anchors = {índice da linha: início em s}; ends = {índice da linha: fim em s} (opcional).
+    """
     if not lines:
         raise ValueError("A letra está vazia.")
     if any(not line.split() for line in lines):
         # Linhas vazias deslocariam os índices das âncoras; clean_lyrics() já as remove.
         raise ValueError("A letra não pode ter linhas vazias; use clean_lyrics() antes.")
     model, dictionary = _get_model()
-    emission = compute_emission(model, load_audio_16k(vocals_path))
-    return align_lines_to_emission(lines, emission, dictionary, anchors)
+    wav = load_audio_16k(vocals_path)
+    emission = compute_emission(model, wav)
+    activity = VoiceActivity.from_wav(wav, emission.shape[0])
+    return align_lines_to_emission(lines, emission, dictionary, anchors, ends, activity)

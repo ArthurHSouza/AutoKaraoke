@@ -174,6 +174,30 @@ Desenho original:
 - As marcações vão para uma tabela editável (`gr.Dataframe`: linha, início) para ajustes finos, e daí para o alinhamento com âncoras.
 - Linhas com confiança baixa ficam destacadas na tabela, para o usuário conferir.
 
+### 2.2 Vogais arrastadas e fim de linha (10/11/2026)
+
+Problema, visto em "Man You're Wrong" (Demob Happy): o MMS foi treinado com fala lida e não reconhece vogais sustentadas ("oh yeeeah"). A palavra fica com confiança ~0,01, e o Viterbi a empurra para o fim da janela.
+- **Exemplo:** o "yeah" da linha "Oh yeah", cantado em 49–51 s, foi parar em 70,3 s, colado na linha seguinte, depois de 19 s de silêncio total na voz.
+- **Por que as marcações não ajudavam:** a janela vai até a próxima marcação e inclui o silêncio.
+
+O que foi feito (`alignment.py`):
+- **Voz ativa por quadro de 20 ms** (`VoiceActivity`): o mesmo critério de `vocal_activity` (até 25 dB abaixo do pico), com buracos de até 0,25 s preenchidos.
+- **Palavras soltas** (`_reattach_stray_words`): se uma linha fica partida por um silêncio de 1 s ou mais e os pedaços isolados têm confiança abaixo de 0,1, a linha inteira é realinhada só dentro do trecho de voz do pedaço principal.
+  - Pedaço principal: com marcação, o primeiro. Sem marcação, o que tem mais palavras (empate: o primeiro), a não ser que outro tenha sido claramente reconhecido.
+  - Pausas reais no meio da linha, com as duas partes reconhecidas, não mudam.
+- **Notas longas** (`_follow_held_notes`): a última palavra da linha se estende enquanto a voz continua (quedas de até 0,5 s não a encerram), até 3 s a mais e nunca além do início da linha seguinte.
+- **Fim de linha marcado** (sincronização assistida): segurar o `Enter` marca o fim ao soltar.
+  - A janela da linha termina ali, sem margem, porque a tecla é solta com atraso.
+  - As linhas seguintes sem marcação ficam com o resto da janela.
+  - A última palavra vai até o fim marcado.
+- **Espaço** agora só toca e pausa. Antes ele também marcava, e às vezes pausava sem querer, quando o foco estava no player.
+
+Resultado (sem marcações, mesma emissão):
+- "Oh yeah" (linha 6): "yeah" foi de 70,32 s para 49,34–50,76 s.
+- A segunda ocorrência (linha 27): de 168,36 s para 163,16–165,72 s.
+- Nas outras linhas das três músicas, só mudaram as que estavam partidas por silêncio, e todas ficaram contínuas.
+- O final de "Man You're Wrong" (257–282 s) é canto contínuo com linhas idênticas: ali o volume não ajuda, só as marcações.
+
 ### 3. Legenda ASS (`subtitles.py`) ✅
 
 O que foi implementado:

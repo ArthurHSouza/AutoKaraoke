@@ -7,6 +7,9 @@ import torch
 
 from autokaraoke.alignment import (
     FRAME_SEC,
+    MAX_HOLD_SEC,
+    SAMPLE_RATE,
+    VoiceActivity,
     Window,
     _make_monotonic,
     align_lines_to_emission,
@@ -168,3 +171,98 @@ def test_make_monotonic():
     b = lines[1].words[0]
     assert (b.start, b.end) == (2.0, 2.0)
     assert lines[1].words[1].start == 3.0
+
+
+# ---------- Fim de linha marcado e voz ativa ----------
+
+def test_build_windows_with_line_end():
+    # A linha 0 termina em 15 s; a linha 1 (sem marcação) fica com o resto até a próxima marcação.
+    assert build_windows(4, {0: 10.0, 2: 50.0}, 100.0, margin=0.5, ends={0: 15.0}) == [
+        Window(0, 1, 9.5, 15.0), Window(1, 2, 15.0, 50.0), Window(2, 4, 49.5, 100.0),
+    ]
+    assert build_windows(2, {0: 10.0, 1: 20.0}, 100.0, margin=0.5, ends={1: 30.0}) == [
+        Window(0, 1, 9.5, 20.0), Window(1, 2, 19.5, 30.0),
+    ]
+
+
+@pytest.mark.parametrize("ends, message", [
+    ({1: 30.0}, "fim, mas não de início"),
+    ({0: 60.0}, "antes da próxima marcação"),
+    ({0: 9.0}, "depois do início"),
+])
+def test_build_windows_invalid_line_end(ends, message):
+    with pytest.raises(ValueError, match=message):
+        build_windows(3, {0: 10.0, 2: 50.0}, 100.0, ends=ends)
+
+
+def activity(n_frames: int, voiced: list[tuple[float, float]]) -> VoiceActivity:
+    active = np.zeros(n_frames, dtype=bool)
+    for start, end in voiced:
+        active[round(start / FRAME_SEC): round(end / FRAME_SEC)] = True
+    return VoiceActivity(active)
+
+
+def test_voice_activity_from_wav():
+    # Voz 0–1 s, queda de 0,1 s (preenchida), voz até 2,1 s, silêncio de 2 s, voz 4,1–5,1 s.
+    t = np.arange(int(5.1 * SAMPLE_RATE)) / SAMPLE_RATE
+    wave = 0.5 * np.sin(2 * np.pi * 220 * t)
+    wave[(t >= 1.0) & (t < 1.1)] = 0
+    wave[(t >= 2.1) & (t < 4.1)] = 0
+    va = VoiceActivity.from_wav(torch.from_numpy(wave[None].astype(np.float32)), int(5.1 / FRAME_SEC))
+    assert not va.has_silence(0.5, 1.5)
+    assert va.has_silence(2.0, 4.2)
+    assert va.voice_end(0.5) == pytest.approx(2.1, abs=0.03)
+    assert va.voice_start(4.5) == pytest.approx(4.1, abs=0.03)
+    assert va.voice_end(3.0) == pytest.approx(3.0, abs=0.03)  # já em silêncio
+
+
+def emission_with_weak(n_frames: int, strong: dict[int, str], weak: dict[int, str], weak_prob=0.05) -> torch.Tensor:
+    """Como synthetic_emission, mas com tokens "fracos" (mal reconhecidos, como uma vogal arrastada)."""
+    probs = torch.full((n_frames, len(DICT)), 1e-4)
+    probs[:, DICT["-"]] = 0.6
+    probs[:, DICT["*"]] = 0.4
+    for frame, char in weak.items():
+        probs[frame, DICT[char]] = weak_prob
+    for frame, char in strong.items():
+        probs[frame] = 1e-4
+        probs[frame, DICT[char]] = 1.0
+    return (probs / probs.sum(1, keepdim=True)).log()
+
+
+def test_stray_word_is_brought_back_to_its_line():
+    # "a b": "a" em 1 s, com voz até 3 s; o "b" não é reconhecido ali, só aparece fraco em 9,9 s,
+    # colado na linha seguinte ("c", 10 s), depois de 7 s de silêncio.
+    emission = emission_with_weak(600, strong={50: "a", 500: "c"}, weak={495: "b"})
+    voice = activity(600, [(0.8, 3.0), (9.8, 11.0)])
+    before = align_lines_to_emission(["a b", "c"], emission, DICT)
+    assert before[0].words[1].start == pytest.approx(9.9)
+    after = align_lines_to_emission(["a b", "c"], emission, DICT, activity=voice)
+    a, b = after[0].words
+    assert a.start == pytest.approx(1.0) and 1.0 < b.start < 3.0 and b.end <= 3.0
+    assert after[1].words[0].start == pytest.approx(10.0)
+
+
+def test_real_pause_inside_a_line_is_kept():
+    # As duas palavras foram bem reconhecidas: o silêncio entre elas é real.
+    emission = synthetic_emission(600, {50: "a", 250: "b", 500: "c"})
+    voice = activity(600, [(0.8, 1.5), (4.8, 5.5), (9.8, 11.0)])
+    lines = align_lines_to_emission(["a b", "c"], emission, DICT, activity=voice)
+    assert lines[0].words[1].start == pytest.approx(5.0)
+
+
+def test_held_note_extends_last_word():
+    emission = synthetic_emission(600, {50: "a", 500: "c"})
+    held = align_lines_to_emission(["a", "c"], emission, DICT, activity=activity(600, [(0.9, 3.0), (9.9, 11)]))
+    assert held[0].words[0].end == pytest.approx(3.0)
+    # Limitada a MAX_HOLD_SEC e ao início da linha seguinte.
+    long = align_lines_to_emission(["a", "c"], emission, DICT, activity=activity(600, [(0.9, 11)]))
+    assert long[0].words[0].end == pytest.approx(1.02 + MAX_HOLD_SEC)
+    close = synthetic_emission(600, {50: "a", 100: "c"})
+    capped = align_lines_to_emission(["a", "c"], close, DICT, activity=activity(600, [(0.9, 11)]))
+    assert capped[0].words[0].end == pytest.approx(2.0)
+
+
+def test_marked_line_end_extends_last_word():
+    emission = synthetic_emission(600, {50: "a", 500: "c"})
+    lines = align_lines_to_emission(["a", "c"], emission, DICT, anchors={0: 0.9, 1: 9.9}, ends={0: 4.0})
+    assert lines[0].words[0].end == pytest.approx(4.0)

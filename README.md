@@ -106,16 +106,23 @@ Detalhes:
    | Tecla | Ação |
    |---|---|
    | `Enter` | **marca o início da linha atual** (se a música estiver pausada, começa a tocar) |
+   | segurar `Enter` | marca o início ao apertar e **o fim da linha ao soltar** |
    | `Espaço` | toca ou pausa a música |
    | `Backspace` | desfaz a última marcação |
    | `←` / `→` | volta ou avança 3 s |
    | `Esc` | pausa |
    | clique numa linha | volta para 2 s antes dela, para remarcar |
 
-4. Se precisar, ajuste os tempos na tabela. Ela aceita `83.5` ou `1:23.5`.
+4. Se precisar, ajuste os tempos na tabela (colunas **Início** e **Fim**). Ela aceita `83.5` ou `1:23.5`.
 5. Clique em **Gerar karaokê com as marcações**.
 
 Dá para marcar só algumas linhas, como o início de cada estrofe. O programa encaixa as palavras entre as marcações. Quanto mais linhas marcadas, mais preciso fica.
+
+**Marcar o fim da linha** (segurando o `Enter` enquanto ela é cantada) é opcional e ajuda em dois casos:
+- **vogais arrastadas**, como um "oh yeeeah": o programa não reconhece bem a palavra esticada, e o fim marcado diz até onde ela vai;
+- **antes de uma pausa ou de um trecho instrumental**: sem o fim, a linha é procurada até a próxima marcação, e uma palavra difícil pode acabar do outro lado da pausa.
+
+Mesmo sem marcar o fim, o programa usa o volume da voz separada para trazer de volta palavras que caíram no silêncio e para estender a última palavra da linha enquanto a voz continua soando.
 
 ### Aba "Armazenamento"
 
@@ -170,7 +177,7 @@ Medido numa RTX 5060 Ti com músicas de 3 a 4 minutos:
 .venv/bin/python -m pytest
 ```
 
-São 184 testes, rápidos (cerca de 8 s), e nenhum usa os modelos de IA. Alguns usam o FFmpeg e o libass de verdade para conferir o vídeo e o desenho da legenda.
+São 197 testes, rápidos (cerca de 8 s), e nenhum usa os modelos de IA. Alguns usam o FFmpeg e o libass de verdade para conferir o vídeo e o desenho da legenda.
 
 ## Estrutura do código
 

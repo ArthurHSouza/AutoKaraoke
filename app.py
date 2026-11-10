@@ -49,12 +49,14 @@ def preview(bg, text, highlight, outline_color, outline_width, font_size, resolu
 
 
 def describe(result: pipeline.KaraokeResult, seconds: float, n_anchors: int = 0,
-             provided_stems: bool = False) -> str:
+             provided_stems: bool = False, n_ends: int = 0) -> str:
     timed = result.lyrics
     if timed.mode == "alignment":
         source = "letra colada, sincronizada com a voz"
         if n_anchors:
             source += f" a partir de {n_anchors} marcações"
+            if n_ends:
+                source += f" ({n_ends} com fim)"
     else:
         lang = LANGUAGE_NAMES.get(timed.language or "", timed.language or "?")
         certainty = f", {timed.language_prob:.0%} de certeza" if timed.language_prob is not None else ""
@@ -83,15 +85,18 @@ def switch_source(mode):
     return gr.update(visible=mode != "stems"), gr.update(visible=mode == "stems")
 
 
-def _run(source: pipeline.AudioSource, opts: KaraokeOptions, anchors: dict[int, float] | None, progress):
+def _run(source: pipeline.AudioSource, opts: KaraokeOptions, anchors: dict[int, float] | None, progress,
+         ends: dict[int, float] | None = None):
     started = time.monotonic()
     try:
-        result = pipeline.run(source, opts, anchors=anchors, progress=lambda f, desc: progress(f, desc=desc))
+        result = pipeline.run(source, opts, anchors=anchors, ends=ends or None,
+                              progress=lambda f, desc: progress(f, desc=desc))
     except (ValueError, RuntimeError) as e:
         raise gr.Error(str(e)) from None
     if result.lyrics.warning:
         gr.Warning(result.lyrics.warning)
-    summary = describe(result, time.monotonic() - started, len(anchors or {}), source.provided_stems)
+    summary = describe(result, time.monotonic() - started, len(anchors or {}), source.provided_stems,
+                       len(ends or {}))
     return summary, str(result.video), [str(result.video), str(result.subtitles)]
 
 
@@ -119,8 +124,8 @@ def load_sync(mode, audio, vocals, instrumental, lyrics):
 
 
 def on_marks(loaded, evt: gr.EventData):
-    marks = (getattr(evt, "_data", None) or {}).get("marks", {})
-    return sync_ui.rows_from_marks((loaded or {}).get("lines", []), marks)
+    data = getattr(evt, "_data", None) or {}
+    return sync_ui.rows_from_marks((loaded or {}).get("lines", []), data.get("marks", {}), data.get("ends", {}))
 
 
 def generate_synced(mode, audio, vocals, instrumental, bg, text, highlight, outline_color, outline_width, font_size, lyrics,
@@ -131,14 +136,14 @@ def generate_synced(mode, audio, vocals, instrumental, bg, text, highlight, outl
     if source.key() != loaded["source"] or clean_lyrics(lyrics or "") != loaded["lines"]:
         raise gr.Error("A música ou a letra mudou depois de carregar. Clique em “Carregar letra e música” de novo.")
     try:
-        anchors = sync_ui.anchors_from_rows(table or [])
+        anchors, ends = sync_ui.marks_from_rows(table or [])
     except ValueError as e:
         raise gr.Error(str(e)) from None
     if not anchors:
         raise gr.Error("Marque o início de pelo menos uma linha (de preferência de todas).")
     opts = make_options(bg, text, highlight, outline_color, outline_width, font_size, lyrics, language, resolution,
                         title, artist)
-    return _run(source, opts, anchors, progress)
+    return _run(source, opts, anchors, progress, ends)
 
 
 # ---------- Armazenamento ----------
@@ -227,7 +232,8 @@ with gr.Blocks(title="AutoKaraoke", analytics_enabled=False, delete_cache=(3600,
                 with gr.Tab("Sincronização assistida"):
                     gr.Markdown(
                         "Para músicas em que a sincronização automática erra. Envie a música e cole a letra "
-                        "na aba **Gerar**, carregue aqui e marque o início das linhas ouvindo a música. "
+                        "na aba **Gerar**, carregue aqui e marque o início das linhas ouvindo a música "
+                        "(segurando o Enter até o fim da linha, marca também onde ela termina). "
                         "O programa encaixa as palavras dentro de cada linha. Pode marcar só algumas linhas "
                         "(por exemplo, o início de cada estrofe), mas quanto mais, melhor."
                     )
@@ -237,8 +243,8 @@ with gr.Blocks(title="AutoKaraoke", analytics_enabled=False, delete_cache=(3600,
                         js_on_load=sync_ui.JS_ON_LOAD, padding=False,
                     )
                     table = gr.Dataframe(
-                        headers=sync_ui.HEADERS, datatype=["number", "str", "str"], type="array",
-                        interactive=True, static_columns=[0, 2], wrap=True, max_height=320,
+                        headers=sync_ui.HEADERS, datatype=["number", "str", "str", "str"], type="array",
+                        interactive=True, static_columns=[0, 3], wrap=True, max_height=320,
                         label="Marcações (ajuste os tempos se precisar: 83.5 ou 1:23.5)",
                     )
                     sync_button = gr.Button("Gerar karaokê com as marcações", variant="primary")

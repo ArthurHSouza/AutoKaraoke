@@ -163,6 +163,8 @@ def test_cache_key_changes_with_inputs():
     assert base != _cache_key(["a"], "en", None)
     assert base != _cache_key(["a"], None, {0: 1.0})
     assert base != _cache_key(["a"], None, None, ["/x/vocals.wav", 10, 1])
+    marked = _cache_key(["a"], None, {0: 1.0})
+    assert marked != _cache_key(["a"], None, {0: 1.0}, ends={0: 3.0})
 
 
 def test_get_timed_lyrics_cache_separates_audio_files(tmp_path, monkeypatch):
@@ -191,7 +193,7 @@ def test_get_timed_lyrics_transcription_result(tmp_path, monkeypatch):
 def test_get_timed_lyrics_uses_cache(tmp_path, monkeypatch):
     calls = []
 
-    def fake_align(vocals, lines, anchors):
+    def fake_align(vocals, lines, anchors, ends=None):
         calls.append((lines, anchors))
         return [Line([Word(w, i, i + 0.5, 1.0) for i, w in enumerate(l.split())]) for l in lines]
 

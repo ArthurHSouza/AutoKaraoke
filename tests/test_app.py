@@ -35,8 +35,8 @@ def check_options(opts):
 def captured(monkeypatch):
     seen = {}
 
-    def fake_run(source, opts, anchors=None, progress=None):
-        seen.update(source=source, opts=opts, anchors=anchors)
+    def fake_run(source, opts, anchors=None, progress=None, ends=None):
+        seen.update(source=source, opts=opts, anchors=anchors, ends=ends)
         raise ValueError("parar aqui")  # vira gr.Error: não precisa gerar vídeo
 
     monkeypatch.setattr(app.pipeline, "run", fake_run)
@@ -55,11 +55,11 @@ def test_generate_synced_receives_every_field_in_order(song, captured):
     values = field_values(song)
     source = app.pipeline.AudioSource.from_inputs("mix", song)
     loaded = {"source": source.key(), "lines": clean_lyrics("la la la")}
-    table = [[1, "0:01.50", "la la la"]]
+    table = [[1, "0:01.50", "0:03", "la la la"]]
     with pytest.raises(gr.Error, match="parar aqui"):
         app.generate_synced(*[values[c] for c in app.common_inputs], table, loaded, progress=lambda *a, **k: None)
     check_options(captured["opts"])
-    assert captured["anchors"] == {0: 1.5}
+    assert captured["anchors"] == {0: 1.5} and captured["ends"] == {0: 3.0}
 
 
 def test_preview_receives_style_fields_in_order(song, monkeypatch):

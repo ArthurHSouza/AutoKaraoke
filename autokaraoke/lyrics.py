@@ -20,7 +20,7 @@ from .timing import Line, Word, lines_from_json, lines_to_json
 
 WHISPER_MODEL = "large-v3"
 WHISPER_DIR = PROJECT_ROOT / "models" / "whisper"
-CACHE_VERSION = 3          # mude quando o algoritmo mudar, para invalidar o cache antigo
+CACHE_VERSION = 4          # mude quando o algoritmo mudar, para invalidar o cache antigo
 
 # Limites de qualidade, calibrados com as músicas de teste (09/11/2026):
 # Demob Happy = voz quase inaudível para os modelos; Starbenders = voz clara.
@@ -266,13 +266,14 @@ def _audio_identity(path: str | Path) -> list:
 
 
 def _cache_key(lyrics_lines: list[str] | None, language: str | None, anchors: dict[int, float] | None,
-               audio: list | None = None) -> str:
+               audio: list | None = None, ends: dict[int, float] | None = None) -> str:
     payload = json.dumps({
         "v": CACHE_VERSION,
         "audio": audio,
         "lyrics": lyrics_lines,
         "language": language,
         "anchors": sorted((anchors or {}).items()),
+        "ends": sorted((ends or {}).items()),
     }, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
@@ -290,11 +291,13 @@ def _load(path: Path) -> TimedLyrics:
 
 
 def get_timed_lyrics(vocals_path: str | Path, cache_dir: str | Path, lyrics: str | None = None,
-                     language: str | None = None, anchors: dict[int, float] | None = None) -> TimedLyrics:
+                     language: str | None = None, anchors: dict[int, float] | None = None,
+                     ends: dict[int, float] | None = None) -> TimedLyrics:
     """Ponto de entrada da etapa 2, com cache em cache_dir/timings_<chave>.json.
 
     anchors (inícios de linha em segundos) só valem com letra colada; os índices se referem
-    às linhas devolvidas por clean_lyrics(lyrics).
+    às linhas devolvidas por clean_lyrics(lyrics). ends (fins de linha em segundos, opcionais)
+    só valem em linhas com âncora.
     """
     lyrics_lines = clean_lyrics(lyrics) if lyrics and lyrics.strip() else None
     if anchors and not lyrics_lines:
@@ -302,14 +305,14 @@ def get_timed_lyrics(vocals_path: str | Path, cache_dir: str | Path, lyrics: str
     if lyrics and lyrics.strip() and not lyrics_lines:
         raise ValueError("A letra colada ficou vazia depois da limpeza.")
 
-    key = _cache_key(lyrics_lines, language, anchors, _audio_identity(vocals_path))
+    key = _cache_key(lyrics_lines, language, anchors, _audio_identity(vocals_path), ends)
     cache_file = Path(cache_dir) / f"timings_{key}.json"
     if cache_file.is_file():
         return _load(cache_file)
 
     if lyrics_lines:
         from .alignment import align_lyrics
-        lines = align_lyrics(vocals_path, lyrics_lines, anchors)
+        lines = align_lyrics(vocals_path, lyrics_lines, anchors, ends)
         result = TimedLyrics(lines, "alignment", language)
         # Com marcações, o usuário já conferiu o tempo das linhas: não sugere a sincronização assistida.
         result.warning = None if anchors else assess_quality(lines, used_lyrics=True)

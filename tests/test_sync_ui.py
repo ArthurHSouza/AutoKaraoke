@@ -27,24 +27,33 @@ def test_format_time():
 
 def test_rows_from_marks_accepts_js_string_keys():
     lines = ["Once upon a time I knew", "What the point was", "Maybe you did too"]
-    rows = sync_ui.rows_from_marks(lines, {"0": 20.0, "2": 31.5})
-    assert rows == [[1, "0:20.00", lines[0]], [2, "", lines[1]], [3, "0:31.50", lines[2]]]
+    rows = sync_ui.rows_from_marks(lines, {"0": 20.0, "2": 31.5}, {"0": 23.25})
+    assert rows == [[1, "0:20.00", "0:23.25", lines[0]], [2, "", "", lines[1]], [3, "0:31.50", "", lines[2]]]
 
 
-def test_anchors_from_rows_roundtrip():
-    rows = sync_ui.rows_from_marks(["a", "b", "c", "d"], {"0": 20.0, "2": 89.0, "3": 112.0})
-    assert sync_ui.anchors_from_rows(rows) == {0: 20.0, 2: 89.0, 3: 112.0}
+def test_marks_from_rows_roundtrip():
+    rows = sync_ui.rows_from_marks(["a", "b", "c", "d"], {"0": 20.0, "2": 89.0, "3": 112.0}, {"2": 95.5})
+    assert sync_ui.marks_from_rows(rows) == ({0: 20.0, 2: 89.0, 3: 112.0}, {2: 95.5})
 
 
-def test_anchors_from_rows_accepts_user_edits():
-    rows = [[1, "20", "a"], [2, "", "b"], [3, "1:29", "c"], [4, None, "d"]]
-    assert sync_ui.anchors_from_rows(rows) == {0: 20.0, 2: 89.0}
+def test_marks_from_rows_accepts_user_edits():
+    rows = [[1, "20", "", "a"], [2, "", None, "b"], [3, "1:29", "1:31,5", "c"], [4, None, "", "d"]]
+    assert sync_ui.marks_from_rows(rows) == ({0: 20.0, 2: 89.0}, {2: 91.5})
 
 
-def test_anchors_from_rows_rejects_out_of_order():
-    rows = [[1, "0:50", "a"], [2, "0:40", "b"]]
-    with pytest.raises(ValueError, match="em ordem"):
-        sync_ui.anchors_from_rows(rows)
+def test_marks_from_rows_accepts_old_three_column_rows():
+    assert sync_ui.marks_from_rows([[1, "20", "a"], [2, "", "b"]]) == ({0: 20.0}, {})
+
+
+@pytest.mark.parametrize("rows, message", [
+    ([[1, "0:50", "", "a"], [2, "0:40", "", "b"]], "em ordem"),
+    ([[1, "", "0:50", "a"]], "tem fim, mas não tem início"),
+    ([[1, "0:50", "0:49", "a"]], "depois do início"),
+    ([[1, "0:10", "0:21", "a"], [2, "0:20", "", "b"]], "passa do início da linha 2"),
+])
+def test_marks_from_rows_rejects_invalid(rows, message):
+    with pytest.raises(ValueError, match=message):
+        sync_ui.marks_from_rows(rows)
 
 
 def test_player_value_and_audio_url():

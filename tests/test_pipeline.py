@@ -39,7 +39,7 @@ def test_run_end_to_end_with_fake_models(tmp_path, monkeypatch):
         calls["separate"] = audio
         return Stems(vocals=tmp_path / "vocals.wav", instrumental=instrumental)
 
-    def fake_lyrics(vocals, cache_dir, lyrics=None, language=None, anchors=None):
+    def fake_lyrics(vocals, cache_dir, lyrics=None, language=None, anchors=None, ends=None):
         calls["lyrics"] = (lyrics, language, anchors)
         return TimedLyrics([Line([Word("Olá", 0.3, 0.8, 0.9), Word("mundo", 0.8, 1.5, 0.9)])], "alignment")
 

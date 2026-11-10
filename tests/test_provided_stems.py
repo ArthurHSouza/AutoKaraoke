@@ -108,7 +108,7 @@ def test_run_with_provided_stems(stems, tmp_path, monkeypatch):
     vocals, instrumental = stems
     seen = {}
 
-    def fake_lyrics(vocals_path, cache_dir, lyrics=None, language=None, anchors=None):
+    def fake_lyrics(vocals_path, cache_dir, lyrics=None, language=None, anchors=None, ends=None):
         seen["vocals"] = vocals_path
         return TimedLyrics([Line([Word("Olá", 0.2, 1.0, 0.9)])], "alignment")
 

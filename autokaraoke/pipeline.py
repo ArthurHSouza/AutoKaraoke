@@ -113,8 +113,12 @@ def player_audio(source: AudioSource) -> Path:
 
 
 def run(source: AudioSource | str | Path, opts: KaraokeOptions, anchors: dict[int, float] | None = None,
-        progress: Progress | None = None, output_dir: Path = OUTPUT_DIR) -> KaraokeResult:
-    """Gera o karaokê completo. As etapas 1 e 2 vêm do cache quando a música já foi processada."""
+        progress: Progress | None = None, output_dir: Path = OUTPUT_DIR,
+        ends: dict[int, float] | None = None) -> KaraokeResult:
+    """Gera o karaokê completo. As etapas 1 e 2 vêm do cache quando a música já foi processada.
+
+    anchors/ends: início e fim (opcional) das linhas marcadas na sincronização assistida.
+    """
     source = _as_source(source)
 
     def report(stage: str, fraction: float = 0.0, label: str | None = None) -> None:
@@ -126,7 +130,8 @@ def run(source: AudioSource | str | Path, opts: KaraokeOptions, anchors: dict[in
     cache_dir, stems = prepare_stems(source)
 
     report("lyrics")
-    timed = get_timed_lyrics(stems.vocals, cache_dir, lyrics=opts.lyrics, language=opts.language, anchors=anchors)
+    timed = get_timed_lyrics(stems.vocals, cache_dir, lyrics=opts.lyrics, language=opts.language,
+                             anchors=anchors, ends=ends)
 
     report("subtitles")
     stem = safe_stem(source.name_source)
