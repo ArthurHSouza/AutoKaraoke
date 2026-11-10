@@ -1,0 +1,6 @@
+cache/
+models/
+output/
+*.pyc
+__pycache__/
+.venv/

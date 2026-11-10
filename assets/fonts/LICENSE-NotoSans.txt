@@ -1,0 +1,8 @@
+Noto Sans Bold (NotoSans-Bold.ttf), versão 2.015
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+
+Esta fonte é licenciada sob a SIL Open Font License, Versão 1.1 (texto embutido no próprio
+arquivo da fonte). Texto completo e FAQ: https://openfontlicense.org/ (https://scripts.sil.org/OFL)
+
+Copiada do pacote google-noto-sans-fonts do Fedora (/usr/share/fonts/google-noto/).
+"Noto" é marca registrada da Google LLC.
