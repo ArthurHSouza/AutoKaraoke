@@ -105,7 +105,8 @@ Detalhes:
 
    | Tecla | Ação |
    |---|---|
-   | `Espaço` | toca a música (se pausada) ou **marca o início da linha atual** |
+   | `Enter` | **marca o início da linha atual** (se a música estiver pausada, começa a tocar) |
+   | `Espaço` | toca ou pausa a música |
    | `Backspace` | desfaz a última marcação |
    | `←` / `→` | volta ou avança 3 s |
    | `Esc` | pausa |
@@ -124,12 +125,12 @@ Mostra quanto espaço ocupam o cache das músicas (25–80 MB cada) e os vídeos
 
 | Opção | Padrão | Observação |
 |---|---|---|
-| Cor do fundo | `#000000` | |
+| Cor do fundo | `#585858` | cinza |
 | Cor da legenda | `#FFFFFF` | texto ainda não cantado |
 | Cor de destaque | `#00B4FF` | texto já cantado (preenchimento progressivo) |
 | Cor do outline | `#000000` | |
-| Tamanho da fonte | 81 | de 40 a 150 px, medido em 1080p; em 720p é proporcional. Linhas largas demais para a tela são reduzidas só o necessário para caber, então com fonte grande elas ficam um pouco menores que as outras |
-| Espessura do outline | 3 | de 0 a 10 px, medida em 1080p; em 720p é proporcional |
+| Tamanho da fonte | 100 | de 40 a 150 px, medido em 1080p; em 720p é proporcional. Linhas largas demais para a tela são reduzidas só o necessário para caber, então com fonte grande elas ficam um pouco menores que as outras |
+| Espessura do outline | 6 | de 0 a 10 px, medida em 1080p; em 720p é proporcional |
 | Idioma da letra | Automático | escolher o idioma ajuda quando a detecção erra |
 | Resolução | 1920x1080 | ou 1280x720 |
 | Título / Artista | vazios | opcionais; aparecem no começo do vídeo (ver acima) |

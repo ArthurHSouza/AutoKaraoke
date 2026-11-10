@@ -51,8 +51,8 @@ def test_hex_to_ffmpeg_and_rgb():
 
 def test_options_defaults():
     opts = KaraokeOptions()
-    assert opts.background_color == "#000000"
-    assert opts.outline_width == 3.0
+    assert opts.background_color == "#585858"
+    assert opts.outline_width == 6.0
     assert opts.language is None
     assert opts.lyrics is None
     assert opts.size == (1920, 1080)
@@ -98,7 +98,7 @@ def test_options_invalid_color_and_resolution():
 
 
 def test_font_size_default_and_limits():
-    assert KaraokeOptions().font_size == 81.0
+    assert KaraokeOptions().font_size == 100.0
     assert KaraokeOptions(font_size="120").font_size == 120.0
     assert KaraokeOptions(font_size=40).font_size == 40.0
     assert KaraokeOptions(font_size=150).font_size == 150.0

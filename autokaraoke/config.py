@@ -8,11 +8,11 @@ from dataclasses import dataclass
 OUTLINE_MIN = 0.0
 OUTLINE_MAX = 10.0
 
-# Tamanho da fonte em px numa tela de 1080p (em 720p é proporcional). 81 = 7,5% da altura,
-# o tamanho usado desde a primeira versão.
+# Tamanho da fonte em px numa tela de 1080p (em 720p é proporcional). O padrão, 100,
+# é ~9,3% da altura (a primeira versão usava 81 = 7,5%).
 FONT_SIZE_MIN = 40
 FONT_SIZE_MAX = 150
-FONT_SIZE_DEFAULT = 81
+FONT_SIZE_DEFAULT = 100
 
 RESOLUTIONS: dict[str, tuple[int, int]] = {
     "1280x720": (1280, 720),
@@ -68,11 +68,11 @@ def hex_to_ffmpeg(color: str) -> str:
 
 @dataclass(frozen=True)
 class KaraokeOptions:
-    background_color: str = "#000000"
+    background_color: str = "#585858"
     text_color: str = "#FFFFFF"        # texto ainda não cantado (SecondaryColour)
     highlight_color: str = "#00B4FF"   # texto já cantado (PrimaryColour)
     outline_color: str = "#000000"
-    outline_width: float = 3.0
+    outline_width: float = 6.0
     font_size: float = FONT_SIZE_DEFAULT  # px em 1080p
     language: str | None = None        # None = detectar automaticamente
     lyrics: str | None = None          # letra colada pelo usuário (opcional)

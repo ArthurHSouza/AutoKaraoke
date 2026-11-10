@@ -1,4 +1,5 @@
-"""Sincronização assistida: o usuário ouve a música e marca o início das linhas com a tecla Espaço.
+"""Sincronização assistida: o usuário ouve a música e marca o início das linhas com a tecla Enter
+(Espaço só toca/pausa).
 
 O marcador é um gr.HTML com JavaScript próprio. O Python envia {audio, lines} como valor do
 componente; o JavaScript devolve as marcações como dados de evento (trigger('input', {marks})),
@@ -150,6 +151,23 @@ function undo() {
   emit(); refresh();
 }
 
+// Enter marca; Espaço só toca/pausa (antes o Espaço fazia as duas coisas e às vezes pausava
+// em vez de marcar).
+function onKey(ev) {
+  if (!audio || !box) return;
+  const handled = ['Enter', 'NumpadEnter', 'Space', 'Backspace', 'Escape', 'ArrowLeft', 'ArrowRight'];
+  if (!handled.includes(ev.code)) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (ev.repeat && !ev.code.startsWith('Arrow')) return;  // segurar Enter não gera várias marcações
+  if (ev.code === 'Enter' || ev.code === 'NumpadEnter') { if (audio.paused) audio.play(); else mark(); }
+  else if (ev.code === 'Space') { if (audio.paused) audio.play(); else audio.pause(); }
+  else if (ev.code === 'Backspace') undo();
+  else if (ev.code === 'Escape') audio.pause();
+  else if (ev.code === 'ArrowLeft') audio.currentTime = Math.max(0, audio.currentTime - 3);
+  else if (ev.code === 'ArrowRight') audio.currentTime += 3;
+  if (document.activeElement !== box) box.focus({preventScroll: true});
+}
+
 function setup() {
   let data = {};
   try { data = JSON.parse(props.value || '{}'); } catch (e) { data = {}; }
@@ -163,8 +181,8 @@ function setup() {
   }
   root.innerHTML = `
     <audio controls preload="auto" src="${esc(data.audio)}"></audio>
-    <div class="ak-help">Clique na lista e aperte <kbd>Espaço</kbd> para tocar. Com a música tocando,
-      aperte <kbd>Espaço</kbd> no <b>início de cada linha</b>. <kbd>Backspace</kbd> desfaz,
+    <div class="ak-help">Clique na lista e aperte <kbd>Enter</kbd> para tocar. Com a música tocando,
+      aperte <kbd>Enter</kbd> no <b>início de cada linha</b>. <kbd>Espaço</kbd> toca/pausa, <kbd>Backspace</kbd> desfaz,
       <kbd>←</kbd>/<kbd>→</kbd> voltam/avançam 3 s, <kbd>Esc</kbd> pausa.
       Clique numa linha para marcá-la de novo.</div>
     <div class="ak-status"></div>
@@ -175,6 +193,11 @@ function setup() {
   box = root.querySelector('.ak-lines');
   audio.addEventListener('timeupdate', refresh);
   audio.addEventListener('pause', refresh);
+  // Depois de usar os controles do player, o foco volta para a lista: assim as teclas
+  // continuam marcando, em vez de irem para o controle nativo do <audio>.
+  for (const evName of ['play', 'pause', 'seeked']) {
+    audio.addEventListener(evName, () => { if (document.activeElement === audio) box.focus({preventScroll: true}); });
+  }
   box.addEventListener('click', ev => {
     const el = ev.target.closest('.ak-line');
     if (!el) return;
@@ -182,13 +205,10 @@ function setup() {
     if (current in marks) audio.currentTime = Math.max(0, marks[current] - 2);
     box.focus(); refresh();
   });
-  box.addEventListener('keydown', ev => {
-    if (ev.code === 'Space') { ev.preventDefault(); if (audio.paused) audio.play(); else mark(); }
-    else if (ev.code === 'Backspace') { ev.preventDefault(); undo(); }
-    else if (ev.code === 'Escape') { ev.preventDefault(); audio.pause(); }
-    else if (ev.code === 'ArrowLeft') { ev.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 3); }
-    else if (ev.code === 'ArrowRight') { ev.preventDefault(); audio.currentTime += 3; }
-  });
+  if (!root.dataset.akKeys) {  // root sobrevive a setup(): registra o atalho uma vez só
+    root.dataset.akKeys = '1';
+    root.addEventListener('keydown', onKey, true);  // captura: vale também com o foco no <audio>
+  }
   emit(); refresh();
 }
 

@@ -64,10 +64,10 @@ def test_raw_file_has_ass_color_order(tmp_path):
 
 
 def test_outline_scales_with_resolution(tmp_path):
-    subs = load(tmp_path, opts=KaraokeOptions(outline_width=3, resolution="1280x720"))
+    subs = load(tmp_path, opts=KaraokeOptions(outline_width=3, font_size=81, resolution="1280x720"))
     assert subs.styles[STYLE].outline == pytest.approx(2.0)
     assert subs.info["PlayResY"] == "720"
-    assert subs.styles[STYLE].fontsize == 54  # 7,5% de 720
+    assert subs.styles[STYLE].fontsize == 54  # 81 em 1080p -> 54 em 720p
 
 
 def test_kf_durations_add_up_to_line_end(tmp_path):
@@ -116,7 +116,7 @@ def test_long_line_is_scaled_to_fit(tmp_path):
     subs = load(tmp_path, lines=[long_line, short])
     long_event, short_event = [e for e in subs.events if e.style == STYLE]
     scale = int(re.search(r"\\fscx(\d+)", long_event.text).group(1))
-    natural = text_width(" ".join(w.text for w in long_line.words), 81)
+    natural = text_width(" ".join(w.text for w in long_line.words), OPTS.font_size)
     assert scale < 100
     assert natural * scale / 100 <= 1920 * 0.9
     assert "\\fscx" not in short_event.text
