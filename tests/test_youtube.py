@@ -118,3 +118,19 @@ def test_friendly_errors(creds_dir):
     assert "Conecte" in youtube.friendly_error(FakeHttpError(401, "authError"))
     assert not token.exists()                  # autorização vencida: pede de novo
     assert "conexão" in youtube.friendly_error(ConnectionError("sem rede"))
+
+
+@pytest.mark.parametrize("error", [FakeHttpError(401, "authError"), FakeHttpError(403, "quotaExceeded"),
+                                   FakeHttpError(500, "backendError")])
+def test_thumbnail_errors_never_suggest_sending_again(creds_dir, monkeypatch, tmp_path, error):
+    _fake(monkeypatch, FakeService(thumb_error=error))
+    (creds_dir / "credenciais").mkdir()
+    token = creds_dir / "credenciais" / "token.json"
+    token.write_text("{}")
+    video, thumb = tmp_path / "v.mp4", tmp_path / "t.jpg"
+    video.write_bytes(b"v"); thumb.write_bytes(b"t")
+    r = youtube.upload(video, thumb, "T", "d", [], "private", lambda f: None)
+    assert r.video_id == "abc123" and not r.thumb_ok
+    assert r.thumb_error.startswith("O vídeo foi enviado, mas a thumbnail não")
+    assert "envie outra vez" not in r.thumb_error and "Studio" in r.thumb_error
+    assert token.exists()                      # o vídeo subiu: a autorização não é apagada por causa da thumbnail

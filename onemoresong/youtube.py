@@ -33,8 +33,6 @@ CATEGORY_MUSIC = "10"
 QUOTA_MSG = "A cota diária do YouTube acabou. Tente amanhã."
 RECONNECT_MSG = "A autorização do YouTube venceu. Conecte ao YouTube de novo e envie outra vez."
 OFFLINE_MSG = "Sem conexão com o YouTube. Confira a internet e tente de novo."
-THUMB_MSG = ("O YouTube recusou a thumbnail: verifique o canal em youtube.com/verify (pode levar até 24 h) "
-             "e suba a thumbnail à mão no Studio.")
 
 
 @dataclass
@@ -184,6 +182,21 @@ def upload(video: Path, thumb: Path | None, title: str, description: str, tags: 
     try:
         service.thumbnails().set(videoId=video_id, media_body=_media(thumb, "image/jpeg", False)).execute()
     except Exception as e:  # noqa: BLE001
-        status_code = getattr(getattr(e, "resp", None), "status", None)
-        return UploadResult(video_id, False, THUMB_MSG if status_code == 403 else friendly_error(e))
+        return UploadResult(video_id, False, thumb_error(e))
     return UploadResult(video_id, True, None)
+
+
+def thumb_error(e: Exception) -> str:
+    """Mensagem para quando o vídeo subiu e só a thumbnail falhou: nunca sugere enviar o vídeo de novo
+    (criaria outro vídeo no canal) e não apaga a autorização."""
+    text = _reason(e)
+    status_code = getattr(getattr(e, "resp", None), "status", None)
+    if "quotaExceeded" in text or "dailyLimitExceeded" in text:
+        reason = "a cota diária do YouTube acabou"
+    elif status_code == 403:
+        reason = "o canal ainda não pode usar thumbnails personalizadas (verifique em youtube.com/verify; pode levar até 24 h)"
+    elif status_code == 401 or "invalid_grant" in text:
+        reason = "a autorização do YouTube venceu no meio do envio"
+    else:
+        reason = f"o YouTube respondeu: {e}"
+    return f"O vídeo foi enviado, mas a thumbnail não: {reason}. Suba a thumbnail à mão no Studio."

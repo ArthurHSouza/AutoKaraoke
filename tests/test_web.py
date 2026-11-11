@@ -336,3 +336,10 @@ def test_direct_upload_runs_as_a_job_and_remembers_the_id(client, published, tmp
 def test_youtube_settings_route(client, published, tmp_path):
     assert client.get("/api/youtube").json()["audited"] is False
     assert client.post("/api/youtube/settings", json={"audited": True}).json()["audited"] is True
+
+
+def test_publish_cover_too_big_gives_a_clear_400(client, published, monkeypatch):
+    from PIL import Image
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)     # 900x600 vira "imagem gigante" para o Pillow
+    res = client.post(f"/api/publish/{published}/cover", files={"file": ("c.png", io.BytesIO(png_bytes((900, 600))))})
+    assert res.status_code == 400 and "grande" in res.json()["detail"]

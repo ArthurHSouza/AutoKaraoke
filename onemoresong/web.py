@@ -37,6 +37,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from PIL import Image
 
 from . import cache as storage
 from . import pipeline, publish, publish_text, sync_ui, thumbnail, youtube
@@ -548,7 +549,9 @@ def create_app(upload_root: Path | None = None) -> FastAPI:
             raw.write_bytes(await file.read())
             try:
                 await run_in_threadpool(thumbnail.square_cover, raw, publish.cover_path(video))
-            except OSError:
+            except Image.DecompressionBombError:
+                raise HTTPException(400, "A imagem é grande demais. Use uma capa menor (até uns 8000×8000 pixels).") from None
+            except (OSError, ValueError):
                 raise HTTPException(400, "Não consegui abrir essa imagem.") from None
         state.cover = publish.cover_path(video).name
         publish.save_state(state, video)

@@ -1449,15 +1449,16 @@ const THUMB_STYLES = [['palco', 'Palco', 'Holofote e título pintado pela metade
   ['neon', 'Letreiro neon', 'Neon rosa e azul'], ['faixa', 'Faixa amarela', 'Faixa fixa com o logo']];
 const PRIVACY = [['private', 'Privado'], ['unlisted', 'Não listado'], ['public', 'Público']];
 const pubUrl = (suffix = '') => '/api/publish/' + encodeURIComponent(S.publishName) + suffix;
-let pubTimer = null, pubJob = null;
+let pubTimer = null, pubJob = null, pubPending = {};
 async function loadPublish() {
   const box = $('#pub');
   if (!S.pub || S.pub.state.video !== S.publishName) box.innerHTML = `<div class="card pub-loading">${ic('refresh', 'ic spin')}Preparando a thumbnail…</div>`;
   try {
     S.pub = await api(pubUrl());
     const saved = store.get('ak-thumb-style');
-    if (!S.pub.state.youtube_id && saved && saved !== S.pub.state.style && THUMB_STYLES.some(([k]) => k === saved)
-        && (saved !== 'capa' || S.pub.state.cover)) return savePublish({ style: saved }, true);
+    const st = S.pub.state;
+    if (!st.youtube_id && st.song && st.artist && saved && saved !== st.style && THUMB_STYLES.some(([k]) => k === saved)
+        && (saved !== 'capa' || st.cover)) return savePublish({ style: saved }, true);
     renderPublish();
   } catch (e) {
     box.innerHTML = `<div class="card"><div class="callout danger">${ic('alert')}<div>${esc(e.message)}</div></div>
@@ -1470,10 +1471,15 @@ async function savePublish(changes, full = false) {
   try {
     S.pub = await api(pubUrl(), { method: 'POST', body: { song: st.song, artist: st.artist, style: st.style, ...changes } });
     if (changes.style) store.set('ak-thumb-style', changes.style);
-    full ? renderPublish() : refreshPublish();
-  } catch (e) { toast(esc(e.message), 'error'); refreshPublish(); }
+    full || !$('#pub-thumb') ? renderPublish() : refreshPublish();
+  } catch (e) { toast(esc(e.message), 'error'); $('#pub-thumb') ? refreshPublish() : renderPublish(); }
 }
-const queueSave = (changes, ms = 450) => { clearTimeout(pubTimer); pubTimer = setTimeout(() => savePublish(changes()), ms); };
+// Junta as mudanças que ainda não foram enviadas (de campos diferentes) e manda tudo de uma vez.
+function queueSave(changes, ms = 450) {
+  Object.assign(pubPending, changes);
+  clearTimeout(pubTimer);
+  pubTimer = setTimeout(() => { const all = pubPending; pubPending = {}; savePublish(all); }, ms);
+}
 function pubFieldHTML(key, label, kind) {
   const t = S.pub.texts, value = key === 'tags' ? t.tags.join(', ') : t[key];
   const input = kind === 'area' ? `<textarea class="textarea pub-desc" id="pub-${key}" spellcheck="false">${esc(value)}</textarea>`
@@ -1490,8 +1496,8 @@ function renderPublish() {
       <div class="card"><div class="ch"><div class="grow"><h2 class="ct">${ic('music')}Música e banda</h2>
         <p class="cs">Usados na thumbnail, no título, na descrição e nas tags. Mudar aqui não muda o vídeo.</p></div></div>
         <div class="pub-two">
-          <div class="field"><label class="lbl" for="pub-song">Música</label><input class="input" id="pub-song" value="${esc(st.song)}" maxlength="80" autocomplete="off"></div>
-          <div class="field"><label class="lbl" for="pub-artist">Banda ou artista</label><input class="input" id="pub-artist" value="${esc(st.artist)}" maxlength="80" autocomplete="off"></div>
+          <div class="field"><label class="lbl" for="pub-song">Música</label><input class="input ${st.song ? '' : 'invalid'}" id="pub-song" value="${esc(st.song)}" maxlength="80" autocomplete="off"></div>
+          <div class="field"><label class="lbl" for="pub-artist">Banda ou artista</label><input class="input ${st.artist ? '' : 'invalid'}" id="pub-artist" value="${esc(st.artist)}" maxlength="80" autocomplete="off"></div>
         </div></div>
       <div class="card"><div class="ch"><div class="grow"><h2 class="ct">${ic('image')}Estilo da thumbnail</h2></div></div>
         <div class="pub-styles">${THUMB_STYLES.map(([k, name, desc]) => {
@@ -1517,7 +1523,7 @@ function renderPublish() {
     </div>
     <aside class="pub-side" aria-label="Prévia da thumbnail">
       <div class="card"><div class="ch"><div class="grow"><h2 class="ct">${ic('eye')}Thumbnail</h2><p class="cs">É esta imagem que vai para o YouTube (1280×720).</p></div></div>
-        <div class="pub-thumb"><img id="pub-thumb" alt="Thumbnail do vídeo"></div>
+        <div class="pub-thumb">${p.thumb_url ? '' : `<span class="pt-empty">Preencha a música e a banda para gerar a thumbnail.</span>`}<img id="pub-thumb" alt="Thumbnail do vídeo" ${p.thumb_url ? '' : 'hidden'}></div>
         <div class="pub-mini"><img id="pub-mini" alt=""><span>Assim ela aparece na lista de vídeos (168 px).</span></div>
         <div id="pub-warn"></div></div>
     </aside></div>`;
@@ -1527,7 +1533,8 @@ function renderPublish() {
 // Atualiza o que muda depois de salvar sem redesenhar a tela (para não perder o foco de quem digita).
 function refreshPublish() {
   const p = S.pub; if (!p || !$('#pub-thumb')) return;
-  for (const img of [$('#pub-thumb'), $('#pub-mini')]) if (p.thumb_url && img.getAttribute('src') !== p.thumb_url) img.src = p.thumb_url;
+  for (const img of [$('#pub-thumb'), $('#pub-mini')]) if (p.thumb_url && img.getAttribute('src') !== p.thumb_url) { img.src = p.thumb_url; img.hidden = false; }
+  if (p.thumb_url) $('.pub-thumb .pt-empty')?.remove();
   $('#pub-warn').innerHTML = p.warnings.length ? `<div class="callout warning">${ic('alert')}<div>${p.warnings.map(esc).join('<br>')}</div></div>` : '';
   if (p.thumb_url) $('#pub-thumb-dl').href = p.thumb_url.split('?')[0] + '?download=1';
   for (const key of ['title', 'description', 'tags']) {
@@ -1599,13 +1606,13 @@ $('#view-publicar').addEventListener('input', e => {
   if (id === 'pub-song' || id === 'pub-artist') {
     S.pub.state[id === 'pub-song' ? 'song' : 'artist'] = e.target.value;
     e.target.classList.toggle('invalid', !e.target.value.trim());
-    if (!e.target.value.trim()) return;
-    queueSave(() => ({}));
+    if (!S.pub.state.song.trim() || !S.pub.state.artist.trim()) return;   // espera os dois para desenhar
+    queueSave({ song: S.pub.state.song, artist: S.pub.state.artist });
   } else if (id === 'pub-title') {
     $('#pub-title-count').textContent = `${e.target.value.length}/100`;
-    queueSave(() => ({ title: $('#pub-title').value }), 600);
-  } else if (id === 'pub-description') queueSave(() => ({ description: $('#pub-description').value }), 700);
-  else if (id === 'pub-tags') queueSave(() => ({ tags: tagsFrom($('#pub-tags').value) }), 700);
+    queueSave({ title: e.target.value }, 600);
+  } else if (id === 'pub-description') queueSave({ description: e.target.value }, 700);
+  else if (id === 'pub-tags') queueSave({ tags: tagsFrom(e.target.value) }, 700);
 });
 $('#view-publicar').addEventListener('change', async e => {
   if (e.target.id === 'pub-audited') {
@@ -1616,8 +1623,8 @@ $('#view-publicar').addEventListener('change', async e => {
     const form = new FormData(); form.append('file', e.target.files[0]);
     try {
       const res = await fetch(pubUrl('/cover'), { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Não consegui enviar a capa.');
+      let data = null; try { data = await res.json(); } catch (err) { /* resposta sem JSON */ }
+      if (!res.ok || !data) throw new Error((data && data.detail) || 'Não consegui enviar a capa.');
       S.pub = data;
       if (S.pub.state.style !== 'capa') return savePublish({ style: 'capa' }, true);
       renderPublish();

@@ -39,3 +39,5 @@
   .pub-side { position: static; order: -1; }
 }
 @media (max-width: 560px) { .pub-two, .pub-styles { grid-template-columns: 1fr; } .pub-mini img { width: 120px; } }
+.pub-thumb { display: grid; place-items: center; }
+.pub-thumb .pt-empty { padding: 16px; text-align: center; font-size: 13px; color: var(--ink-muted); }
