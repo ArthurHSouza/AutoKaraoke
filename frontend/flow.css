@@ -576,3 +576,43 @@ html[data-view="inicio"] .brand .logo-ic { color: #fff; }
 .t tr.current td:first-child { box-shadow: inset 2px 0 0 var(--primary), inset 0 1px 0 var(--primary), inset 0 -1px 0 var(--primary); }
 .t tr.playing td { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 @media (hover: none) { .nudge:not([disabled]) { opacity: 1; } }
+
+/* ---------- player da marcação ---------- */
+.tp { display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-radius: var(--radius-3); background: var(--surface-sunken); }
+.tp .playbtn { width: 48px; height: 48px; box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 35%, transparent); transition: transform var(--fast) var(--ease); }
+.tp .playbtn:hover { transform: scale(1.05); }
+.tp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tp .scrub { height: 40px; flex: none; }
+.tp .scrub .played { position: absolute; left: 0; top: calc(62% - 3px); height: 6px; border-radius: 3px; background: var(--primary); opacity: .55; pointer-events: none; }
+.tp .scrub .head { top: 62%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--surface); border: 3px solid var(--primary); box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.scrub-tip { position: absolute; top: -26px; transform: translateX(-50%); padding: 2px 6px; border-radius: 4px; background: var(--inverse); color: var(--on-inverse); font: 11px/16px var(--font-mono); pointer-events: none; white-space: nowrap; }
+.tp-times { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tp-times b { color: var(--ink); font-weight: 600; font-size: 13px; }
+.tp-skip { display: flex; gap: 6px; }
+.tp-skip .btn { gap: 4px; }
+.tp-skip svg { width: 14px; height: 14px; }
+@media (max-width: 760px) { .tp { flex-wrap: wrap; } .tp-main { order: 3; flex-basis: 100%; } }
+
+/* ---------- Enter segurado: a linha fica e mostra que está sendo marcada ---------- */
+.fl-cur-wrap.holding .fl.cur { color: var(--primary-text); transform: scale(1.03); }
+.fl-cur-wrap.armed .fl.cur { color: var(--primary); }
+.fl-cur-wrap.holding .fl-tag { color: var(--beacon); }
+.hold-bar { transition: opacity var(--fast), transform var(--fast); transform: scaleY(.6); }
+.hold-bar.on { transform: none; }
+.ln { position: relative; overflow: hidden; }
+.ln.holding { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 22%, var(--surface)) var(--hold, 0%), var(--surface) var(--hold, 0%)); border-color: var(--primary); }
+.ln.holding.armed { background: color-mix(in srgb, var(--primary) 26%, var(--surface)); }
+.ln.holding .tm::after { content: ""; }
+
+/* ---------- tabela de marcações ---------- */
+.t-marks { table-layout: fixed; width: 100%; }
+.t-marks col.c-n { width: 52px; } .t-marks col.c-lyr { width: 38%; } .t-marks col.c-time { width: 170px; }
+.t-marks col.c-dur { width: 110px; } .t-marks col.c-act { width: 52px; }
+#view-marcar .tw { border: 1px solid var(--line); border-radius: var(--radius-3); }
+.t-marks th { background: var(--inverse); color: var(--on-inverse); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; height: 38px; }
+.t-marks th:first-child { text-align: center; }
+.t-marks td.lyr { max-width: none; width: auto; }
+.t-marks .row-pick.txt { max-width: 100%; }
+.t-marks .tc-edit input { width: 86px; }
+.t-marks th:nth-child(n+3), .t-marks td:nth-child(n+3) { text-align: center; }
+.t-marks td.dur small { text-align: center; }
