@@ -7,6 +7,7 @@ import pysubs2
 import pytest
 
 from autokaraoke.config import KaraokeOptions
+from autokaraoke.render import escape_filter_value
 from autokaraoke.subtitles import (
     COUNTDOWN_STYLE,
     FONT_DIR,
@@ -135,7 +136,7 @@ def test_text_width_matches_libass_rendering(tmp_path, font_size, text):
     subs.append(pysubs2.SSAEvent(start=0, end=2000, style="S", text=f"{{\\an5\\pos(960,540)}}{text}"))
     subs.save(str(tmp_path / "m.ass"))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:r=10:d=1",
-                    "-vf", f"ass={tmp_path / 'm.ass'}:fontsdir={FONT_DIR}", "-frames:v", "1", str(tmp_path / "m.png")],
+                    "-vf", f"ass={escape_filter_value(str(tmp_path / 'm.ass'))}:fontsdir={escape_filter_value(str(FONT_DIR))}", "-frames:v", "1", str(tmp_path / "m.png")],
                    check=True)
     from PIL import Image
     columns = np.flatnonzero((np.asarray(Image.open(tmp_path / "m.png").convert("L")) > 40).any(axis=0))

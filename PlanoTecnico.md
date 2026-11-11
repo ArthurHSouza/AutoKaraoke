@@ -235,6 +235,32 @@ ffmpeg -y -f lavfi -i color=c=0xRRGGBB:s=1920x1080:r=30 \
 - O botão "Gerar karaokê" chama `pipeline.run(mp3, opts, progress=gr.Progress())`.
 - Roda com `demo.launch()`, só em localhost.
 
+### 6. Interface própria e personalização do vídeo (10/11/2026)
+
+**Interface (`frontend/` + `autokaraoke/web.py` + `server.py`).** A interface Gradio foi substituída por uma própria, na linguagem visual da Torre (barra lateral, faixa de título, cards, tema claro/escuro). O `app.py` continua funcionando, só com as opções originais.
+- **Arquitetura:** HTML, CSS e JavaScript puros, sem etapa de build, servidos por uma API JSON em FastAPI/Uvicorn (que já vêm com o Gradio, então não há dependência nova). A API chama o mesmo `pipeline.run`.
+- **Descartado:** consumir a API do Gradio com o `@gradio/client`. Exigiria carregar a biblioteca de um CDN (o app deixaria de funcionar offline e faria pedidos para fora) e várias rotas do Gradio são `undocumented`.
+- **Fila:** um `Worker` com uma thread executa um trabalho por vez (a GPU é uma só). A limpeza do armazenamento entra na mesma fila, para nunca apagar arquivos de uma geração em andamento. A interface acompanha a geração consultando `GET /api/jobs/{id}` a cada 0,7 s e retoma a geração ativa se a página for recarregada.
+- **Envios:** cada arquivo vai para uma pasta temporária (apagada quando o servidor fecha). Na hora do envio, o servidor confere o tipo (ffprobe para áudio e vídeo, Pillow para imagem) e extrai a capa do MP3.
+- **Sincronização assistida:** o marcador em JavaScript é o mesmo do `sync_ui.py` (mesmas teclas e regras), agora com player próprio. As marcações vão para o servidor como as linhas da tabela, e o `marks_from_rows` continua sendo a validação definitiva. A interface repete as mesmas regras só para avisar antes.
+- **Prévia:** a ao vivo roda no navegador (fontes carregadas de `assets/fonts`, tamanho convertido pela mesma métrica `usWinAscent + usWinDescent` que o libass usa, que a API envia como `em`) e é aproximada, sobretudo no gradiente. A **prévia exata** é o `render_preview`, desenhado pelo FFmpeg + libass.
+- **Nada sai do computador:** as fontes da interface (Geist) ficam em `frontend/ui-fonts/`.
+
+**Personalização (`config.py`, `fonts.py`, `subtitles.py`, `render.py`).** Todas as opções novas têm padrão que reproduz o vídeo da primeira versão, então a legenda e o vídeo com as opções padrão não mudam.
+- **Fontes:** 8 fontes livres em `assets/fonts/`, entregues ao libass pelo `fontsdir`. O nome da família e o negrito vêm do próprio arquivo (Pillow `getname()`): arquivos de peso único (Anton, Bebas…) não pedem negrito, senão o libass faria um negrito artificial. A medida da largura passou a usar a fonte escolhida. A contagem com pontos continua no Noto Sans, porque nem toda fonte tem o "•".
+- **Efeitos da letra:** espaço entre letras (`\fsp`, somado na medida da largura), brilho (`\blur`, que no libass desfoca o contorno), sombra (`Shadow` + `BackColour` ~70% opaca), posição (o par de linhas no meio, a 76% ou a 26% da altura, sempre dentro de uma margem de 4%), faixa atrás da letra (desenho `\p1` numa camada abaixo, um evento por trecho contínuo de letra) e tudo em maiúsculas.
+- **Animações:** preenchimento `\kf` (desliza), `\k` (palavra inteira) ou `\ko` (contorno); entrada e saída com `\fad`; próxima linha apagada com `\1a\2a\3a` e um `\t` que a acende quando começa a ser cantada.
+- **Palavra que cresce:** um `\t` dentro da linha afetaria as palavras seguintes e moveria o texto. Por isso cada palavra vira um evento próprio, desenhado por cima da linha na mesma posição. A posição sai da mesma medida de largura que o libass usa.
+- **Contagem:** pontos, números ("3 2 1", na fonte da letra) ou uma barra (desenho `\p1` que encolhe com `\t(\fscx0)` em 3 s).
+- **Tela final:** título e artista 1 s depois da última linha, por pelo menos 4 s. Se a música acabar antes, o render acrescenta silêncio (`apad`). Num final instrumental longo, aparece só nos últimos 10 s. O `build_ass` recebe a duração da música (`music_duration`).
+- **Fundo:** tudo num único `-filter_complex`. Cor (`color`), gradiente (`gradients`, com velocidade 1 da interface = 0,006 por quadro), imagem e capa (`-loop 1`, recorte 16:9), vídeo (`-stream_loop -1`). Desfoque (`gblur`), escurecimento (`drawbox` preto translúcido), vinheta, grão (`noise`). O vídeo passa a ter a duração calculada (`-t`), porque o fundo é infinito.
+- **Zoom lento:** `zoompan` numa imagem 1,5x maior que o vídeo. Na resolução final, o arredondamento do `zoompan` faz a imagem tremer.
+- **Visualizador:** ondas com `showwaves`. Barras com `showcqt`, transformado em máscara de 64 colunas (limiar, vão entre colunas) e espelhado (graves no meio), pintado na cor escolhida. **Descartado:** `showfreqs`, cujas barras ficavam quase paradas e concentradas à esquerda.
+- **Capa do álbum:** extraída antes da separação, para dar o erro "sem capa" na hora, e não 1 minuto depois.
+- **Requisito:** o filtro `gradients` com `type` precisa de um FFmpeg recente (testado no 7.1).
+
+**Validação:** 273 testes (eram 197), incluindo renderizações reais de cada tipo de fundo, do visualizador e da tela final. A interface foi percorrida inteira num navegador automatizado (Edge + Playwright) contra o servidor real, com só a separação e o alinhamento simulados: envio, temas, todas as abas, prévia exata, geração, download, sincronização com o teclado, armazenamento, tema escuro e celular, sem erros no console.
+
 ---
 
 ## Instalação (tudo gratuito)
