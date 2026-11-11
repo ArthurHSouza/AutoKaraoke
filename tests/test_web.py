@@ -223,3 +223,15 @@ def test_brand_files_are_served(client):
     res = client.get("/marca/1moresong-icone.svg")
     assert res.status_code == 200 and "<svg" in res.text
     assert client.get("/marca/favicon.svg").status_code == 200
+
+
+def test_generation_saves_the_publish_state(client, captured):
+    song = upload(client)
+    job = client.post("/api/jobs", json={"mode": "mix", "audio": song["id"],
+                                         "options": {"title": "Blood", "artist": "Starbenders"}}).json()
+    job = wait_job(client, job["id"])
+    assert job["state"] == "done", job
+    assert job["result"]["publish"] == "x - karaoke.mp4"
+    import json
+    state = json.loads((pipeline.OUTPUT_DIR / "x - karaoke.publicar.json").read_text(encoding="utf-8"))
+    assert state["song"] == "Blood" and state["artist"] == "Starbenders"

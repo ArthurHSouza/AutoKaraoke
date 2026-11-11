@@ -33,7 +33,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import cache as storage
-from . import pipeline, sync_ui
+from . import pipeline, publish, sync_ui
 from .cache import PROJECT_ROOT
 from .config import (
     BACKGROUND_TYPES, BLUR_MAX, BOX_OPACITY_MAX, COUNTDOWNS, DIM_MAX, FILL_MODES, FONT_SIZE_MAX, FONT_SIZE_MIN,
@@ -289,7 +289,7 @@ def summarize(result: pipeline.KaraokeResult, seconds: float, n_anchors: int, n_
         "language": timed.language, "language_name": LANGUAGE_NAMES.get(timed.language or "", timed.language),
         "language_prob": timed.language_prob, "anchors": n_anchors, "ends": n_ends,
         "provided_stems": provided_stems, "warning": timed.warning,
-        "video": files[0], "subtitles": files[1],
+        "video": files[0], "subtitles": files[1], "publish": result.video.name,
     }
 
 
@@ -405,6 +405,10 @@ def create_app(upload_root: Path | None = None) -> FastAPI:
             def progress(fraction: float, label: str) -> None:
                 job.progress, job.label = fraction, label
             result = pipeline.run(source, opts, anchors=anchors, ends=ends or None, progress=progress)
+            try:   # dados da etapa Publicar; se falhar, o vídeo continua valendo
+                publish.create_state(result.video, opts.title or "", opts.artist or "", source.mix)
+            except Exception as e:  # noqa: BLE001
+                print(f"Não consegui preparar a etapa Publicar: {e}")
             return summarize(result, time.monotonic() - started, len(anchors or {}), len(ends or {}),
                              source.provided_stems)
 
