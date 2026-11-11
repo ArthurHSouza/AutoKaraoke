@@ -89,7 +89,7 @@ A tela inicial tem um botão só, **Karaokêtizar música**. Ele abre o fluxo em
 | `Esc` | pausa |
 | clique numa linha | volta para 2 s antes dela, para remarcar |
 
-A cada **Enter** aparece "✓ Linha N" com o tempo; segurando, uma barra enche e, cheia, soltar marca o fim. Há duas visões: **Foco**, com a linha a marcar grande no meio e a anterior e as próximas em volta, e **Lista**, com todas. A velocidade **0,75×** ajuda em trechos rápidos. Clicar numa linha volta um pouco antes dela, mostra "3 2 1" e toca, para remarcar.
+Apertar o **Enter** marca o início; a linha fica na tela com uma barra enchendo enquanto ele está apertado e só passa para a próxima quando você solta (soltar com a barra cheia marca também o fim). A cada linha aparece "✓ Linha N" com o tempo. Há duas visões: **Foco**, com a linha a marcar grande no meio e a anterior e as próximas em volta, e **Lista**, com todas. A velocidade **0,75×** ajuda em trechos rápidos. Clicar numa linha volta um pouco antes dela, mostra "3 2 1" e toca, para remarcar.
 
 Abaixo fica a **tabela de marcações**: cada linha com início e fim editáveis (digitando `83.5` ou `1:23.5`, ou com **−/+** de 0,1 s), a duração, um botão para **ouvir só aquela linha** e o destaque da linha que está tocando. Ela avisa na hora se uma marcação ficou fora de ordem. Se a música ou a letra mudar depois de carregar, a etapa avisa e oferece carregar de novo.
 
