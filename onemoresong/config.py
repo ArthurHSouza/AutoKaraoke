@@ -32,17 +32,17 @@ DIM_MAX = 0.8                   # escurecimento do fundo (0 a 80%)
 VISUALIZERS = ("none", "waves", "bars")
 VISUALIZER_POSITIONS = ("auto", "bottom", "top", "left", "right")   # auto: embaixo, ou no alto com a letra embaixo
 
-FILL_MODES = ("sweep", "word", "outline")      # \kf (desliza), \k (palavra de uma vez), \ko (contorno)
+FILL_MODES = ("sweep", "word", "jump")         # \kf (desliza), \k (palavra de uma vez), palavra que sobe
 POSITIONS = ("center", "bottom", "top")
-COUNTDOWNS = ("dots", "numbers", "bar", "none")
+COUNTDOWNS = ("dots", "numbers", "bar", "ball", "none")
 LETTER_SPACING_MIN, LETTER_SPACING_MAX = -5.0, 30.0
 SHADOW_MAX = 15.0
 GLOW_MAX = 20.0
 BOX_OPACITY_MAX = 0.9
 
 # Animação do título na abertura e na tela final, e o adorno em volta dele.
-TITLE_STYLES = ("letreiro", "karaoke", "maquina", "show")
-TITLE_ADORNMENTS = ("none", "linhas", "notas", "moldura")
+TITLE_STYLES = ("cinema", "karaoke", "maquina", "show")
+TITLE_ADORNMENTS = ("none", "sublinhado", "notas", "moldura")
 BRAND_CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")   # onde a marca d'água fica
 
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
@@ -139,13 +139,14 @@ class KaraokeOptions:
 
     # Abertura e final
     countdown: str = "dots"
+    pause_counter: bool = False        # nas pausas de 10 s ou mais, mostra os segundos que faltam
     brand_color: str = "#FFFFFF"       # marca One More Song: microfone e nome
     brand_accent: str = "#FFD400"      # cor que pinta o nome (e o "Mais uma?")
     brand_corner: str = "bottom-right" # canto onde a marca vira marca d'água
-    title_style: str = "letreiro"      # como o título entra (depois da marca One More Song)
+    title_style: str = "cinema"        # como o título entra (depois da marca One More Song)
     title_adornment: str = "none"
     outro: bool = False                # tela final: título e artista (se houver), a marca e "Mais uma?"
-    outro_style: str = "letreiro"
+    outro_style: str = "cinema"
     outro_adornment: str = "none"
 
     def __post_init__(self) -> None:
@@ -185,7 +186,8 @@ class KaraokeOptions:
             raise ValueError(f"O gradiente precisa de {GRADIENT_COLORS_MIN} a {GRADIENT_COLORS_MAX} cores.")
         object.__setattr__(self, "gradient_colors", colors)
 
-        for name in ("background_motion", "grain", "vignette", "uppercase", "word_pop", "fade_lines", "dim_next", "outro"):
+        for name in ("background_motion", "grain", "vignette", "uppercase", "word_pop", "fade_lines", "dim_next", "outro",
+                     "pause_counter"):
             object.__setattr__(self, name, bool(getattr(self, name)))
 
         for name, kind, message in (

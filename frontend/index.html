@@ -52,22 +52,20 @@
   <section class="view pane" id="view-musica" hidden>
     <header class="step-h">
       <h1>Música e letra</h1>
-      <p>Envie o áudio, diga o nome da música e escolha como a letra vai ser sincronizada.</p>
     </header>
     <div class="step-body narrow">
       <div class="card" id="card-audio">
-        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="music"></span>Áudio</h2><p class="cs">MP3, WAV ou FLAC.</p></div></div>
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="music"></span>Áudio<button type="button" class="help" data-help="audio" aria-label="Ajuda: Áudio">?</button></h2></div></div>
         <div class="seg wide" id="mode-seg" role="radiogroup" aria-label="Tipo de áudio">
           <button data-mode="mix" role="radio">Música completa</button>
           <button data-mode="stems" role="radio">Vocal e instrumental separados</button>
         </div>
         <div id="src-mix"></div>
         <div id="src-stems" class="stack" style="gap:10px"></div>
-        <p class="hint" id="mode-hint"></p>
       </div>
 
       <div class="card">
-        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="film"></span>Sobre a música</h2><p class="cs">Opcional. Com título ou artista, o vídeo abre com eles na tela.</p></div></div>
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="film"></span>Sobre a música<button type="button" class="help" data-help="sobre" aria-label="Ajuda: Título e artista">?</button></h2></div></div>
         <div class="grid g2">
           <div class="field"><label class="lbl" for="title">Título</label><input class="input" id="title" placeholder="ex.: Luz da Cidade" maxlength="80" autocomplete="off"></div>
           <div class="field"><label class="lbl" for="artist">Artista ou banda</label><input class="input" id="artist" placeholder="ex.: Banda Exemplo" maxlength="80" autocomplete="off"></div>
@@ -75,33 +73,30 @@
       </div>
 
       <div class="card">
-        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="clock"></span>Sincronização da letra</h2><p class="cs">Dá para trocar depois, voltando a esta etapa.</p></div></div>
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="clock"></span>Sincronização da letra<button type="button" class="help" data-help="sync" aria-label="Ajuda: Como sincronizar a letra">?</button></h2></div></div>
         <div class="choices" role="radiogroup" aria-label="Como sincronizar a letra">
           <button class="choice" role="radio" data-syncmode="auto">
             <span class="ck" data-ic="check"></span>
             <span class="ci" data-ic="wand"></span>
             <b>Automática</b>
-            <span>O programa encaixa cada palavra na voz. Sem letra colada, ela é transcrita.</span>
           </button>
           <button class="choice" role="radio" data-syncmode="assistida">
             <span class="ck" data-ic="check"></span>
             <span class="ci" data-ic="keyboard"></span>
             <b>Assistida</b>
-            <span>Você ouve a música e aperta <span class="kbd">Enter</span> no começo de cada linha. Para quando a automática erra.</span>
           </button>
         </div>
       </div>
 
       <div class="card" id="card-lyrics">
         <div class="ch">
-          <div class="grow"><h2 class="ct"><span data-ic="text"></span>Letra <span class="badge" id="lyr-need"></span></h2><p class="cs" id="lyr-sum"></p></div>
+          <div class="grow"><h2 class="ct"><span data-ic="text"></span>Letra <span class="badge" id="lyr-need"></span><button type="button" class="help" data-help="letra" aria-label="Ajuda: Letra">?</button></h2><p class="cs" id="lyr-sum"></p></div>
           <button class="btn sm ghost" id="lyr-clear">Limpar</button>
         </div>
         <textarea class="textarea" id="lyrics" spellcheck="false"></textarea>
-        <p class="hint lyr-hint" id="lyr-hint"></p>
         <div class="grid g2">
           <div class="field">
-            <span class="lbl" id="lang-l">Idioma da letra</span>
+            <span class="lbl" id="lang-l">Idioma da letra <button type="button" class="help" data-help="idioma" aria-label="Ajuda: Idioma da letra">?</button></span>
             <button class="fsel" id="lang" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lang-l lang-v"><span class="v" id="lang-v"></span><span class="code" id="lang-c"></span><span data-ic="chev"></span></button>
           </div>
         </div>
@@ -112,14 +107,13 @@
   <!-- ===================== ETAPA: MARCAR AS LINHAS ===================== -->
   <section class="view pane" id="view-marcar" hidden>
     <header class="step-h">
-      <h1>Marcar as linhas</h1>
-      <p>Aperte <span class="kbd">Enter</span> no <b>início de cada linha</b>. Segure o <span class="kbd">Enter</span> até a linha acabar para marcar também o <b>fim</b>. Pode marcar só algumas, mas quanto mais, melhor.</p>
+      <h1>Marcar as linhas<button type="button" class="help" data-help="marcar" aria-label="Ajuda: Marcar as linhas">?</button></h1>
     </header>
     <div class="step-body narrow">
       <div id="sync-stale"></div>
       <div class="card" id="sync-player"></div>
       <div class="card">
-        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="clock"></span>Marcações</h2><p class="cs">Ajuste os tempos se precisar: 83.5 ou 1:23.5</p></div></div>
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="clock"></span>Marcações<button type="button" class="help" data-help="marcacoes" aria-label="Ajuda: Tabela de marcações">?</button></h2></div></div>
         <div id="marks-err"></div>
         <div class="tw"><table class="t"><thead><tr><th>#</th><th>Início</th><th>Fim</th><th>Letra</th></tr></thead><tbody id="marks-body"></tbody></table></div>
       </div>
@@ -129,8 +123,7 @@
   <!-- ===================== ETAPA: VISUAL ===================== -->
   <section class="view pane" id="view-visual" hidden>
     <header class="step-h">
-      <h1>Visual do vídeo</h1>
-      <p>Comece por um tema e ajuste o que quiser. A prévia à direita mostra o resultado na hora.</p>
+      <h1>Visual do vídeo<button type="button" class="help" data-help="visual" aria-label="Ajuda: Visual do vídeo">?</button></h1>
     </header>
     <div class="step-body visual-grid">
       <div class="stack">
@@ -153,12 +146,11 @@
       </div>
       <aside class="pv-side" aria-label="Prévia do vídeo">
         <div class="pv-head">
-          <b class="pv-title"><span data-ic="eye"></span>Prévia</b>
-          <div class="seg" id="pv-seg"><button data-pv="abertura">Abertura</button><button data-pv="letra">Letra</button><button data-pv="final">Final</button></div>
+          <b class="pv-title"><span data-ic="eye"></span>Prévia<button type="button" class="help" data-help="previa" aria-label="Ajuda: Prévia">?</button></b>
+          <div class="seg" id="pv-seg"><button data-pv="abertura">Abertura</button><button data-pv="letra">Letra</button><button data-pv="final">Final</button><button data-pv="pausa" id="pv-pausa" hidden>Pausa</button></div>
         </div>
         <div class="stage-fs" id="stage-fs"><div class="stage" id="stage"></div><button class="fs-btn" id="stage-fs-btn" data-tip="Tela cheia" aria-label="Ver a prévia em tela cheia"><span data-ic="expand"></span></button></div>
         <div id="contrast"></div>
-        <p class="pv-note">Ao vivo e aproximada: o vídeo final pode variar um pouco.</p>
       </aside>
     </div>
   </section>
@@ -183,13 +175,12 @@
     </header>
     <div class="step-body stack">
       <div class="card">
-        <div class="ch"><div class="grow"><h2 class="ct">Espaço usado pelo One More Song</h2><p class="cs" id="st-pill"></p></div>
+        <div class="ch"><div class="grow"><h2 class="ct">Espaço usado pelo One More Song<button type="button" class="help" data-help="armazenamento" aria-label="Ajuda: Armazenamento">?</button></h2><p class="cs" id="st-pill"></p></div>
           <button class="btn sm" id="st-refresh"><span data-ic="refresh"></span>Atualizar</button></div>
         <div class="share" id="st-share"></div>
         <div class="keys" id="st-legend"></div>
       </div>
       <div class="kpis" id="kpis"></div>
-      <div class="callout info"><span data-ic="info"></span><div>Apagar aqui nunca toca nas suas músicas originais nem nos modelos de IA. Se uma geração estiver rodando, a limpeza espera ela terminar.</div></div>
     </div>
   </section>
 </main>

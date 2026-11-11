@@ -113,14 +113,15 @@ Esta etapa é mais larga que as outras: as configurações ficam à esquerda e a
 
   Imagem e vídeo podem ser **desfocados** e **escurecidos**. Para qualquer fundo há **grão de filme**, **vinheta** e um **visualizador** que reage ao instrumental (**ondas** ou **barras**, com a cor ao lado). Ele pode ficar **embaixo**, **no alto**, na **esquerda** ou na **direita** (nas laterais, em pé); no **automático**, fica embaixo, ou no alto quando a letra está embaixo. A **resolução** (1080p ou 720p) também fica aqui.
 - **Animação:**
-  - **preenchimento:** desliza (o clássico), palavra inteira de uma vez ou o contorno acende na palavra cantada;
+  - **preenchimento:** desliza (o clássico), palavra inteira de uma vez ou **palavra que sobe** (cada palavra dá um pequeno pulo ao ser cantada, amassa um pouco ao cair e muda de cor);
   - **a palavra cantada cresce** um pouco e volta;
   - **entrada e saída suaves** das linhas;
   - **próxima linha apagada** até começar a ser cantada;
-  - **contagem** antes de cada trecho: "• • •", "3 2 1", uma barra que encolhe ou nenhuma.
+  - **contagem** antes de cada trecho: **pontos** que se apagam um por segundo com um pulso, **3 2 1** com cada número estourando e uma onda atrás, uma **pílula** com brilho que se esvazia das pontas para o centro, a **bolinha** clássica de karaokê que quica três vezes e cai na primeira palavra quando ela começa, ou nenhuma;
+  - **contador nas pausas longas** (opcional): quando a próxima linha demora 10 s ou mais, aparece "INSTRUMENTAL" com os segundos que faltam, até a contagem normal entrar.
 - **Abertura e final:** as cores e o canto da marca, a animação do título e o adorno em volta dele, e a **tela final** (veja abaixo).
 
-A prévia avisa quando a letra pode ficar difícil de ler, por pouco contraste com o fundo ou por falta de contorno, faixa ou escurecimento sobre imagens e vídeos.
+Cada grupo de opções tem um botão **?** que abre um balão explicando em detalhe para que serve e como funciona. A prévia avisa quando a letra pode ficar difícil de ler, por pouco contraste com o fundo ou por falta de contorno, faixa ou escurecimento sobre imagens e vídeos.
 
 ### Etapa 4: Vídeo
 
@@ -133,12 +134,12 @@ Se a sincronização automática provavelmente ficou ruim, aparece um aviso com 
 Todo vídeo começa com a **marca One More Song**: o microfone aparece no centro, o nome se pinta como uma linha de karaokê e, aos 2,5 s, tudo encolhe para um canto, onde fica como **marca d'água** semitransparente até o fim (ou até a tela final). A marca sempre aparece; dá para escolher a **cor da marca** (padrão branco), a **cor que pinta o nome** (padrão amarelo, também usada no "Mais uma?") e o **canto** da marca d'água (padrão embaixo, à direita).
 
 Depois da marca vêm o **título** e o **artista**, se preenchidos, com uma de quatro animações:
-- **Letreiro:** zoom suave com brilho, e o artista sobe embaixo;
+- **Cinema:** as letras chegam espaçadas e desfocadas e se juntam devagar, como abertura de filme; o artista aparece depois;
 - **Karaokê:** o título se pinta como uma linha cantada;
 - **Máquina de escrever:** as letras aparecem uma a uma, com cursor piscando;
 - **Show:** o título acende dentro de uma moldura de lâmpadas que piscam.
 
-E um **adorno** opcional: **linhas** que se abrem dos lados, **notas** musicais flutuando ou uma **moldura** que se desenha em volta.
+E um **adorno** opcional: um **sublinhado** que se desenha do centro para fora, com uma bolinha em cada ponta, **notas** musicais flutuando ou uma **moldura** que se desenha em volta.
 
 Tempo da abertura:
 - **introdução longa** (até a primeira linha da letra ou a contagem "• • •" aparecer): a marca e o título aparecem por cima dela (o título por até 6 s), e o vídeo não fica mais longo;
@@ -199,15 +200,16 @@ Tamanhos em px valem para 1080p; em 720p são proporcionais.
 | Brilho | 0 | de 0 a 20 px, na cor do contorno |
 | Posição | No meio | No alto ou Embaixo |
 | Faixa atrás da letra | 0% (sem faixa) | até 90% de opacidade, com cor própria (padrão preto) |
-| Preenchimento | Desliza | Palavra inteira ou Contorno acende |
+| Preenchimento | Desliza | Palavra inteira ou Palavra que sobe |
 | Palavra cantada cresce / Entrada suave / Próxima linha apagada | desligados | |
-| Contagem | • • • | 3 2 1, Barra ou Nenhuma |
+| Contagem | Pontos | 3 2 1, Pílula, Bolinha ou Nenhuma |
+| Contador nas pausas longas | desligado | pausas de 10 s ou mais entre duas linhas |
 | Cor da marca / cor que pinta o nome | `#FFFFFF` / `#FFD400` | marca One More Song (abertura, marca d'água e tela final) |
 | Canto da marca d'água | Embaixo, à direita | qualquer um dos quatro cantos |
-| Animação do título | Letreiro | Karaokê, Máquina de escrever ou Show |
-| Adorno do título | Nenhum | Linhas, Notas ou Moldura |
+| Animação do título | Cinema | Karaokê, Máquina de escrever ou Show |
+| Adorno do título | Nenhum | Sublinhado, Notas ou Moldura |
 | Tela final | desligada | título e artista (se houver), a marca e "Mais uma?" |
-| Animação / adorno da tela final | Letreiro / Nenhum | as mesmas opções do título |
+| Animação / adorno da tela final | Cinema / Nenhum | as mesmas opções do título |
 
 ## Tempo de processamento
 

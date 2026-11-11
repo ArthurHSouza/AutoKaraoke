@@ -147,9 +147,9 @@ def test_text_width_matches_libass_rendering(tmp_path, font_size, text):
 def test_countdown_before_first_line_and_after_long_pause(tmp_path):
     lines = [line(("um", 8.0, 9.0)), line(("dois", 9.5, 10.0)), line(("tres", 20.0, 21.0))]
     countdown = [e for e in load(tmp_path, lines=lines).events if e.style == COUNTDOWN_STYLE]
-    assert [(e.start, e.end, e.plaintext) for e in countdown] == [
-        (5000, 6000, "• • •"), (6000, 7000, "• •"), (7000, 8000, "•"),
-        (17000, 18000, "• • •"), (18000, 19000, "• •"), (19000, 20000, "•"),
+    # pontos: três bolinhas por contagem, que se apagam em 1, 2 e 3 s
+    assert sorted((e.start, e.end) for e in countdown) == [
+        (5000, 6000), (5000, 7000), (5000, 8000), (17000, 18000), (17000, 19000), (17000, 20000),
     ]
 
 

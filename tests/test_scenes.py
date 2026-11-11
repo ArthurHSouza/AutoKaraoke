@@ -54,7 +54,7 @@ def test_brand_can_be_left_out(tmp_path):
 
 
 @pytest.mark.parametrize("style, marker", [
-    ("letreiro", "\\blur"), ("karaoke", "\\kf140"), ("maquina", "\\t("), ("show", "\\fscx50"),
+    ("cinema", "\\fsp"), ("karaoke", "\\kf140"), ("maquina", "\\t("), ("show", "\\fscx50"),
 ])
 def test_title_styles(tmp_path, style, marker):
     subs = load(tmp_path, KaraokeOptions(title="Luz", artist="Banda", title_style=style), music_duration=MUSIC)
@@ -74,7 +74,7 @@ def test_show_style_draws_two_sets_of_bulbs(tmp_path):
 
 
 @pytest.mark.parametrize("adorn, check", [
-    ("linhas", lambda evs: len([e for e in evs if "\\fscx0\\t(" in e.text]) == 2),
+    ("sublinhado", lambda evs: sum("\\fscx0\\t(" in e.text for e in evs) == 1 and sum("\\fscx170" in e.text for e in evs) == 2),
     ("moldura", lambda evs: any("\\clip(" in e.text and "\\p3" in e.text for e in evs)),
     ("notas", lambda evs: len([e for e in evs if "\\frz10" in e.text]) >= 6),
     ("none", lambda evs: not any("\\clip(" in e.text or "\\frz10" in e.text for e in evs)),
@@ -99,7 +99,7 @@ def test_outro_without_title_shows_the_brand_and_the_question(tmp_path):
 
 
 def test_outro_title_uses_its_own_style(tmp_path):
-    opts = KaraokeOptions(title="Luz", outro=True, title_style="letreiro", outro_style="karaoke")
+    opts = KaraokeOptions(title="Luz", outro=True, title_style="cinema", outro_style="karaoke")
     subs = load(tmp_path, opts, music_duration=MUSIC)
     titles = sorted((e for e in subs.events if e.style == TITLE_STYLE), key=lambda e: e.start)
     assert "\\kf140" not in titles[0].text and "\\kf140" in titles[-1].text

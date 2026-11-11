@@ -211,9 +211,11 @@ def test_storage_info_and_clear(client, tmp_path, monkeypatch):
 
 def test_config_offers_title_animations_and_no_cover(client):
     cfg = client.get("/api/config").json()
-    assert cfg["choices"]["title_style"] == ["letreiro", "karaoke", "maquina", "show"]
-    assert cfg["choices"]["outro_adornment"] == ["none", "linhas", "notas", "moldura"]
-    assert cfg["defaults"]["title_style"] == "letreiro" and "cover" not in cfg["choices"]["background_type"]
+    assert cfg["choices"]["title_style"] == ["cinema", "karaoke", "maquina", "show"]
+    assert cfg["choices"]["outro_adornment"] == ["none", "sublinhado", "notas", "moldura"]
+    assert cfg["choices"]["fill_mode"] == ["sweep", "word", "jump"] and "ball" in cfg["choices"]["countdown"]
+    assert cfg["defaults"]["title_style"] == "cinema" and "cover" not in cfg["choices"]["background_type"]
+    assert cfg["defaults"]["pause_counter"] is False
     assert client.post("/api/preview", json={}).status_code in (404, 405)   # a prévia exata saiu
 
 

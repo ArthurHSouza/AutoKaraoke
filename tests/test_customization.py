@@ -133,7 +133,7 @@ def test_text_width_depends_on_font_and_spacing():
 
 # ---------- letra ----------
 
-@pytest.mark.parametrize("mode, tag", [("sweep", "kf"), ("word", "k"), ("outline", "ko")])
+@pytest.mark.parametrize("mode, tag", [("sweep", "kf"), ("word", "k")])
 def test_fill_mode_picks_the_karaoke_tag(tmp_path, mode, tag):
     text = karaoke(load(tmp_path, KaraokeOptions(fill_mode=mode)))[0].text
     assert f"{{\\{tag}60}}Acendo " in text
@@ -219,18 +219,38 @@ def test_word_pop_draws_each_word_over_the_line(tmp_path):
     assert all(e.layer > karaoke(subs)[0].layer for e in pops)
 
 
-@pytest.mark.parametrize("countdown, texts", [
-    ("dots", ["• • •", "• •", "•"]), ("numbers", ["3", "2", "1"]), ("none", []),
-])
-def test_countdown_styles(tmp_path, countdown, texts):
-    events = [e for e in load(tmp_path, KaraokeOptions(countdown=countdown)).events if e.style == COUNTDOWN_STYLE]
-    assert [e.plaintext for e in events][:3] == texts
+def countdown_events_of(tmp_path, style, **kw):
+    return [e for e in load(tmp_path, KaraokeOptions(countdown=style, **kw)).events if e.style == COUNTDOWN_STYLE]
 
 
-def test_countdown_bar_shrinks_for_three_seconds(tmp_path):
-    events = [e for e in load(tmp_path, KaraokeOptions(countdown="bar")).events if e.style == COUNTDOWN_STYLE]
-    assert [(e.start, e.end) for e in events] == [(5000, 8000), (17000, 20000)]
-    assert all("\\p1" in e.text and "\\t(0,3000,\\fscx0)" in e.text for e in events)
+def test_countdown_dots_go_out_one_per_second(tmp_path):
+    dots = [e for e in countdown_events_of(tmp_path, "dots") if e.start == 5000]
+    assert sorted(e.end for e in dots) == [6000, 7000, 8000]                # uma se apaga por segundo
+    assert all("\\p3" in e.text and "\\fscx150" in e.text for e in dots)   # pulso antes de sumir
+
+
+def test_countdown_numbers_pop(tmp_path):
+    numbers = [e for e in countdown_events_of(tmp_path, "numbers") if e.plaintext.isdigit()]
+    assert [e.plaintext for e in numbers][:3] == ["3", "2", "1"]
+    assert all("\\fscx210" in e.text and "\\t(760,1000," in e.text for e in numbers)
+    rings = [e for e in countdown_events_of(tmp_path, "numbers") if "\\p3" in e.text]
+    assert len(rings) == len(numbers)                                       # uma onda atrás de cada número
+
+
+def test_countdown_pill_drains_to_the_center(tmp_path):
+    events = [e for e in countdown_events_of(tmp_path, "bar") if e.start == 5000]
+    assert len(events) == 3 and all(e.end == 8000 for e in events)         # trilho, brilho e a pílula
+    assert sum("\\t(200,3000,\\fscx0)" in e.text for e in events) == 2
+
+
+def test_countdown_ball_bounces_onto_the_first_word(tmp_path):
+    ball = [e for e in countdown_events_of(tmp_path, "ball") if 5000 <= e.start <= 8000]
+    assert len(ball) == 3 * 8 + 1 and all("\\p3" in e.text for e in ball)  # 3 pulos em 8 pedaços + a queda
+    assert ball[0].start == 5000 and ball[-1].start == 8000                # cai quando "Acendo" começa
+
+
+def test_no_countdown(tmp_path):
+    assert countdown_events_of(tmp_path, "none") == []
 
 
 # ---------- tela final ----------
@@ -361,3 +381,33 @@ def test_video_with_outro_padding_and_visualizer(tmp_path, tone, monkeypatch):
     assert padding > 0
     out = render_video(tone, ass, opts, tmp_path / "o.mp4", audio_delay=delay, audio_padding=padding)
     assert probe_duration(out) == pytest.approx(2.5 + delay + padding, abs=0.15)
+
+
+
+# ---------- palavra que sobe ----------
+
+def test_jump_draws_each_word_and_lifts_it_when_sung(tmp_path):
+    subs = load(tmp_path, KaraokeOptions(fill_mode="jump"))
+    assert not [e for e in subs.events if e.style == STYLE and "\\k" in e.text]   # sem a linha de karaokê inteira
+    acendo = [e for e in subs.events if e.style == STYLE and e.plaintext == "Acendo"]
+    up = [e for e in acendo if "\\move(" in e.text]
+    assert len(up) == 2 and up[0].start == 8000                           # sobe e desce quando é cantada
+    y0, y1 = (int(v) for v in re.search(r"\\move\(\d+,(\d+),\d+,(\d+)", up[0].text).groups())
+    assert y1 < y0                                                         # para cima
+    after = [e for e in acendo if e.start > up[1].start]
+    assert after and "\\fscx107\\fscy90" in after[0].text                 # amassa um pouco ao cair
+
+
+# ---------- contador nas pausas longas ----------
+
+def test_pause_counter_counts_down_long_breaks(tmp_path):
+    # LINES: "chega" acaba em 12,8 e "devagar" começa em 20 -> pausa de 7,2 s (não conta); usa uma pausa longa:
+    lines = [line(("um", 8.0, 9.0)), line(("dois", 30.0, 31.0))]
+    off = load(tmp_path, KaraokeOptions(), lines=lines)
+    assert not [e for e in off.events if e.plaintext == "INSTRUMENTAL"]    # desligado por padrão
+    subs = load(tmp_path, KaraokeOptions(pause_counter=True), lines=lines)
+    assert [e for e in subs.events if e.plaintext == "INSTRUMENTAL"]
+    numbers = [int(e.plaintext) for e in subs.events if e.style == COUNTDOWN_STYLE and e.plaintext.isdigit()]
+    assert numbers == sorted(numbers, reverse=True) and numbers[-1] == 4  # para antes da contagem normal (3 s)
+    short = load(tmp_path, KaraokeOptions(pause_counter=True), lines=[line(("um", 8.0, 9.0)), line(("dois", 15.0, 16.0))])
+    assert not [e for e in short.events if e.plaintext == "INSTRUMENTAL"]   # pausa curta: nada
