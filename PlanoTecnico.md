@@ -1,4 +1,4 @@
-# Plano: AutoKaraoke
+# Plano: One More Song
 
 ## Contexto
 
@@ -80,7 +80,7 @@ Há múltiplas escolhas em cada etapa. Esta tabela registra as que ficaram de fo
 
 ## Opções configuráveis
 
-Ficam no dataclass `KaraokeOptions`, em `autokaraoke/config.py`.
+Ficam no dataclass `KaraokeOptions`, em `onemoresong/config.py`.
 
 | Opção | Tipo / faixa | Padrão | Campo no ASS / FFmpeg |
 |---|---|---|---|
@@ -102,12 +102,12 @@ Ficam no dataclass `KaraokeOptions`, em `autokaraoke/config.py`.
 ## Estrutura do projeto
 
 ```
-AutoKaraoke/
+One More Song/
 ├── PlanoOverview.md
 ├── PlanoTecnico.md          # este plano
 ├── requirements.txt
 ├── app.py                   # interface Gradio (ponto de entrada: python app.py)
-├── autokaraoke/
+├── onemoresong/
 │   ├── __init__.py
 │   ├── config.py            # KaraokeOptions + validação + hex_to_ass()
 │   ├── cache.py             # hash do MP3 -> pasta de cache
@@ -237,13 +237,13 @@ ffmpeg -y -f lavfi -i color=c=0xRRGGBB:s=1920x1080:r=30 \
 
 ### 6. Interface própria e personalização do vídeo (10/11/2026)
 
-**Interface (`frontend/` + `autokaraoke/web.py` + `server.py`).** A interface Gradio foi substituída por uma própria, na linguagem visual da Torre (barra lateral, faixa de título, cards, tema claro/escuro). O `app.py` continua funcionando, só com as opções originais.
+**Interface (`frontend/` + `onemoresong/web.py` + `server.py`).** A interface Gradio foi substituída por uma própria, na linguagem visual da Torre (barra lateral, faixa de título, cards, tema claro/escuro). O `app.py` continua funcionando, só com as opções originais.
 - **Arquitetura:** HTML, CSS e JavaScript puros, sem etapa de build, servidos por uma API JSON em FastAPI/Uvicorn (que já vêm com o Gradio, então não há dependência nova). A API chama o mesmo `pipeline.run`.
 - **Descartado:** consumir a API do Gradio com o `@gradio/client`. Exigiria carregar a biblioteca de um CDN (o app deixaria de funcionar offline e faria pedidos para fora) e várias rotas do Gradio são `undocumented`.
 - **Fila:** um `Worker` com uma thread executa um trabalho por vez (a GPU é uma só). A limpeza do armazenamento entra na mesma fila, para nunca apagar arquivos de uma geração em andamento. A interface acompanha a geração consultando `GET /api/jobs/{id}` a cada 0,7 s e retoma a geração ativa se a página for recarregada.
-- **Envios:** cada arquivo vai para uma pasta temporária (apagada quando o servidor fecha). Na hora do envio, o servidor confere o tipo (ffprobe para áudio e vídeo, Pillow para imagem) e extrai a capa do MP3.
+- **Envios:** cada arquivo vai para uma pasta temporária (apagada quando o servidor fecha). Na hora do envio, o servidor confere o tipo (ffprobe para áudio e vídeo, Pillow para imagem).
 - **Sincronização assistida:** o marcador em JavaScript é o mesmo do `sync_ui.py` (mesmas teclas e regras), agora com player próprio. As marcações vão para o servidor como as linhas da tabela, e o `marks_from_rows` continua sendo a validação definitiva. A interface repete as mesmas regras só para avisar antes.
-- **Prévia:** a ao vivo roda no navegador (fontes carregadas de `assets/fonts`, tamanho convertido pela mesma métrica `usWinAscent + usWinDescent` que o libass usa, que a API envia como `em`) e é aproximada, sobretudo no gradiente. A **prévia exata** é o `render_preview`, desenhado pelo FFmpeg + libass.
+- **Prévia:** a ao vivo roda no navegador (fontes carregadas de `assets/fonts`, tamanho convertido pela mesma métrica `usWinAscent + usWinDescent` que o libass usa, que a API envia como `em`) e é aproximada, sobretudo no gradiente. (A **prévia exata**, um quadro desenhado pelo FFmpeg + libass, saiu em 11/11; ver seção 7.)
 - **Nada sai do computador:** as fontes da interface (Geist) ficam em `frontend/ui-fonts/`.
 
 **Personalização (`config.py`, `fonts.py`, `subtitles.py`, `render.py`).** Todas as opções novas têm padrão que reproduz o vídeo da primeira versão, então a legenda e o vídeo com as opções padrão não mudam.
@@ -256,17 +256,39 @@ ffmpeg -y -f lavfi -i color=c=0xRRGGBB:s=1920x1080:r=30 \
 - **Fundo:** tudo num único `-filter_complex`. Cor (`color`), gradiente (`gradients`, com velocidade 1 da interface = 0,006 por quadro), imagem e capa (`-loop 1`, recorte 16:9), vídeo (`-stream_loop -1`). Desfoque (`gblur`), escurecimento (`drawbox` preto translúcido), vinheta, grão (`noise`). O vídeo passa a ter a duração calculada (`-t`), porque o fundo é infinito.
 - **Zoom lento:** `zoompan` numa imagem 1,5x maior que o vídeo. Na resolução final, o arredondamento do `zoompan` faz a imagem tremer.
 - **Visualizador:** ondas com `showwaves`. Barras com `showcqt`, transformado em máscara de 64 colunas (limiar, vão entre colunas) e espelhado (graves no meio), pintado na cor escolhida. **Descartado:** `showfreqs`, cujas barras ficavam quase paradas e concentradas à esquerda.
-- **Capa do álbum:** extraída antes da separação, para dar o erro "sem capa" na hora, e não 1 minuto depois.
+- **Capa do álbum:** removida em 11/11 (ver seção 7).
 - **Requisito:** o filtro `gradients` com `type` precisa de um FFmpeg recente (testado no 7.1).
 
 **Validação:** 273 testes (eram 197), incluindo renderizações reais de cada tipo de fundo, do visualizador e da tela final. A interface foi percorrida inteira num navegador automatizado (Edge + Playwright) contra o servidor real, com só a separação e o alinhamento simulados: envio, temas, todas as abas, prévia exata, geração, download, sincronização com o teclado, armazenamento, tema escuro e celular, sem erros no console.
+
+### 7. Fluxo em etapas, marca One More Song e cenas animadas (11/11/2026)
+
+**Nome.** O projeto passou a se chamar **One More Song** (pacote `onemoresong/`, variáveis `ONEMORESONG_PORT` e `ONEMORESONG_NO_BROWSER`). O logo foi vetorizado com o potrace a partir da arte original e fica em `assets/marca/` (SVG e PNG, logo completo e só o microfone, mais o ícone da aba).
+
+**Interface em etapas.** A barra lateral saiu. A tela inicial é um botão de tela inteira, "Karaokêtizar música", e o resto é um fluxo: Música e letra → Marcar linhas (só na sincronização assistida, escolhida na etapa 1) → Visual → Vídeo. Um indicador no topo mostra as etapas e não deixa pular uma etapa incompleta; o rodapé tem Voltar e Continuar. As transições usam a View Transitions API do navegador (com uma animação CSS simples onde ela não existe). A etapa Visual é mais larga que as outras, com a prévia fixa à direita.
+- **Removidos:** a **prévia exata** (`/api/preview`) e o fundo **capa do álbum** (`extract_cover`, `with_cover`, o envio da capa). O `render_preview` ficou só para a amostra de cores da interface antiga em Gradio.
+- **Player próprio** para o vídeo pronto (tela cheia, atalhos de teclado, controles que somem), e tela cheia também na prévia.
+
+**Cenas na legenda (`scenes.py`).** Tudo é desenhado pelo libass, junto com a letra, então não pesa no render:
+- **Marca (sempre, 2,5 s):** o microfone (o SVG convertido em desenho `\p3`) aparece com um "pop" (`\t` em `\fscx`/`\frz`) e um anel de luz (círculo com `\blur`); "ONE MORE SONG", em Bungee, se pinta com `\kf`; aos 1,65 s tudo vai para o canto com `\move` e encolhe para 30% (`\t` com aceleração), ficando como **marca d'água** a ~55% de opacidade até a tela final.
+- **Título:** letreiro (zoom e desfoque que somem), karaokê (`\kf` no título inteiro), máquina de escrever (cada letra com `\alpha` e um `\t` próprio, mais um cursor piscando) e show (título que "estoura" e duas metades de lâmpadas que acendem alternadas a cada 0,5 s). Adornos: linhas (`\fscx0` → 100 a partir da ponta de dentro), moldura (anel de cantos arredondados revelado por um `\clip` animado) e notas (desenhos de colcheias que sobem, giram e somem, em ciclos de 2,6 s).
+- **Tela final:** o título com o estilo do final, o microfone grande, "Mais uma?" se pintando e um retângulo preto que escurece tudo no último 0,6 s. Ela não precisa mais de título e dura pelo menos 6 s.
+- **Tempo da abertura:** `plan_title` soma a marca ao tempo do título; se a introdução não comporta, entra silêncio antes da música, como antes.
+- **Pegadinha do libass:** um desenho com coordenadas negativas sai deslocado do `\pos`, porque o libass o alinha a partir do (0, 0). Todos os desenhos usam só coordenadas >= 0.
+- **Descartado:** sobrepor o logo com o filtro `overlay` do FFmpeg. Funcionaria para a marca d'água, mas as animações (pop, varredura, movimento até o canto) ficariam espalhadas entre o filtro e a legenda, e a prévia teria de imitar duas coisas diferentes.
+
+**Opções da marca e do visualizador (11/11/2026).** A marca continua sempre presente, mas a cor (`brand_color`), a cor que pinta o nome (`brand_accent`) e o canto da marca d'água (`brand_corner`) são escolhidos na aba "Abertura e final". O grupo encolhe a partir do canto escolhido, então ele encosta na mesma margem em qualquer canto. O visualizador ganhou `visualizer_position` (automático, embaixo, no alto, esquerda, direita): ele é sempre montado como uma faixa horizontal com as barras saindo da borda de baixo e depois espelhado (`vflip`, no alto) ou girado (`transpose`, nas laterais, com 12% da largura). A prévia faz o mesmo com uma transformação do canvas.
+
+**Atalhos para abrir:** `Abrir One More Song.bat` (Windows) e `abrir-one-more-song.sh` (Linux) rodam o `server.py` com dois cliques. O `.bat` procura o FFmpeg do `winget` quando ele ainda não está no PATH da sessão (o Windows só atualiza o PATH dos programas abertos depois da instalação). O `server.py` não sobe um segundo servidor: se a porta já responde, ele só abre o navegador.
+
+**Validação:** 287 testes no Linux (FFmpeg 7.1), incluindo quadros reais da marca e da marca d'água desenhados pelo libass. Os quadros de cada estilo, adorno e da tela final foram conferidos a olho. A interface foi percorrida no Edge + Playwright contra o servidor real (separação e alinhamento simulados), nos modos automático e assistido, até o vídeo gerado tocar no player, sem erros no console.
 
 ---
 
 ## Instalação (tudo gratuito)
 
 ```bash
-cd ~/Documents/AutoKaraoke
+cd ~/Documents/OneMoreSong
 python3.11 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
@@ -306,7 +328,7 @@ pip freeze > requirements.txt   # fixar as versões depois da primeira execuçã
    | Demob com letra colada | aviso sugerindo a sincronização assistida |
    | Sem música | mensagem de erro clara |
    | Cor inválida | mensagem de erro clara |
-8. ✅ Aba de sincronização assistida (`autokaraoke/sync_ui.py` + `app.py`):
+8. ✅ Aba de sincronização assistida (`onemoresong/sync_ui.py` + `app.py`):
    - **Marcador:** um `gr.HTML` com JavaScript próprio, com estas teclas:
      - Espaço toca a música (se pausada) ou marca a linha atual;
      - Backspace desfaz;

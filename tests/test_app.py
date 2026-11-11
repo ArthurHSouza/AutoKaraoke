@@ -3,7 +3,7 @@ import gradio as gr
 import pytest
 
 import app
-from autokaraoke.lyrics import clean_lyrics
+from onemoresong.lyrics import clean_lyrics
 
 
 @pytest.fixture

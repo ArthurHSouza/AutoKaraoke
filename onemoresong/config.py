@@ -23,13 +23,14 @@ RESOLUTIONS: dict[str, tuple[int, int]] = {
 # ---------- Personalização visual ----------
 # Todos os valores padrão reproduzem o vídeo da primeira versão (fundo liso, Noto Sans, sem efeitos).
 
-BACKGROUND_TYPES = ("solid", "gradient", "image", "cover", "video")
+BACKGROUND_TYPES = ("solid", "gradient", "image", "video")
 GRADIENT_TYPES = ("linear", "radial", "circular", "spiral", "square")   # tipos do filtro gradients do FFmpeg
 GRADIENT_COLORS_MIN, GRADIENT_COLORS_MAX = 2, 4
 GRADIENT_SPEED_MAX = 10.0       # 0 = parado; 1 = devagar (padrão); 10 = rápido
 BLUR_MAX = 40.0                 # desfoque do fundo (px em 1080p)
 DIM_MAX = 0.8                   # escurecimento do fundo (0 a 80%)
 VISUALIZERS = ("none", "waves", "bars")
+VISUALIZER_POSITIONS = ("auto", "bottom", "top", "left", "right")   # auto: embaixo, ou no alto com a letra embaixo
 
 FILL_MODES = ("sweep", "word", "outline")      # \kf (desliza), \k (palavra de uma vez), \ko (contorno)
 POSITIONS = ("center", "bottom", "top")
@@ -38,6 +39,11 @@ LETTER_SPACING_MIN, LETTER_SPACING_MAX = -5.0, 30.0
 SHADOW_MAX = 15.0
 GLOW_MAX = 20.0
 BOX_OPACITY_MAX = 0.9
+
+# Animação do título na abertura e na tela final, e o adorno em volta dele.
+TITLE_STYLES = ("letreiro", "karaoke", "maquina", "show")
+TITLE_ADORNMENTS = ("none", "linhas", "notas", "moldura")
+BRAND_CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")   # onde a marca d'água fica
 
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 # O ColorPicker do Gradio pode devolver "rgb(r, g, b)" ou "rgba(r, g, b, a)".
@@ -101,11 +107,11 @@ class KaraokeOptions:
     artist: str | None = None          # linha menor abaixo do título (opcional)
 
     # Fundo
-    background_type: str = "solid"     # solid | gradient | image | cover (capa do MP3) | video
+    background_type: str = "solid"     # solid | gradient | image | video
     gradient_colors: tuple[str, ...] = ("#1B2A6B", "#7A2C8F", "#0A7B83")
     gradient_type: str = "linear"
     gradient_speed: float = 1.0
-    background_image: str | None = None   # caminho da imagem (tipo image; no tipo cover, a capa extraída)
+    background_image: str | None = None   # caminho da imagem (tipo image)
     background_video: str | None = None   # caminho do vídeo repetido em loop (tipo video)
     background_blur: float = 0.0
     background_dim: float = 0.0
@@ -114,6 +120,7 @@ class KaraokeOptions:
     vignette: bool = False
     visualizer: str = "none"           # none | waves | bars (reage ao instrumental)
     visualizer_color: str = "#FFFFFF"
+    visualizer_position: str = "auto"
 
     # Letra
     font: str = "noto-sans"            # id em fonts.FONTS
@@ -132,11 +139,18 @@ class KaraokeOptions:
 
     # Abertura e final
     countdown: str = "dots"
-    outro: bool = False                # tela final com título e artista
+    brand_color: str = "#FFFFFF"       # marca One More Song: microfone e nome
+    brand_accent: str = "#FFD400"      # cor que pinta o nome (e o "Mais uma?")
+    brand_corner: str = "bottom-right" # canto onde a marca vira marca d'água
+    title_style: str = "letreiro"      # como o título entra (depois da marca One More Song)
+    title_adornment: str = "none"
+    outro: bool = False                # tela final: título e artista (se houver), a marca e "Mais uma?"
+    outro_style: str = "letreiro"
+    outro_adornment: str = "none"
 
     def __post_init__(self) -> None:
         for name in ("background_color", "text_color", "highlight_color", "outline_color",
-                     "visualizer_color", "shadow_color", "line_box_color"):
+                     "visualizer_color", "shadow_color", "line_box_color", "brand_color", "brand_accent"):
             object.__setattr__(self, name, normalize_color(getattr(self, name)))
 
         number = lambda name, label, low, high: self._number(name, label, low, high)
@@ -153,7 +167,11 @@ class KaraokeOptions:
         for name, allowed, label in (
             ("background_type", BACKGROUND_TYPES, "Tipo de fundo"), ("gradient_type", GRADIENT_TYPES, "Tipo de gradiente"),
             ("visualizer", VISUALIZERS, "Visualizador"), ("fill_mode", FILL_MODES, "Preenchimento"),
+            ("visualizer_position", VISUALIZER_POSITIONS, "Posição do visualizador"),
+            ("brand_corner", BRAND_CORNERS, "Canto da marca"),
             ("position", POSITIONS, "Posição da letra"), ("countdown", COUNTDOWNS, "Contagem"),
+            ("title_style", TITLE_STYLES, "Animação do título"), ("title_adornment", TITLE_ADORNMENTS, "Adorno do título"),
+            ("outro_style", TITLE_STYLES, "Animação da tela final"), ("outro_adornment", TITLE_ADORNMENTS, "Adorno da tela final"),
         ):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{label} inválido: {getattr(self, name)!r}. Opções: {', '.join(allowed)}")

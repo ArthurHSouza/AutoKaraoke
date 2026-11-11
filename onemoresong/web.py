@@ -7,7 +7,6 @@ do armazenamento usa a mesma fila, para nunca apagar arquivos de uma geração e
 Rotas principais:
   GET  /api/config            opções padrão, limites, fontes, idiomas
   POST /api/uploads           envia um arquivo (música, faixa, imagem ou vídeo de fundo)
-  POST /api/preview           quadro de prévia exata (PNG), desenhado pelo FFmpeg + libass
   POST /api/sync/load         prepara a sincronização assistida (áudio para ouvir + linhas)
   POST /api/jobs              começa uma geração; GET /api/jobs/{id} acompanha
   GET  /api/output/{nome}     vídeos e legendas gerados
@@ -30,7 +29,7 @@ from typing import Any, Callable
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import cache as storage
@@ -39,14 +38,16 @@ from .cache import PROJECT_ROOT
 from .config import (
     BACKGROUND_TYPES, BLUR_MAX, BOX_OPACITY_MAX, COUNTDOWNS, DIM_MAX, FILL_MODES, FONT_SIZE_MAX, FONT_SIZE_MIN,
     GLOW_MAX, GRADIENT_COLORS_MAX, GRADIENT_COLORS_MIN, GRADIENT_SPEED_MAX, GRADIENT_TYPES, LETTER_SPACING_MAX,
-    LETTER_SPACING_MIN, OUTLINE_MAX, OUTLINE_MIN, POSITIONS, RESOLUTIONS, SHADOW_MAX, VISUALIZERS, KaraokeOptions,
+    LETTER_SPACING_MIN, OUTLINE_MAX, OUTLINE_MIN, POSITIONS, RESOLUTIONS, SHADOW_MAX, TITLE_ADORNMENTS, TITLE_STYLES,
+    BRAND_CORNERS, VISUALIZER_POSITIONS, VISUALIZERS, KaraokeOptions,
 )
 from .fonts import FONT_DIR, FONTS
 from .lyrics import clean_lyrics
-from .render import extract_cover, probe_duration, render_preview
+from .render import probe_duration
 from .subtitles import _em_per_ass_size
 
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
+BRAND_DIR = PROJECT_ROOT / "assets" / "marca"   # logo One More Song (SVG/PNG)
 MODELS_DIR = PROJECT_ROOT / "models"
 
 LANGUAGES = [
@@ -78,14 +79,12 @@ class Upload:
     duration: float | None = None
     width: int | None = None
     height: int | None = None
-    cover: Path | None = None    # capa extraída (só música)
 
     def public(self) -> dict:
         return {
             "id": self.id, "kind": self.kind, "name": self.name, "size": self.size,
             "duration": self.duration, "width": self.width, "height": self.height,
-            "has_cover": self.cover is not None, "url": f"/api/uploads/{self.id}/file",
-            "cover_url": f"/api/uploads/{self.id}/cover" if self.cover else None,
+            "url": f"/api/uploads/{self.id}/file",
         }
 
 
@@ -151,8 +150,6 @@ class Uploads:
                              "num terminal novo.") from None
         except Exception:
             raise ValueError(f"Não consegui ler “{upload.name}” como {KIND_NAMES[upload.kind]}.") from None
-        if upload.kind == "audio":
-            upload.cover = extract_cover(upload.path, upload.path.parent / "capa.png")
 
     def get(self, upload_id: str | None, kind: str | None = None) -> Upload:
         with self.lock:
@@ -196,7 +193,7 @@ class Worker:
         self.pending: queue.Queue[tuple[Job, Callable[[Job], dict]]] = queue.Queue()
         self.order: list[str] = []
         self.lock = threading.Lock()
-        threading.Thread(target=self._loop, name="autokaraoke-worker", daemon=True).start()
+        threading.Thread(target=self._loop, name="onemoresong-worker", daemon=True).start()
 
     def submit(self, kind: str, task: Callable[[Job], dict]) -> Job:
         job = Job(uuid.uuid4().hex, kind)
@@ -322,6 +319,9 @@ def config_payload() -> dict:
             "background_type": list(BACKGROUND_TYPES), "gradient_type": list(GRADIENT_TYPES),
             "visualizer": list(VISUALIZERS), "fill_mode": list(FILL_MODES), "position": list(POSITIONS),
             "countdown": list(COUNTDOWNS), "resolution": list(RESOLUTIONS),
+            "title_style": list(TITLE_STYLES), "title_adornment": list(TITLE_ADORNMENTS),
+            "outro_style": list(TITLE_STYLES), "outro_adornment": list(TITLE_ADORNMENTS),
+            "brand_corner": list(BRAND_CORNERS), "visualizer_position": list(VISUALIZER_POSITIONS),
         },
         # em: tamanho do "em" para cada unidade de Fontsize do ASS (o libass mede a fonte de outro jeito
         # que o CSS); a prévia no navegador multiplica por isso para o texto sair do mesmo tamanho.
@@ -335,7 +335,7 @@ def config_payload() -> dict:
 
 def create_app(upload_root: Path | None = None) -> FastAPI:
     own_root = upload_root is None
-    uploads = Uploads(upload_root or Path(tempfile.mkdtemp(prefix="autokaraoke-uploads-")))
+    uploads = Uploads(upload_root or Path(tempfile.mkdtemp(prefix="onemoresong-uploads-")))
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -343,7 +343,7 @@ def create_app(upload_root: Path | None = None) -> FastAPI:
         if own_root:  # os arquivos enviados só valem nesta sessão
             shutil.rmtree(uploads.root, ignore_errors=True)
 
-    app = FastAPI(title="AutoKaraoke", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(title="One More Song", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     worker = Worker()
     app.state.uploads, app.state.worker = uploads, worker
 
@@ -368,41 +368,6 @@ def create_app(upload_root: Path | None = None) -> FastAPI:
             return FileResponse(uploads.get(upload_id).path)
         except ValueError:
             raise HTTPException(404, "Arquivo não encontrado.") from None
-
-    @app.get("/api/uploads/{upload_id}/cover")
-    def get_upload_cover(upload_id: str):
-        try:
-            upload = uploads.get(upload_id, "audio")
-        except ValueError:
-            raise HTTPException(404, "Arquivo não encontrado.") from None
-        if upload.cover is None or not upload.cover.is_file():
-            raise HTTPException(404, pipeline.NO_COVER)
-        return FileResponse(upload.cover, media_type="image/png")
-
-    @app.post("/api/preview")
-    async def post_preview(body: dict):
-        try:
-            opts = make_options(body.get("options") or {}, uploads)
-            if opts.background_type == "cover":
-                source = make_source(body.get("source") or {}, uploads)
-                cover_from = pipeline.cover_source(source)
-                cover = next((u.cover for u in list(uploads.items.values()) if u.path == cover_from), None)
-                if cover is None:
-                    raise ValueError(pipeline.NO_COVER)
-                from dataclasses import replace
-                opts = replace(opts, background_image=str(cover))
-            screen = "title" if body.get("screen") == "title" else "lyrics"
-        except ValueError as e:
-            raise bad_request(e) from None
-
-        def draw() -> bytes:
-            with tempfile.TemporaryDirectory(prefix="autokaraoke-previa-") as tmp:
-                return render_preview(opts, Path(tmp) / "previa.png", screen=screen).read_bytes()
-        try:
-            png = await run_in_threadpool(draw)
-        except Exception as e:
-            raise HTTPException(500, f"Não consegui desenhar a prévia: {e}") from None
-        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @app.post("/api/sync/load")
     async def post_sync_load(body: dict):
@@ -486,5 +451,6 @@ def create_app(upload_root: Path | None = None) -> FastAPI:
         return {"freed": job.result["freed"], "storage": storage_info()}
 
     app.mount("/fonts", StaticFiles(directory=FONT_DIR), name="fonts")
+    app.mount("/marca", StaticFiles(directory=BRAND_DIR), name="marca")
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
     return app

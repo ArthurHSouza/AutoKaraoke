@@ -5,11 +5,11 @@ import subprocess
 import numpy as np
 import pytest
 
-from autokaraoke import render
-from autokaraoke.config import KaraokeOptions
-from autokaraoke.render import escape_filter_value, probe_duration, render_video
-from autokaraoke.subtitles import build_ass
-from autokaraoke.timing import Line, Word
+from onemoresong import render
+from onemoresong.config import KaraokeOptions
+from onemoresong.render import escape_filter_value, probe_duration, render_video
+from onemoresong.subtitles import build_ass
+from onemoresong.timing import Line, Word
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
 WEIRD_DIR = "Don't Stop: Live, [2020]; teste"

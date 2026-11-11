@@ -4,16 +4,15 @@
 [hidden] { display: none !important; }
 
 /* abas dentro do card (padrão .tabs da Torre) */
-.tabs { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 2px; border: 0; background: transparent; border-bottom: 2px solid transparent; color: var(--ink-muted); font-weight: 500; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--ink); border-bottom-color: var(--primary); }
 .tab svg { width: 14px; height: 14px; }
-.panel { display: flex; flex-direction: column; gap: 18px; }
+.panel { display: flex; flex-direction: column; gap: 32px; }
 .panel[hidden] { display: none; }
 .group { display: flex; flex-direction: column; gap: 12px; }
-.group + .group { padding-top: 18px; border-top: 1px solid var(--line); }
 .gh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .gh h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -54,6 +53,7 @@
 .theme .del svg { width: 13px; height: 13px; }
 .save-theme { display: flex; gap: 8px; }
 .save-theme .input { flex: 1; min-width: 0; }
+.save-theme .btn { height: 36px; }
 
 /* menu de fontes: cada nome escrito na própria fonte */
 .mi .font-sample { font-size: 18px; line-height: 26px; font-weight: 400; color: var(--ink); }
@@ -81,14 +81,6 @@
 .k-count { position: absolute; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; line-height: 1; color: var(--hl); paint-order: stroke fill; -webkit-text-stroke: var(--olw) var(--olc); }
 .k-bar { position: absolute; left: 50%; transform: translate(-50%, -50%); background: var(--hl); }
 .kt { position: absolute; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; line-height: 1; paint-order: stroke fill; -webkit-text-stroke: var(--olw) var(--olc); text-shadow: var(--tsh); }
-.exact { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; z-index: 5; }
-.exact-tag { position: absolute; right: 10px; top: 10px; z-index: 6; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, .6); padding: 2px 4px 2px 8px; border-radius: 4px; }
-.exact-tag button { border: 0; background: transparent; color: #fff; width: 20px; height: 20px; display: grid; place-items: center; cursor: pointer; padding: 0; border-radius: 3px; }
-.exact-tag button:hover { background: rgba(255, 255, 255, .15); }
-.exact-tag svg { width: 12px; height: 12px; }
-.stage-loading { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .35); z-index: 7; color: #fff; }
-.stage-loading svg { width: 22px; height: 22px; }
-.pv-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 
 /* envio com progresso */
 .drop .uprog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--primary); border-radius: 0 2px 2px 0; transition: width .2s linear; }

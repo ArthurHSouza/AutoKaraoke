@@ -1,21 +1,20 @@
-"""API da interface web (autokaraoke/web.py). Nenhum modelo é carregado: pipeline.run é trocado."""
+"""API da interface web (onemoresong/web.py). Nenhum modelo é carregado: pipeline.run é trocado."""
 import io
 import time
 
 import pytest
 from fastapi.testclient import TestClient
 
-from autokaraoke import cache as storage
-from autokaraoke import pipeline, web
-from autokaraoke.lyrics import TimedLyrics
-from autokaraoke.timing import Line, Word
+from onemoresong import cache as storage
+from onemoresong import pipeline, web
+from onemoresong.lyrics import TimedLyrics
+from onemoresong.timing import Line, Word
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     # Envio de áudio sem FFmpeg: duração e capa falsas.
     monkeypatch.setattr(web, "probe_duration", lambda path: 12.5)
-    monkeypatch.setattr(web, "extract_cover", lambda audio, out: None)
     monkeypatch.setattr(pipeline, "OUTPUT_DIR", tmp_path / "output")
     with TestClient(web.create_app(tmp_path / "uploads")) as c:
         yield c
@@ -76,7 +75,7 @@ def test_config_lists_fonts_defaults_and_limits(client):
 
 def test_frontend_is_served(client):
     page = client.get("/")
-    assert page.status_code == 200 and "AutoKaraoke" in page.text and "app.js" in page.text
+    assert page.status_code == 200 and "One More Song" in page.text and "app.js" in page.text
     assert client.get("/app.js").status_code == 200
 
 
@@ -92,7 +91,7 @@ def test_upload_validates_type(client):
 
 def test_upload_keeps_a_safe_name(client):
     song = upload(client, name="../../AC:DC?.mp3")
-    assert song["name"] == "AC_DC_.mp3" and song["duration"] == 12.5 and song["has_cover"] is False
+    assert song["name"] == "AC_DC_.mp3" and song["duration"] == 12.5
 
 
 def test_generate_passes_every_option(client, captured):
@@ -194,25 +193,6 @@ def test_output_route_only_serves_generated_files(client, tmp_path):
     assert client.get("/api/output/..%2Ffora.mp4").status_code == 404
 
 
-def test_preview_returns_png(client, monkeypatch):
-    seen = {}
-
-    def fake_preview(opts, out, screen="lyrics"):
-        seen.update(opts=opts, screen=screen)
-        out.write_bytes(png_bytes())
-        return out
-    monkeypatch.setattr(web, "render_preview", fake_preview)
-    res = client.post("/api/preview", json={"options": {"font": "bungee", "glow": 5}, "screen": "title"})
-    assert res.status_code == 200 and res.headers["content-type"] == "image/png"
-    assert seen["opts"].font == "bungee" and seen["screen"] == "title"
-
-
-def test_preview_with_cover_needs_a_song_with_cover(client):
-    song = upload(client)
-    res = client.post("/api/preview", json={"options": {"background_type": "cover"}, "source": {"audio": song["id"]}})
-    assert res.status_code == 400 and "capa" in res.json()["detail"]
-
-
 def test_storage_info_and_clear(client, tmp_path, monkeypatch):
     cache_root, out = tmp_path / "cache", pipeline.OUTPUT_DIR
     monkeypatch.setattr(storage, "CACHE_ROOT", cache_root)
@@ -227,3 +207,17 @@ def test_storage_info_and_clear(client, tmp_path, monkeypatch):
     res = client.post("/api/storage/clear", json={"kind": "cache"}).json()
     assert res["freed"] == 100 and res["storage"]["cache"]["count"] == 0
     assert client.post("/api/storage/clear", json={"kind": "tudo"}).status_code == 400
+
+
+def test_config_offers_title_animations_and_no_cover(client):
+    cfg = client.get("/api/config").json()
+    assert cfg["choices"]["title_style"] == ["letreiro", "karaoke", "maquina", "show"]
+    assert cfg["choices"]["outro_adornment"] == ["none", "linhas", "notas", "moldura"]
+    assert cfg["defaults"]["title_style"] == "letreiro" and "cover" not in cfg["choices"]["background_type"]
+    assert client.post("/api/preview", json={}).status_code in (404, 405)   # a prévia exata saiu
+
+
+def test_brand_files_are_served(client):
+    res = client.get("/marca/1moresong-icone.svg")
+    assert res.status_code == 200 and "<svg" in res.text
+    assert client.get("/marca/favicon.svg").status_code == 200

@@ -1,9 +1,9 @@
-# 🎤 AutoKaraoke
+# 🎤 One More Song
 
 Transforma uma música em MP3 num **vídeo de karaokê**:
 - **a voz original é removida**, e o vídeo toca só o instrumental;
 - **a letra aparece sincronizada**, com o preenchimento progressivo do karaokê clássico;
-- **o visual é seu**: fundo (cor, gradiente animado, imagem, capa do álbum ou vídeo), fonte, cores, efeitos, animações e temas prontos.
+- **o visual é seu**: fundo (cor, gradiente animado, imagem ou vídeo), fonte, cores, efeitos, animações, abertura e tela final animadas e temas prontos.
 
 Tudo roda **no seu computador**, com programas e modelos de IA gratuitos. Nada é enviado para a internet.
 
@@ -29,7 +29,7 @@ A separação e a letra ficam guardadas em cache. Gerar a mesma música de novo 
 ## Instalação
 
 ```bash
-cd AutoKaraoke
+cd OneMoreSong
 sudo dnf install -y python3.11-devel gcc   # necessário para compilar uma dependência (diffq)
 python3.11 -m venv .venv
 .venv/bin/pip install --upgrade pip
@@ -47,6 +47,14 @@ Os modelos de IA (cerca de 4,7 GB) são **baixados automaticamente na primeira g
 
 ## Como usar
 
+O jeito mais fácil é com dois cliques no atalho da pasta do projeto:
+- **Windows:** `Abrir One More Song.bat`. Ele também acha o FFmpeg instalado pelo `winget` mesmo antes de o Windows atualizar o PATH.
+- **Linux:** `abrir-one-more-song.sh` (no gerenciador de arquivos, botão direito > "Executar como programa").
+
+Abre uma janela de terminal com os avisos do programa e, logo depois, o navegador. Para encerrar, feche essa janela. Clicar no atalho com o programa já aberto só abre o navegador de novo.
+
+Pelo terminal:
+
 ```bash
 .venv/bin/python server.py
 ```
@@ -55,55 +63,89 @@ O navegador abre em <http://127.0.0.1:7860>. A página só fica acessível neste
 
 A interface antiga, em Gradio, continua disponível com `.venv/bin/python app.py`, mas só tem as opções originais (cores, fonte padrão, tamanho e outline).
 
-A interface tem três telas, no menu à esquerda: **Gerar**, **Sincronização assistida** e **Armazenamento**. O menu pode ser recolhido, e o tema da interface (claro, escuro ou o do sistema) fica no rodapé dele.
+A tela inicial tem um botão só, **Karaokêtizar música**. Ele abre o fluxo em etapas, com um indicador no topo (dá para clicar numa etapa já feita para voltar) e um rodapé com **Voltar** e **Continuar**. Nenhuma etapa pode ser pulada sem estar pronta: se faltar algo, um aviso diz o quê. No canto superior direito ficam o **Armazenamento** e o tema da interface (claro, escuro ou o do sistema).
 
-### Tela "Gerar"
+### Etapa 1: Música e letra
 
 1. Escolha a origem do áudio e envie o arquivo (clique ou arraste):
    - **Música completa:** o MP3 da música, e o programa separa a voz sozinho;
    - **Vocal e instrumental separados:** veja a seção a seguir.
-2. **Letra (opcional):**
-   - **vazia:** a letra é transcrita automaticamente;
-   - **colada:** a sua letra é sincronizada com a voz. É mais preciso, e o texto aparece exatamente como você escreveu. Pode colar do Genius: o programa remove "You might also like", `[Chorus]`, "Embed" e as letras disfarçadas que o site insere.
-3. Monte o **visual do vídeo** (veja abaixo). A **prévia** ao lado mostra na hora como vai ficar, já animada; o botão **Prévia exata** desenha um quadro com o mesmo programa que gera o vídeo.
-4. Clique em **Gerar karaokê**. O andamento aparece ao lado e no menu (dá para trocar de tela enquanto isso). No fim, o vídeo toca ali mesmo e pode ser baixado junto com a legenda `.ass`, que pode ser editada em programas como o Aegisub.
+2. **Título** e **artista ou banda** (opcionais): aparecem no começo do vídeo, depois da marca One More Song.
+3. **Sincronização da letra:**
+   - **Automática:** a letra é opcional. Vazia, ela é transcrita; colada, cada palavra é encaixada na voz (mais preciso, e o texto sai exatamente como você escreveu). Pode colar do Genius: o programa remove "You might also like", `[Chorus]`, "Embed" e as letras disfarçadas que o site insere.
+   - **Assistida:** a letra passa a ser obrigatória, e entra a etapa **Marcar linhas**. Use quando a automática erra.
 
-Se a sincronização provavelmente ficou ruim, aparece um aviso dizendo o que fazer: colar a letra ou usar a sincronização assistida.
+### Etapa 2: Marcar linhas (só na sincronização assistida)
 
-#### Visual do vídeo
+É para músicas em que a voz é difícil de reconhecer, por estar baixa, abafada ou com muitos efeitos. A música e a letra carregam sozinhas ao entrar na etapa. Clique na primeira linha da lista e use o teclado:
 
-O card **Visual do vídeo** tem cinco abas. As escolhas ficam guardadas no navegador para a próxima vez.
+| Tecla | Ação |
+|---|---|
+| `Enter` | **marca o início da linha atual** (se a música estiver pausada, começa a tocar) |
+| segurar `Enter` | marca o início ao apertar e **o fim da linha ao soltar** |
+| `Espaço` | toca ou pausa a música |
+| `Backspace` | desfaz a última marcação |
+| `←` / `→` | volta ou avança 3 s |
+| `Esc` | pausa |
+| clique numa linha | volta para 2 s antes dela, para remarcar |
 
-- **Temas:** seis visuais prontos (Clássico, Neon, Pôr do sol, Minimalista, Show e Lo-fi) que trocam tudo num clique. Em **Meus temas** você salva o visual atual com um nome, para reusar.
+Abaixo do player fica a tabela de marcações: ajuste os tempos se precisar (`83.5` ou `1:23.5`); ela avisa na hora se uma marcação ficou fora de ordem. Se a música ou a letra mudar depois de carregar, a etapa avisa e oferece carregar de novo.
+
+Dá para marcar só algumas linhas, como o início de cada estrofe. O programa encaixa as palavras entre as marcações. Quanto mais linhas marcadas, mais preciso fica.
+
+**Marcar o fim da linha** (segurando o `Enter` enquanto ela é cantada) é opcional e ajuda em dois casos:
+- **vogais arrastadas**, como um "oh yeeeah": o programa não reconhece bem a palavra esticada, e o fim marcado diz até onde ela vai;
+- **antes de uma pausa ou de um trecho instrumental**: sem o fim, a linha é procurada até a próxima marcação, e uma palavra difícil pode acabar do outro lado da pausa.
+
+Mesmo sem marcar o fim, o programa usa o volume da voz separada para trazer de volta palavras que caíram no silêncio e para estender a última palavra da linha enquanto a voz continua soando.
+
+### Etapa 3: Visual do vídeo
+
+Esta etapa é mais larga que as outras: as configurações ficam à esquerda e a **prévia**, já animada, à direita (ela acompanha a rolagem). Acima da prévia dá para ver a **Abertura**, a **Letra** ou o **Final**, e o botão no canto da prévia abre em **tela cheia**. A prévia é aproximada; o vídeo é desenhado pelo FFmpeg e pode variar um pouco. As escolhas ficam guardadas no navegador para a próxima vez.
+
+- **Temas:** doze visuais prontos (Clássico, Neon, Pôr do sol, Minimalista, Show, Lo-fi, Synthwave, Bar de karaokê, Cinema, Festa, Acústico e Rock) que trocam tudo num clique, inclusive a animação da abertura. Em **Meus temas** você salva o visual atual com um nome, para reusar.
+- **Letra**, nesta ordem: **posição** (no alto, no meio ou embaixo); **fonte** (oito livres: Noto Sans, Poppins, Anton, Bebas Neue, Archivo Black, Bungee, Pacifico e Permanent Marker) e **tudo em maiúsculas**; **tamanho** e **espaço entre letras**; **cores** da legenda e do destaque; **contorno**, **sombra** e **brilho** neon, cada um com a cor ao lado; e a **faixa** semitransparente atrás da letra, que ajuda a ler sobre imagens e vídeos.
 - **Fundo:**
   - **Cor** lisa (o padrão);
   - **Gradiente** de 2 a 4 cores que gira devagar, em cinco formatos (linear, radial, circular, espiral, quadrado), com velocidade ajustável (ou parado);
   - **Imagem** enviada por você, recortada para 16:9, com **zoom lento** opcional;
-  - **Capa do álbum**, tirada do próprio MP3 (no modo de faixas, do instrumental); se o arquivo não tiver capa, a interface avisa;
   - **Vídeo** que se repete até o fim da música.
 
-  Imagem, capa e vídeo podem ser **desfocados** e **escurecidos**. Para qualquer fundo há **grão de filme**, **vinheta** e um **visualizador** que reage ao instrumental (**ondas** ou **barras**, na cor que você quiser). O visualizador fica embaixo, ou no alto quando a letra está embaixo. A **resolução** (1080p ou 720p) também fica aqui.
-- **Letra:** oito **fontes** livres (Noto Sans, Poppins, Anton, Bebas Neue, Archivo Black, Bungee, Pacifico e Permanent Marker), **tudo em maiúsculas**, as três cores (legenda, destaque e contorno), tamanho, contorno, **espaço entre letras**, **sombra** (com cor), **brilho** neon (usa a cor do contorno), **posição** (no alto, no meio ou embaixo) e uma **faixa** semitransparente atrás da letra, que ajuda a ler sobre imagens e vídeos.
+  Imagem e vídeo podem ser **desfocados** e **escurecidos**. Para qualquer fundo há **grão de filme**, **vinheta** e um **visualizador** que reage ao instrumental (**ondas** ou **barras**, com a cor ao lado). Ele pode ficar **embaixo**, **no alto**, na **esquerda** ou na **direita** (nas laterais, em pé); no **automático**, fica embaixo, ou no alto quando a letra está embaixo. A **resolução** (1080p ou 720p) também fica aqui.
 - **Animação:**
   - **preenchimento:** desliza (o clássico), palavra inteira de uma vez ou o contorno acende na palavra cantada;
   - **a palavra cantada cresce** um pouco e volta;
   - **entrada e saída suaves** das linhas;
   - **próxima linha apagada** até começar a ser cantada;
   - **contagem** antes de cada trecho: "• • •", "3 2 1", uma barra que encolhe ou nenhuma.
-- **Abertura e final:** título e artista (veja abaixo) e a **tela final**.
+- **Abertura e final:** as cores e o canto da marca, a animação do título e o adorno em volta dele, e a **tela final** (veja abaixo).
 
 A prévia avisa quando a letra pode ficar difícil de ler, por pouco contraste com o fundo ou por falta de contorno, faixa ou escurecimento sobre imagens e vídeos.
 
-#### Título no começo do vídeo
+### Etapa 4: Vídeo
 
-Os campos **Título** e **Artista** são opcionais. Quando preenchidos:
-- o título aparece grande, na cor de destaque, com o artista embaixo, menor, na cor da legenda;
-- os dois surgem e somem com um esmaecimento (*fade*);
-- **introdução de 3 s ou mais** (até a primeira linha da letra ou a contagem "• • •" aparecer): o título aparece por cima dela, por até 6 s, e o vídeo não fica mais longo;
-- **introdução curta** (o canto começa logo): o programa acrescenta alguns segundos de silêncio no começo, o suficiente para o título ficar 4 s na tela, e desloca o áudio e a letra juntos, então a sincronia não muda;
-- a letra só aparece depois que o título some.
+Clique em **Gerar karaokê** no rodapé do visual. A etapa mostra o andamento; dá para voltar às outras enquanto isso, e o andamento fica no topo. No fim, o vídeo toca num player próprio (tela cheia com `F` ou clique duplo, som com `M`, `←`/`→` voltam e avançam 5 s) e pode ser baixado junto com a legenda `.ass`, que pode ser editada em programas como o Aegisub. Dali dá para **ajustar o visual e gerar de novo** ou **karaokêtizar outra música**.
 
-Com a **tela final** ligada, o título e o artista voltam depois da última linha: 1 s depois que ela some, por pelo menos 4 s. Se a música acabar antes disso, o vídeo ganha alguns segundos de silêncio no fim. Num final instrumental longo, a tela final aparece só nos últimos 10 s.
+Se a sincronização automática provavelmente ficou ruim, aparece um aviso com um atalho para refazer na sincronização assistida.
+
+#### Abertura, marca d'água e tela final
+
+Todo vídeo começa com a **marca One More Song**: o microfone aparece no centro, o nome se pinta como uma linha de karaokê e, aos 2,5 s, tudo encolhe para um canto, onde fica como **marca d'água** semitransparente até o fim (ou até a tela final). A marca sempre aparece; dá para escolher a **cor da marca** (padrão branco), a **cor que pinta o nome** (padrão amarelo, também usada no "Mais uma?") e o **canto** da marca d'água (padrão embaixo, à direita).
+
+Depois da marca vêm o **título** e o **artista**, se preenchidos, com uma de quatro animações:
+- **Letreiro:** zoom suave com brilho, e o artista sobe embaixo;
+- **Karaokê:** o título se pinta como uma linha cantada;
+- **Máquina de escrever:** as letras aparecem uma a uma, com cursor piscando;
+- **Show:** o título acende dentro de uma moldura de lâmpadas que piscam.
+
+E um **adorno** opcional: **linhas** que se abrem dos lados, **notas** musicais flutuando ou uma **moldura** que se desenha em volta.
+
+Tempo da abertura:
+- **introdução longa** (até a primeira linha da letra ou a contagem "• • •" aparecer): a marca e o título aparecem por cima dela (o título por até 6 s), e o vídeo não fica mais longo;
+- **introdução curta** (o canto começa logo): o programa acrescenta alguns segundos de silêncio no começo, o suficiente para a marca e 4 s de título, e desloca o áudio e a letra juntos, então a sincronia não muda;
+- a letra só aparece depois que a abertura termina.
+
+Com a **tela final** ligada, 1 s depois que a última linha some aparecem o título e o artista (se houver, com a animação e o adorno escolhidos para o final), o microfone grande e um convite: **"Mais uma?"**. Ela fica pelo menos 6 s e escurece no fim. Se a música acabar antes disso, o vídeo ganha alguns segundos de silêncio no fim. Num final instrumental longo, a tela final aparece só nos últimos 10 s.
 
 #### Modo "vocal e instrumental separados"
 
@@ -112,7 +154,7 @@ Use este modo quando você tiver faixas melhores que as da separação automáti
 - uma versão instrumental oficial;
 - faixas separadas no Moises, no UVR ou em outro programa.
 
-O AutoKaraoke cuida só da sincronização e do vídeo:
+O One More Song cuida só da sincronização e do vídeo:
 - o **instrumental** vai no vídeo, como está;
 - o **vocal** serve só para sincronizar a letra e não aparece no vídeo.
 
@@ -124,40 +166,9 @@ Detalhes:
 - Na sincronização assistida, o player toca a mistura das duas faixas.
 - O vídeo recebe o nome do arquivo instrumental.
 
-### Tela "Sincronização assistida"
+### Armazenamento
 
-É para músicas em que a voz é difícil de reconhecer, por estar baixa, abafada ou com muitos efeitos, e a sincronização automática erra.
-
-1. Na tela **Gerar**, envie a música (ou as duas faixas) e cole a letra.
-2. Na tela **Sincronização assistida**, clique em **Carregar letra e música**.
-3. Clique na primeira linha da lista e use o teclado:
-
-   | Tecla | Ação |
-   |---|---|
-   | `Enter` | **marca o início da linha atual** (se a música estiver pausada, começa a tocar) |
-   | segurar `Enter` | marca o início ao apertar e **o fim da linha ao soltar** |
-   | `Espaço` | toca ou pausa a música |
-   | `Backspace` | desfaz a última marcação |
-   | `←` / `→` | volta ou avança 3 s |
-   | `Esc` | pausa |
-   | clique numa linha | volta para 2 s antes dela, para remarcar |
-
-4. Se precisar, ajuste os tempos na tabela (colunas **Início** e **Fim**). Ela aceita `83.5` ou `1:23.5` e avisa na hora se uma marcação ficou fora de ordem.
-5. Clique em **Gerar karaokê com as marcações**. O vídeo usa o visual escolhido na tela Gerar.
-
-Se a música ou a letra mudar depois de carregar, a tela avisa e pede para carregar de novo.
-
-Dá para marcar só algumas linhas, como o início de cada estrofe. O programa encaixa as palavras entre as marcações. Quanto mais linhas marcadas, mais preciso fica.
-
-**Marcar o fim da linha** (segurando o `Enter` enquanto ela é cantada) é opcional e ajuda em dois casos:
-- **vogais arrastadas**, como um "oh yeeeah": o programa não reconhece bem a palavra esticada, e o fim marcado diz até onde ela vai;
-- **antes de uma pausa ou de um trecho instrumental**: sem o fim, a linha é procurada até a próxima marcação, e uma palavra difícil pode acabar do outro lado da pausa.
-
-Mesmo sem marcar o fim, o programa usa o volume da voz separada para trazer de volta palavras que caíram no silêncio e para estender a última palavra da linha enquanto a voz continua soando.
-
-### Tela "Armazenamento"
-
-Mostra quanto espaço ocupam o cache das músicas (25–80 MB cada), os vídeos gerados e os modelos de IA, com um botão para apagar o cache e outro para os vídeos. Os botões pedem confirmação, e a limpeza espera uma geração em andamento terminar. Os modelos e as suas músicas originais nunca são apagados por ali. Os arquivos enviados pela interface ficam numa pasta temporária, apagada quando o servidor fecha.
+O ícone no canto superior direito mostra quanto espaço ocupam o cache das músicas (25–80 MB cada), os vídeos gerados e os modelos de IA, com um botão para apagar o cache e outro para os vídeos. Os botões pedem confirmação, e a limpeza espera uma geração em andamento terminar. Os modelos e as suas músicas originais nunca são apagados por ali. Os arquivos enviados pela interface ficam numa pasta temporária, apagada quando o servidor fecha.
 
 ## Opções
 
@@ -173,13 +184,14 @@ Tamanhos em px valem para 1080p; em 720p são proporcionais.
 | Espessura do outline | 6 | de 0 a 10 px |
 | Idioma da letra | Automático | escolher o idioma ajuda quando a detecção erra |
 | Resolução | 1920x1080 | ou 1280x720 |
-| Título / Artista | vazios | opcionais; aparecem no começo do vídeo (ver acima) |
-| Tipo de fundo | Cor | Cor, Gradiente, Imagem, Capa do álbum ou Vídeo |
+| Título / Artista | vazios | opcionais; aparecem depois da marca One More Song (ver acima) |
+| Tipo de fundo | Cor | Cor, Gradiente, Imagem ou Vídeo |
 | Gradiente | 3 cores, linear, velocidade 1 | 2 a 4 cores; velocidade de 0 (parado) a 10 |
-| Desfoque / Escurecer | 0 / 0% | de 0 a 40 px / de 0 a 80%; só para imagem, capa e vídeo |
-| Zoom lento | desligado | imagem e capa |
+| Desfoque / Escurecer | 0 / 0% | de 0 a 40 px / de 0 a 80%; só para imagem e vídeo |
+| Zoom lento | desligado | só imagem |
 | Grão de filme / Vinheta | desligados | |
 | Visualizador | Nenhum | Ondas ou Barras, com cor própria (padrão branco) |
+| Posição do visualizador | Automático | Embaixo, No alto, Esquerda ou Direita |
 | Fonte | Noto Sans | 8 opções |
 | Tudo em maiúsculas | desligado | letra, título e artista |
 | Espaço entre letras | 0 | de -5 a 30 px |
@@ -190,7 +202,12 @@ Tamanhos em px valem para 1080p; em 720p são proporcionais.
 | Preenchimento | Desliza | Palavra inteira ou Contorno acende |
 | Palavra cantada cresce / Entrada suave / Próxima linha apagada | desligados | |
 | Contagem | • • • | 3 2 1, Barra ou Nenhuma |
-| Tela final | desligada | precisa de título ou artista |
+| Cor da marca / cor que pinta o nome | `#FFFFFF` / `#FFD400` | marca One More Song (abertura, marca d'água e tela final) |
+| Canto da marca d'água | Embaixo, à direita | qualquer um dos quatro cantos |
+| Animação do título | Letreiro | Karaokê, Máquina de escrever ou Show |
+| Adorno do título | Nenhum | Linhas, Notas ou Moldura |
+| Tela final | desligada | título e artista (se houver), a marca e "Mais uma?" |
+| Animação / adorno da tela final | Letreiro / Nenhum | as mesmas opções do título |
 
 ## Tempo de processamento
 
@@ -213,6 +230,7 @@ Esses tempos são do fundo liso. Imagem com zoom lento, desfoque, vídeo de fund
 | `cache/` | voz e instrumental separados e tempos da letra, uma pasta por música |
 | `models/` | modelos de IA baixados (separação, Whisper e alinhamento) |
 | `assets/fonts/` | as 8 fontes da legenda, com as licenças |
+| `assets/marca/` | o logo One More Song (SVG e PNG) e o ícone da aba |
 | `frontend/` | a interface web (HTML, CSS e JavaScript, sem etapa de build) e as fontes dela |
 
 ## Problemas comuns
@@ -222,7 +240,7 @@ Esses tempos são do fundo liso. Imagem com zoom lento, desfoque, vídeo de fund
 - **A letra colada não sincroniza** em japonês, coreano, russo e outros alfabetos não latinos: o alinhamento só entende o alfabeto latino. Nesses idiomas, deixe a letra vazia para usar a transcrição automática.
 - **Erro `libcublas.so.12 is not found`:** o PyTorch precisa ser importado antes do faster-whisper. O código já faz isso; se aparecer, reinstale o `torch` com `cu128`.
 - **A separação está lenta e o `nvidia-smi` não mostra uso da GPU:** confira se o `onnxruntime` de CPU voltou (veja a Instalação).
-- **A porta 7860 está ocupada:** rode `AUTOKARAOKE_PORT=7870 .venv/bin/python server.py` (na interface antiga, `GRADIO_SERVER_PORT=7870 .venv/bin/python app.py`). Para não abrir o navegador sozinho, use `AUTOKARAOKE_NO_BROWSER=1`.
+- **A porta 7860 está ocupada:** rode `ONEMORESONG_PORT=7870 .venv/bin/python server.py` (na interface antiga, `GRADIO_SERVER_PORT=7870 .venv/bin/python app.py`). Para não abrir o navegador sozinho, use `ONEMORESONG_NO_BROWSER=1`.
 - **Erro do FFmpeg sobre o filtro `gradients` ou a opção `type`:** o fundo em gradiente precisa de um FFmpeg recente (testado no 7.1). Atualize o FFmpeg ou use outro tipo de fundo.
 
 ## Testes
@@ -231,26 +249,28 @@ Esses tempos são do fundo liso. Imagem com zoom lento, desfoque, vídeo de fund
 .venv/bin/python -m pytest
 ```
 
-São 273 testes, rápidos (cerca de 20 s), e nenhum usa os modelos de IA. Alguns usam o FFmpeg e o libass de verdade para conferir o vídeo, os fundos e o desenho da legenda. Os da interface web (`tests/test_web.py`) trocam o `pipeline.run` por uma versão de mentira.
+São 287 testes, rápidos (cerca de 30 s), e nenhum usa os modelos de IA. Alguns usam o FFmpeg e o libass de verdade para conferir o vídeo, os fundos e o desenho da legenda. Os da interface web (`tests/test_web.py`) trocam o `pipeline.run` por uma versão de mentira.
 
 ## Estrutura do código
 
 | Arquivo | Função |
 |---|---|
-| `server.py` | abre a interface web (inicia o servidor local e o navegador) |
-| `frontend/` | a interface: `index.html`, `app.css` (visual base), `video.css` (personalização e prévia), `app.js` |
-| `autokaraoke/web.py` | servidor da interface e API JSON (envios, prévia exata, fila de gerações, sincronização, armazenamento) |
+| `server.py` | abre a interface web (inicia o servidor local e o navegador; se já estiver aberto, só abre o navegador) |
+| `Abrir One More Song.bat` / `abrir-one-more-song.sh` | atalhos de dois cliques para o `server.py` (Windows / Linux) |
+| `frontend/` | a interface: `index.html`, `app.css` (visual base), `video.css` (personalização e prévia), `flow.css` (etapas, tela inicial, player e animações da prévia), `app.js` |
+| `onemoresong/web.py` | servidor da interface e API JSON (envios, fila de gerações, sincronização, armazenamento) |
 | `app.py` | interface antiga (Gradio), só com as opções originais |
-| `autokaraoke/pipeline.py` | executa as etapas em ordem, com progresso e nomes de arquivo; origem do áudio (`AudioSource`: música completa ou faixas separadas) |
-| `autokaraoke/separation.py` | separação da voz (audio-separator, BS-RoFormer em fp16) ou preparo das faixas enviadas (conversão, checagem de duração, mistura para o player) |
-| `autokaraoke/lyrics.py` | limpeza da letra, transcrição (Whisper), agrupamento em linhas, avisos de qualidade |
-| `autokaraoke/alignment.py` | alinhamento da letra colada (modelo MMS, Viterbi CTC próprio) |
-| `autokaraoke/subtitles.py` | legenda ASS: cores, fonte, outline, `\kf`, layout em duas linhas, efeitos e animações, contagem regressiva, abertura e tela final |
-| `autokaraoke/render.py` | vídeo com FFmpeg (NVENC, com libx264 como alternativa): fundos, visualizador, capa do MP3 e prévia exata |
-| `autokaraoke/fonts.py` | catálogo das fontes da legenda |
-| `autokaraoke/sync_ui.py` | sincronização assistida (marcador em JavaScript e tabela) |
-| `autokaraoke/cache.py` | cache por música e limpeza do disco |
-| `autokaraoke/config.py` | opções do usuário e conversões de cor |
+| `onemoresong/pipeline.py` | executa as etapas em ordem, com progresso e nomes de arquivo; origem do áudio (`AudioSource`: música completa ou faixas separadas) |
+| `onemoresong/separation.py` | separação da voz (audio-separator, BS-RoFormer em fp16) ou preparo das faixas enviadas (conversão, checagem de duração, mistura para o player) |
+| `onemoresong/lyrics.py` | limpeza da letra, transcrição (Whisper), agrupamento em linhas, avisos de qualidade |
+| `onemoresong/alignment.py` | alinhamento da letra colada (modelo MMS, Viterbi CTC próprio) |
+| `onemoresong/subtitles.py` | legenda ASS: cores, fonte, outline, `\kf`, layout em duas linhas, efeitos e animações, contagem regressiva e o tempo da abertura e da tela final |
+| `onemoresong/scenes.py` | cenas animadas na legenda: marca One More Song e marca d'água, os estilos e adornos do título e a tela final |
+| `onemoresong/render.py` | vídeo com FFmpeg (NVENC, com libx264 como alternativa): fundos e visualizador; também a amostra da interface antiga |
+| `onemoresong/fonts.py` | catálogo das fontes da legenda |
+| `onemoresong/sync_ui.py` | sincronização assistida (marcador em JavaScript e tabela) |
+| `onemoresong/cache.py` | cache por música e limpeza do disco |
+| `onemoresong/config.py` | opções do usuário e conversões de cor |
 
 Decisões técnicas, alternativas descartadas e resultados dos testes estão em [`PlanoTecnico.md`](PlanoTecnico.md).
 
@@ -263,6 +283,7 @@ Todos os componentes são gratuitos. **Confira as licenças antes de qualquer us
 - **BS-RoFormer (viperx)**: pesos distribuídos pela comunidade do Ultimate Vocal Remover, sem licença comercial explícita. Ele não é usado no modo "já tenho o vocal e o instrumental separados".
 - **Fontes da legenda**: Noto Sans Bold, Poppins Bold, Anton, Bebas Neue, Archivo Black, Bungee e Pacifico sob a SIL Open Font License 1.1; Permanent Marker sob a Apache 2.0. As licenças estão em `assets/fonts/LICENSE-*.txt`.
 - **Geist e Geist Mono** (fontes da interface): SIL Open Font License 1.1 (ver `frontend/ui-fonts/LICENSE-geist.txt`).
+- **Marca One More Song** (`assets/marca/`): logo do próprio projeto, vetorizado a partir da arte original.
 - **Bibliotecas** (PyTorch, audio-separator, stable-ts, faster-whisper, pysubs2, Gradio, FastAPI, Uvicorn, FFmpeg): licenças livres (BSD, MIT, Apache, LGPL/GPL).
 
 As músicas têm direitos autorais. Os vídeos gerados são para uso pessoal; publicá-los exige autorização de quem detém os direitos.
@@ -294,4 +315,4 @@ Publicar sem autorização viola os direitos autorais **mesmo sem ganhar dinheir
 **Para publicar sem esse risco:**
 - use músicas com licença que permita obras derivadas: Creative Commons compatível, domínio público ou composições próprias;
 - ou peça autorização a quem detém os direitos (banda, gravadora, editora). Artistas independentes às vezes autorizam.
-# AutoKaraoke
+# One More Song

@@ -1,6 +1,6 @@
 import pytest
 
-from autokaraoke.config import (
+from onemoresong.config import (
     KaraokeOptions,
     hex_to_ass,
     hex_to_ffmpeg,

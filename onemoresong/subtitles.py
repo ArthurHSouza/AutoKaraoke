@@ -17,6 +17,7 @@ import pysubs2
 from .config import KaraokeOptions, hex_to_rgb
 from .fonts import FONT_DIR, FONTS, SYMBOL_FONT, FontChoice
 from .timing import Line
+from . import scenes
 
 FONT_FILE = FONT_DIR / "NotoSans-Bold.ttf"
 FONT_NAME = "Noto Sans"
@@ -36,13 +37,12 @@ TITLE_MIN = 3.0             # introdução mínima (s) para mostrar o título se
 TITLE_SHOW = 4.0            # duração do título quando é preciso acrescentar tempo antes da música
 TITLE_MAX = 6.0             # duração máxima do título numa introdução longa
 TITLE_GAP = 0.3             # o título some pelo menos 0,3 s antes da letra (ou da contagem) aparecer
-TITLE_FADE_MS = 400
 TITLE_SCALE = 1.6           # título = 1,6 x a fonte da letra
 ARTIST_SCALE = 0.8          # artista = 0,8 x a fonte da letra
 
 # Tela final (opcional)
 OUTRO_DELAY = 1.0           # aparece 1 s depois que a última linha some
-OUTRO_SHOW = 4.0            # fica pelo menos 4 s (acrescenta silêncio no fim se a música acabar antes)
+OUTRO_SHOW = 6.0            # fica pelo menos 6 s (acrescenta silêncio no fim se a música acabar antes)
 OUTRO_MAX = 10.0            # num final instrumental longo, aparece só nos últimos 10 s
 
 # Enfeites
@@ -213,8 +213,8 @@ def countdown_events(events: list[LineEvent], music_start: float = 0.0) -> list[
 
 @dataclass(frozen=True)
 class TitlePlan:
-    offset: float   # segundos acrescentados antes da música (0 = o título cabe na introdução)
-    end: float      # o título fica na tela de 0 até `end` (tempo do vídeo)
+    offset: float   # segundos acrescentados antes da música (0 = a abertura cabe na introdução)
+    end: float      # a abertura (marca e, se houver, título) vai de 0 até `end` (tempo do vídeo)
 
 
 @dataclass(frozen=True)
@@ -237,31 +237,39 @@ def first_visual_start(lines: list[Line]) -> float:
     return min(starts)
 
 
-def plan_title(lines: list[Line], opts: KaraokeOptions) -> TitlePlan | None:
-    """Decide quanto tempo o título fica na tela e se é preciso acrescentar tempo antes da música."""
-    if not (opts.title or opts.artist) or not lines:
+def plan_title(lines: list[Line], opts: KaraokeOptions, brand: bool = True) -> TitlePlan | None:
+    """Decide quanto dura a abertura e se é preciso acrescentar tempo antes da música.
+
+    A abertura é a marca One More Song (scenes.BRAND_SECONDS, sempre que brand=True) seguida do
+    título e do artista, se houver. Sem marca e sem título não há abertura (None).
+    """
+    has_title = bool(opts.title or opts.artist)
+    lead = scenes.BRAND_SECONDS if brand else 0.0
+    if not lines or not (has_title or lead):
         return None
     available = first_visual_start(lines) - TITLE_GAP
-    if available >= TITLE_MIN:
-        return TitlePlan(0.0, min(available, TITLE_MAX))
-    # Introdução curta: acrescenta o necessário (em décimos de segundo) para TITLE_SHOW s de título.
-    # `available` pode ser negativo (até -TITLE_GAP, quando a letra aparece no instante 0): o
-    # respiro entre o título e a letra também precisa ser acrescentado.
-    offset = math.ceil((TITLE_SHOW - available) * 10 - 1e-9) / 10
-    return TitlePlan(offset, TITLE_SHOW)
+    minimum = lead + (TITLE_MIN if has_title else 0.0)
+    if available >= minimum:
+        return TitlePlan(0.0, min(available, lead + TITLE_MAX) if has_title else lead)
+    # Introdução curta: acrescenta o necessário (em décimos de segundo). `available` pode ser negativo
+    # (até -TITLE_GAP, quando a letra aparece no instante 0): o respiro também é acrescentado.
+    target = lead + (TITLE_SHOW if has_title else 0.0)
+    offset = math.ceil((target - available) * 10 - 1e-9) / 10
+    return TitlePlan(offset, target)
 
 
-def audio_offset(lines: list[Line], opts: KaraokeOptions) -> float:
-    """Segundos de silêncio a acrescentar antes do instrumental no vídeo (0 sem tela de título)."""
-    plan = plan_title(lines, opts)
+def audio_offset(lines: list[Line], opts: KaraokeOptions, brand: bool = True) -> float:
+    """Segundos de silêncio a acrescentar antes do instrumental no vídeo (0 se a abertura cabe)."""
+    plan = plan_title(lines, opts, brand)
     return plan.offset if plan else 0.0
 
 
-def plan_outro(lines: list[Line], opts: KaraokeOptions, music_duration: float | None) -> OutroPlan | None:
-    """Tela final com título e artista depois da última linha (precisa saber a duração da música)."""
-    if not opts.outro or not (opts.title or opts.artist) or not lines or music_duration is None:
+def plan_outro(lines: list[Line], opts: KaraokeOptions, music_duration: float | None,
+               brand: bool = True) -> OutroPlan | None:
+    """Tela final depois da última linha (precisa saber a duração da música)."""
+    if not opts.outro or not lines or music_duration is None:
         return None
-    offset = audio_offset(lines, opts)
+    offset = audio_offset(lines, opts, brand)
     media_end = music_duration + offset
     last_line_end = max(line.end for line in lines) + offset + LINGER
     start = max(last_line_end + OUTRO_DELAY, media_end - OUTRO_MAX)
@@ -270,9 +278,10 @@ def plan_outro(lines: list[Line], opts: KaraokeOptions, music_duration: float | 
     return OutroPlan(round(start, 2), round(media_end + padding, 2), padding)
 
 
-def audio_padding(lines: list[Line], opts: KaraokeOptions, music_duration: float | None) -> float:
+def audio_padding(lines: list[Line], opts: KaraokeOptions, music_duration: float | None,
+                  brand: bool = True) -> float:
     """Segundos de silêncio a acrescentar depois do instrumental (0 sem tela final ou quando ela cabe)."""
-    plan = plan_outro(lines, opts, music_duration)
+    plan = plan_outro(lines, opts, music_duration, brand)
     return plan.padding if plan else 0.0
 
 
@@ -337,10 +346,11 @@ class _Look:
 
 
 def build_ass(lines: list[Line], opts: KaraokeOptions, out_path: str | Path,
-              music_duration: float | None = None) -> Path:
+              music_duration: float | None = None, brand: bool = True) -> Path:
     """Gera o arquivo .ass do karaokê e devolve o caminho.
 
-    music_duration: duração do instrumental (s); só é usada pela tela final.
+    music_duration: duração do instrumental (s); diz até quando vai a marca d'água e onde entra a
+    tela final. brand=False tira a marca One More Song (usado só na amostra da interface antiga).
     """
     if not lines:
         raise ValueError("Não há letra para gerar a legenda.")
@@ -398,7 +408,8 @@ def build_ass(lines: list[Line], opts: KaraokeOptions, out_path: str | Path,
     slot_y = slot_positions(height, font_size, opts.position)
     max_width = width * MAX_WIDTH_RATIO
 
-    plan = plan_title(lines, opts)
+    scenes.add_styles(subs)
+    plan = plan_title(lines, opts, brand)
     offset = plan.offset if plan else 0.0
     # Com tela de título, tudo começa `offset` s depois, e a letra só aparece depois que o título some.
     events = layout_events(_shift(lines, offset), earliest=plan.end + TITLE_GAP if plan else 0.0)
@@ -429,11 +440,24 @@ def build_ass(lines: list[Line], opts: KaraokeOptions, out_path: str | Path,
 
     _add_countdown(subs, events, opts, offset, center_x, slot_y, gap, font_size)
 
-    if plan:
-        _add_title_screen(subs, opts, look, 0, plan.end, width, height, title_size, artist_size)
-    outro = plan_outro(lines, opts, music_duration)
+    frame = scenes.Frame(width, height)
+    outro = plan_outro(lines, opts, music_duration, brand)
+    if brand:
+        # Marca no centro e, depois, no canto até a tela final (ou até o fim do vídeo).
+        scenes.add_brand_intro(subs, frame, opts)
+        if outro:
+            mark_end = outro.start
+        elif music_duration is not None:
+            mark_end = music_duration + offset
+        else:
+            mark_end = max(e.end for e in events) + 2.0
+        scenes.add_watermark(subs, frame, opts, scenes.BRAND_SECONDS, mark_end)
+    if plan and (opts.title or opts.artist):
+        lead = scenes.BRAND_SECONDS if brand else 0.0
+        scenes.add_title_card(subs, frame, opts, look, "title", lead, plan.end, height / 2, 0.0,
+                              title_size, artist_size)
     if outro:
-        _add_title_screen(subs, opts, look, outro.start, outro.end, width, height, title_size, artist_size)
+        scenes.add_outro(subs, frame, opts, look, outro.start, outro.end, title_size, artist_size)
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -507,28 +531,3 @@ def _add_countdown(subs: pysubs2.SSAFile, events: list[LineEvent], opts: Karaoke
                     f"m 0 0 l {bar_w} 0 {bar_w} {bar_h} 0 {bar_h}{{\\p0}}")
         subs.append(pysubs2.SSAEvent(start=round(start * 1000), end=round(end * 1000),
                                      style=COUNTDOWN_STYLE, text=text, layer=LAYER_TEXT))
-
-
-def _add_title_screen(subs: pysubs2.SSAFile, opts: KaraokeOptions, look: _Look, start: float, end: float,
-                      width: int, height: int, title_size: int, artist_size: int) -> None:
-    """Título (e artista) centralizados, com fade; usado na abertura e na tela final."""
-    title = opts.title.upper() if opts.title and opts.uppercase else opts.title
-    artist = opts.artist.upper() if opts.artist and opts.uppercase else opts.artist
-    blocks = [(TITLE_STYLE, title_size, title or artist)]
-    if title and artist:
-        blocks.append((ARTIST_STYLE, artist_size, artist))
-    if len(blocks) == 1:
-        ys = [height // 2]
-    else:  # título e artista centralizados juntos, com um respiro entre eles
-        spacing = round(0.25 * title_size)
-        top = height / 2 - (title_size + spacing + artist_size) / 2
-        ys = [round(top + title_size / 2), round(top + title_size + spacing + artist_size / 2)]
-    center_x = width // 2
-    max_width = width * MAX_WIDTH_RATIO
-    for (style, size, text), y in zip(blocks, ys):
-        safe = _escape(text)
-        fit = _fit(safe, size, look.outline, max_width, look.font.path, look.spacing)
-        subs.append(pysubs2.SSAEvent(
-            start=round(start * 1000), end=round(end * 1000), style=style, layer=LAYER_TEXT,
-            text=f"{{\\an5\\pos({center_x},{y})\\fad({TITLE_FADE_MS},{TITLE_FADE_MS}){fit}{look.effects}}}{safe}",
-        ))
