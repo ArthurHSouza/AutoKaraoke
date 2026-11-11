@@ -4,3 +4,7 @@ output/
 *.pyc
 __pycache__/
 .venv/
+
+# Credenciais do Google (envio ao YouTube): nunca vão para o Git
+client_secret*.json
+credenciais/
