@@ -309,8 +309,6 @@ svg.spin { animation: spin .9s linear infinite; }
 .ln .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ln.current { border-color: var(--primary); background: var(--surface); box-shadow: var(--shadow-1); }
 .ln.current .n { color: var(--primary-text); font-weight: 500; }
-.ln.playing { background: var(--primary); color: var(--on-primary); }
-.ln.playing .tm, .ln.playing .n, .ln.playing .tm em { color: var(--on-primary); }
 .ln.holding .tm::after { content: " ●"; color: var(--beacon); }
 .progress-line { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .progress-line .bar { flex: 1; }
