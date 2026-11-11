@@ -229,13 +229,15 @@ const HELP = {
     <p>Na sincronização automática a letra é opcional (vazia = transcrição); na assistida ela é obrigatória, porque é ela que você marca.</p>`],
   idioma: ['Idioma da letra', `<p>No automático o idioma é detectado pelo áudio. Escolha manualmente quando a detecção errar (por exemplo, uma música em inglês cantada com sotaque).</p>
     <p>O encaixe da letra colada só entende o alfabeto latino. Para japonês, coreano e outros alfabetos, deixe a letra vazia e use a transcrição.</p>`],
-  marcar: ['Marcar as linhas', `<p>Clique na primeira linha da lista e use o teclado:</p>
-    <ul><li><b>Enter</b> marca o início da linha atual (se a música estiver pausada, começa a tocar);</li>
-    <li><b>Segurar Enter</b> até a linha acabar marca também o fim, o que ajuda em vogais arrastadas ("oh yeeeah") e antes de pausas;</li>
-    <li><b>Espaço</b> toca ou pausa; <b>Backspace</b> desfaz; <b>←/→</b> voltam ou avançam 3 s; clicar numa linha volta 2 s antes dela para remarcar.</li></ul>
+  marcar: ['Marcar as linhas', `<p>Aperte <b>Enter</b> para tocar a música e <b>Enter</b> de novo no começo de cada linha. A cada marcação aparece "✓ Linha N" com o tempo.</p>
+    <ul><li><b>Segurar Enter</b> até a linha acabar marca também o fim: uma barra enche enquanto você segura e, cheia, soltar marca o fim. Ajuda em vogais arrastadas ("oh yeeeah") e antes de pausas;</li>
+    <li><b>Espaço</b> toca ou pausa; <b>Backspace</b> desfaz; <b>←/→</b> voltam ou avançam 3 s;</li>
+    <li>clicar numa linha (no Foco, na Lista ou na tabela) volta um pouco antes dela, mostra "3 2 1" e toca, para remarcar.</li></ul>
+    <p><b>Foco</b> mostra a linha a marcar grande no meio, com a anterior e as próximas em volta; <b>Lista</b> mostra todas, para revisar. <b>0,75×</b> deixa a música mais lenta para trechos rápidos (os tempos continuam os da música).</p>
     <p>Dá para marcar só algumas linhas (o início de cada estrofe, por exemplo): o programa encaixa as palavras entre as marcações. Quanto mais linhas marcadas, mais preciso fica.</p>`],
-  marcacoes: ['Tabela de marcações', `<p>Mostra o início e o fim (opcional) de cada linha marcada. Dá para corrigir digitando o tempo em segundos (83.5) ou em minutos:segundos (1:23.5).</p>
-    <p>A tabela avisa na hora se uma marcação ficou fora de ordem ou se um fim ficou antes do início; nesse caso não dá para seguir até corrigir.</p>`],
+  marcacoes: ['Tabela de marcações', `<p>Uma linha por verso da letra, com o início e o fim (opcional) marcados. Para corrigir, digite o tempo em segundos (83.5) ou em minutos:segundos (1:23.5), ou passe o mouse e use <b>−</b> e <b>+</b> para ajustar 0,1 s.</p>
+    <p><b>Duração:</b> quanto tempo a linha fica, até o fim marcado ou até a próxima marcação. <b>▶</b> toca só aquela linha, para conferir. Clicar no número ou no texto escolhe a linha para remarcar.</p>
+    <p>A linha a marcar fica com borda azul e a que está tocando, destacada. A tabela avisa na hora se uma marcação ficou fora de ordem ou se um fim ficou antes do início; nesse caso não dá para seguir até corrigir.</p>`],
   visual: ['Visual do vídeo', `<p>Comece por um tema pronto e ajuste o que quiser nas abas. As escolhas ficam guardadas neste navegador para a próxima vez.</p>
     <p>A prévia à direita é ao vivo e aproximada: o vídeo é desenhado pelo FFmpeg e pode variar um pouco (principalmente no gradiente). Use os botões acima dela para ver a abertura, a letra e o final.</p>`],
   previa: ['Prévia', `<p>Animação ao vivo de como o vídeo vai ficar, refeita a cada mudança. É uma aproximação feita no navegador; o vídeo final é desenhado pelo FFmpeg e pode ter pequenas diferenças.</p>
@@ -1431,13 +1433,15 @@ function renderJob() {
 // ======================================================================
 const player = {
   el: null,
+  stopAt: null,      // "ouvir esta linha": pausa sozinho neste tempo
   bind(url) {
     if (this.el) this.el.pause();
     this.el = new Audio(url);
     this.el.preload = 'auto';
+    this.el.playbackRate = sync.rate;
     this.el.addEventListener('loadedmetadata', () => { drawWave(); refreshSync(); });
     this.el.addEventListener('ended', () => refreshSync());
-    this.el.addEventListener('pause', () => refreshSync());
+    this.el.addEventListener('pause', () => { this.stopAt = null; refreshSync(); });
     this.el.addEventListener('play', () => tick());
   },
   get dur() { return this.el && isFinite(this.el.duration) ? this.el.duration : 0; },
@@ -1447,12 +1451,21 @@ const player = {
   pause() { this.el?.pause(); },
   toggle() { this.playing ? this.pause() : this.play(); },
   seek(t) { if (this.el) { this.el.currentTime = clamp(t, 0, this.dur || t); refreshSync(); } },
+  setRate(r) { sync.rate = r; if (this.el) this.el.playbackRate = r; },
 };
-const sync = { loaded: false, loading: false, sourceKey: null, ids: '', lyricsKey: '', lines: [], marks: {}, ends: {}, current: 0, hold: null, errors: {} };
+const sync = {
+  loaded: false, loading: false, sourceKey: null, ids: '', lyricsKey: '', lines: [], marks: {}, ends: {}, current: 0,
+  hold: null, errors: {}, view: store.get('ak-sync-view') === 'lista' ? 'lista' : 'foco', rate: 1, preroll: null,
+};
+const HOLD_MS = 400;     // segurar o Enter por mais que isso marca também o fim da linha
 let syncRaf = 0;
 function tick() {
   cancelAnimationFrame(syncRaf);
-  const loop = () => { refreshSync(); if (player.playing) syncRaf = requestAnimationFrame(loop); };
+  const loop = () => {
+    if (player.stopAt != null && player.now() >= player.stopAt) player.pause();
+    refreshSync(false);
+    if (player.playing || sync.hold || sync.preroll) syncRaf = requestAnimationFrame(loop);
+  };
   syncRaf = requestAnimationFrame(loop);
 }
 const sourceIds = () => S.mode === 'mix' ? 'mix:' + (S.audio?.id || '') : 'stems:' + (S.vocals?.id || '') + '|' + (S.instrumental?.id || '');
@@ -1467,13 +1480,13 @@ async function loadSync() {
   try {
     const data = await api('/api/sync/load', { method: 'POST', body: { ...sourcePayload(), lyrics: S.lyrics } });
     Object.assign(sync, { loaded: true, sourceKey: data.source_key, ids: sourceIds(), lyricsKey: cleanLyrics(S.lyrics).join('\n'),
-      lines: data.lines, marks: {}, ends: {}, current: 0, hold: null, errors: {} });
+      lines: data.lines, marks: {}, ends: {}, current: 0, hold: null, errors: {}, preroll: null });
     player.bind(data.audio_url);
     toast(`${data.lines.length} linhas carregadas. Aperte Enter para tocar e Enter de novo no começo de cada linha.`, 'info');
   } catch (e) { toast(esc(e.message), 'error'); }
   sync.loading = false;
   renderSync(); renderStepNav();
-  $('#lines')?.focus({ preventScroll: true });
+  $('#sync-keys')?.focus({ preventScroll: true });
 }
 // O que falta para sair da etapa de marcação.
 function syncReadyError() {
@@ -1498,8 +1511,12 @@ function renderSync() {
     $('#marks-body').innerHTML = ''; $('#marks-err').innerHTML = '';
     return;
   }
+  const seg = (name, items, cur) => `<div class="seg" role="radiogroup">${items.map(([v, l]) =>
+    `<button data-${name}="${v}" role="radio" aria-checked="${v === cur}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   $('#sync-player').innerHTML = `
-    <div class="ch"><div class="grow"><h2 class="ct">${ic('voice')}Ouça e marque</h2><p class="cs" id="sync-status"></p></div>
+    <div class="ch"><div class="grow"><h2 class="ct">${ic('voice')}Ouça e marque</h2></div>
+      ${seg('sync-view', [['foco', 'Foco'], ['lista', 'Lista']], sync.view)}
+      ${seg('sync-rate', [['0.75', '0,75×'], ['1', '1×']], String(sync.rate))}
       <button class="btn sm ghost" id="undo" data-tip="Desfaz a última marcação" data-key="⌫">${ic('undo')}Desfazer</button></div>
     <div class="transport">
       <button class="playbtn" id="play" aria-label="Tocar" data-tip="Tocar / pausar" data-key="Espaço"></button>
@@ -1508,17 +1525,23 @@ function renderSync() {
       <div class="scrub" id="scrub" role="slider" aria-label="Posição na música" tabindex="-1"><canvas id="wave"></canvas><span class="head" id="head"></span></div>
       <span class="clock"><b id="clock-now">0:00.00</b> <span class="muted" id="clock-dur">/ ${fmtShort(player.dur)}</span></span>
     </div>
-    <div class="progress-line"><span class="muted num" id="sync-count"></span><div class="bar"><i id="sync-bar"></i></div></div>
-    <div class="lines" id="lines" tabindex="0" aria-label="Linhas da letra. Enter marca, Espaço toca ou pausa.">
-      ${sync.lines.map((l, i) => `<div class="ln" data-i="${i}"><span class="n">${i + 1}</span><span class="tm"></span><span class="tx">${esc(l)}</span></div>`).join('')}
+    <div class="progress-line"><span class="num" id="sync-count"></span><div class="bar"><i id="sync-bar"></i></div></div>
+    <div class="sync-stage" id="sync-keys" tabindex="0" aria-label="Marcação. Enter marca, Espaço toca ou pausa.">
+      <div class="focus" id="focus" ${sync.view === 'foco' ? '' : 'hidden'}></div>
+      <div class="lines" id="lines" ${sync.view === 'lista' ? '' : 'hidden'}>
+        ${sync.lines.map((l, i) => `<div class="ln" data-i="${i}"><span class="n">${i + 1}</span><span class="tm"></span><span class="tx">${esc(l)}</span></div>`).join('')}
+      </div>
+      <div class="mark-flash" id="mark-flash" hidden></div>
+      <div class="preroll" id="preroll" hidden></div>
     </div>
     <div class="keys">
       <span><span class="kbd">Enter</span>marca o início</span><span><span class="kbd">Enter</span> segurado marca o fim</span>
       <span><span class="kbd">Espaço</span>toca/pausa</span><span><span class="kbd">⌫</span>desfaz</span>
-      <span><span class="kbd">←</span><span class="kbd">→</span>3 s</span><span>Clique numa linha para marcá-la de novo</span>
+      <span><span class="kbd">←</span><span class="kbd">→</span>3 s</span>
     </div>`;
   drawWave();
   renderMarksTable();
+  renderFocus();
   refreshSync(true);
 }
 function drawWave() {
@@ -1535,16 +1558,37 @@ function drawWave() {
     g.fillRect(x, c.height * 0.2, Math.max(2 * dpr, end - x), c.height * 0.6);
   }
 }
+// Linha que está tocando agora (a última marcada que já começou).
+function playingLine(t) {
+  let playing = -1;
+  for (const [i, v] of Object.entries(sync.marks)) if (v <= t && (playing < 0 || v >= sync.marks[playing])) playing = +i;
+  return playing;
+}
+// Visão "Foco": a linha a marcar grande no meio, a anterior apagada em cima e as próximas embaixo.
+function renderFocus() {
+  const box = $('#focus'); if (!box || box.hidden) return;
+  const total = sync.lines.length, cur = sync.current;
+  if (cur >= total) {
+    box.innerHTML = `<div class="fc-done">${ic('check')}<b>Todas as ${total} linhas marcadas</b>
+      <span>Confira na tabela abaixo e siga para o visual, ou clique numa linha para remarcar.</span></div>`;
+    return;
+  }
+  const line = (i, cls) => i < 0 || i >= total ? `<div class="fl ${cls} blank"></div>` :
+    `<div class="fl ${cls}" data-i="${i}"><span class="fn">${i + 1}</span><span class="ft">${esc(sync.lines[i])}</span>${
+      i in sync.marks ? `<span class="fm">${fmtTime(sync.marks[i])}${i in sync.ends ? ` → ${fmtTime(sync.ends[i])}` : ''}</span>` : ''}</div>`;
+  box.innerHTML = `${line(cur - 1, 'prev')}
+    <div class="fl-cur-wrap"><span class="fl-tag">Próxima a marcar</span>${line(cur, 'cur')}<div class="hold-bar" id="hold-bar"><i></i><span>solte para marcar o fim</span></div></div>
+    ${line(cur + 1, 'next')}${line(cur + 2, 'next2')}`;
+}
 function refreshSync(scroll) {
-  if (S.view !== 'marcar' || !sync.loaded || !$('#lines')) return;
+  if (S.view !== 'marcar' || !sync.loaded || !$('#sync-keys')) return;
   const t = player.now(), dur = player.dur;
   $('#clock-now').textContent = fmtTime(t);
   $('#clock-dur').textContent = '/ ' + fmtShort(dur);
   $('#head').style.left = dur ? `calc(${(t / dur * 100).toFixed(3)}% - 1px)` : '0';
   $('#play').innerHTML = ic(player.playing ? 'pause' : 'play');
   $('#play').setAttribute('aria-label', player.playing ? 'Pausar' : 'Tocar');
-  let playing = -1;
-  for (const [i, v] of Object.entries(sync.marks)) if (v <= t && (playing < 0 || v >= sync.marks[playing])) playing = +i;
+  const playing = playingLine(t);
   $$('.ln').forEach(el => {
     const i = +el.dataset.i;
     el.classList.toggle('current', i === sync.current);
@@ -1553,13 +1597,40 @@ function refreshSync(scroll) {
     el.classList.toggle('holding', !!sync.hold && sync.hold.line === i);
     el.querySelector('.tm').innerHTML = i in sync.marks ? fmtTime(sync.marks[i]) + (i in sync.ends ? ` <em>→ ${fmtTime(sync.ends[i])}</em>` : '') : '—';
   });
+  $$('#marks-body tr').forEach(tr => {
+    const i = +tr.dataset.row;
+    tr.classList.toggle('current', i === sync.current);
+    tr.classList.toggle('playing', i === playing && player.playing);
+  });
+  // barra do Enter segurado: enche em HOLD_MS e avisa que soltar marca o fim
+  const hb = $('#hold-bar');
+  if (hb) {
+    const held = sync.hold ? performance.now() - sync.hold.since : 0;
+    hb.classList.toggle('on', !!sync.hold);
+    hb.classList.toggle('armed', held >= HOLD_MS);
+    hb.querySelector('i').style.width = sync.hold ? Math.min(100, held / HOLD_MS * 100).toFixed(1) + '%' : '0';
+  }
   const n = Object.keys(sync.marks).length, total = sync.lines.length;
-  $('#sync-status').textContent = sync.current < total ? `Próxima: linha ${sync.current + 1} · “${sync.lines[sync.current]}”` : 'Todas as linhas marcadas';
-  $('#sync-count').textContent = `${n} de ${total} linhas`;
+  $('#sync-count').innerHTML = n === total ? `${ic('check')}Todas as ${total} linhas marcadas` : `<b>${n}</b> de ${total} linhas · faltam ${total - n}`;
+  $('#sync-count').classList.toggle('done', n === total);
   $('#sync-bar').style.width = (n / total * 100) + '%';
-  if (scroll !== false) { const cur = document.querySelector(`.ln[data-i="${sync.current}"]`); if (cur) cur.scrollIntoView({ block: 'nearest' }); }
+  if (scroll !== false) {
+    const cur = document.querySelector(`.ln[data-i="${sync.current}"]`); if (cur && !$('#lines').hidden) cur.scrollIntoView({ block: 'nearest' });
+    const row = document.querySelector(`#marks-body tr[data-row="${sync.current}"]`); if (row) row.scrollIntoView({ block: 'nearest' });
+  }
 }
-function syncChanged() { renderMarksTable(); refreshSync(); drawWave(); renderStepNav(); }
+function syncChanged() { renderMarksTable(); renderFocus(); refreshSync(); drawWave(); renderStepNav(); }
+// Retorno visual de cada Enter: a linha pisca e aparece "✓ Linha 3 · 1:23.45".
+function flashMark(i, text) {
+  const f = $('#mark-flash'); if (!f) return;
+  f.innerHTML = `${ic('check')}<b>Linha ${i + 1}</b><span>${text}</span>`;
+  f.hidden = false; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  clearTimeout(flashMark.t); flashMark.t = setTimeout(() => { f.hidden = true; }, 1100);
+  for (const el of [document.querySelector(`.ln[data-i="${i}"]`), document.querySelector(`#marks-body tr[data-row="${i}"]`)]) {
+    if (!el) continue;
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+}
 function mark() {
   if (sync.current >= sync.lines.length) return -1;
   const t = Math.round(player.now() * 100) / 100, cur = sync.current;
@@ -1568,6 +1639,7 @@ function mark() {
   for (const k of Object.keys(sync.ends)) { const i = +k; if (!(k in sync.marks) || i === cur || (i < cur && sync.ends[k] > t)) delete sync.ends[k]; }
   sync.marks[cur] = t; sync.current += 1;
   syncChanged();
+  flashMark(cur, fmtTime(t));
   return cur;
 }
 function markEnd(i) {
@@ -1576,11 +1648,40 @@ function markEnd(i) {
   const later = Object.entries(sync.marks).filter(([k]) => +k > i).map(([, v]) => v);
   if (t <= sync.marks[i] || later.some(v => v < t)) return;
   sync.ends[i] = t; syncChanged();
+  flashMark(i, `${fmtTime(sync.marks[i])} → ${fmtTime(t)}`);
 }
 function undo() {
   if (sync.current === 0) return;
   sync.current -= 1; delete sync.marks[sync.current]; delete sync.ends[sync.current];
   syncChanged();
+}
+// Escolher uma linha para remarcar: volta 2 s antes dela, mostra "3 2 1" e toca.
+function selectLine(i, preroll = true) {
+  sync.current = i;
+  player.pause();
+  const from = i in sync.marks ? sync.marks[i] - 2 : (i > 0 && (i - 1) in sync.marks ? sync.marks[i - 1] : player.now() - 2);
+  player.seek(Math.max(0, from));
+  syncChanged();
+  $('#sync-keys')?.focus({ preventScroll: true });
+  if (!preroll || reducedMotion()) return;
+  const box = $('#preroll'); if (!box) return;
+  clearTimeout(sync.preroll);
+  let n = 3;
+  const step = () => {
+    if (n === 0) { box.hidden = true; sync.preroll = null; player.play(); return; }
+    box.innerHTML = `<b>${n}</b>`; box.hidden = false; box.classList.remove('go'); void box.offsetWidth; box.classList.add('go');
+    n -= 1; sync.preroll = setTimeout(step, 420);
+  };
+  step();
+}
+// "Ouvir esta linha": toca do início até o fim marcado (ou até a próxima marcação).
+function listenLine(i) {
+  if (!(i in sync.marks)) return;
+  const next = Object.entries(sync.marks).filter(([k]) => +k > i).map(([, v]) => v).sort((a, b) => a - b)[0];
+  const stop = i in sync.ends ? sync.ends[i] : next ?? sync.marks[i] + 4;
+  player.seek(Math.max(0, sync.marks[i] - 0.15));
+  player.play();
+  player.stopAt = stop + 0.15;
 }
 function onSyncKey(ev) {
   if (S.view !== 'marcar' || !sync.loaded || $('#overlay').children.length || pop) return;
@@ -1592,28 +1693,40 @@ function onSyncKey(ev) {
   if (ev.repeat && !ev.code.startsWith('Arrow')) return;   // segurar o Enter não gera várias marcações
   if (ev.code === 'Enter' || ev.code === 'NumpadEnter') {
     sync.hold = null;
+    if (sync.preroll) return;
     if (!player.playing) player.play();
-    else { const i = mark(); if (i >= 0) { sync.hold = { line: i, since: performance.now() }; refreshSync(); } }
+    else { const i = mark(); if (i >= 0) { sync.hold = { line: i, since: performance.now() }; tick(); } }
   } else if (ev.code === 'Space') player.toggle();
   else if (ev.code === 'Backspace') undo();
-  else if (ev.code === 'Escape') player.pause();
+  else if (ev.code === 'Escape') { player.pause(); clearTimeout(sync.preroll); sync.preroll = null; $('#preroll').hidden = true; }
   else if (ev.code === 'ArrowLeft') player.seek(player.now() - 3);
   else if (ev.code === 'ArrowRight') player.seek(player.now() + 3);
-  const box = $('#lines'); if (box && document.activeElement !== box) box.focus({ preventScroll: true });
+  const box = $('#sync-keys'); if (box && document.activeElement !== box) box.focus({ preventScroll: true });
 }
 function onSyncKeyUp(ev) {
   if (!sync.hold || (ev.code !== 'Enter' && ev.code !== 'NumpadEnter')) return;
   ev.preventDefault();
-  if (performance.now() - sync.hold.since >= 400) markEnd(sync.hold.line);   // segurou: marca o fim da linha
+  if (performance.now() - sync.hold.since >= HOLD_MS) markEnd(sync.hold.line);   // segurou: marca o fim da linha
   sync.hold = null; refreshSync(false);
 }
+// Tabela: número, letra, início e fim editáveis com ajuste de 0,1 s, duração e "ouvir".
 function renderMarksTable() {
   const body = $('#marks-body'); if (!body) return;
-  body.innerHTML = sync.lines.map((l, i) => `
-    <tr data-row="${i}"><td class="n">${i + 1}</td>
-      <td><input data-cell="s" data-i="${i}" value="${i in sync.marks ? fmtTime(sync.marks[i]) : ''}" placeholder="—" aria-label="Início da linha ${i + 1}"></td>
-      <td><input data-cell="e" data-i="${i}" value="${i in sync.ends ? fmtTime(sync.ends[i]) : ''}" placeholder="—" aria-label="Fim da linha ${i + 1}"></td>
-      <td class="lyr" title="${esc(l)}">${esc(l)}</td></tr>`).join('');
+  const cell = (kind, i, value) => `<div class="tc-edit">
+      <button class="nudge" data-nudge="${kind}" data-i="${i}" data-d="-0.1" aria-label="Menos 0,1 s" ${value == null ? 'disabled' : ''}>−</button>
+      <input data-cell="${kind}" data-i="${i}" value="${value == null ? '' : fmtTime(value)}" placeholder="—" aria-label="${kind === 's' ? 'Início' : 'Fim'} da linha ${i + 1}">
+      <button class="nudge" data-nudge="${kind}" data-i="${i}" data-d="0.1" aria-label="Mais 0,1 s" ${value == null ? 'disabled' : ''}>+</button></div>`;
+  body.innerHTML = sync.lines.map((l, i) => {
+    const s = i in sync.marks ? sync.marks[i] : null, e = i in sync.ends ? sync.ends[i] : null;
+    const next = Object.entries(sync.marks).filter(([k]) => +k > i).map(([, v]) => v).sort((a, b) => a - b)[0];
+    const dur = s == null ? null : (e ?? next ?? null);
+    return `<tr data-row="${i}" class="${s != null ? 'marked' : ''}">
+      <td class="n"><button class="row-pick" data-pick-line="${i}" aria-label="Remarcar a linha ${i + 1}">${s != null ? ic('check') : i + 1}</button></td>
+      <td class="lyr" title="${esc(l)}"><button class="row-pick txt" data-pick-line="${i}">${esc(l)}</button></td>
+      <td>${cell('s', i, s)}</td><td>${cell('e', i, e)}</td>
+      <td class="dur num">${dur != null ? `${(dur - s).toFixed(1).replace('.', ',')} s${e == null ? '<small>até a próxima</small>' : ''}` : '—'}</td>
+      <td class="act"><button class="btn sm icon ghost" data-listen="${i}" aria-label="Ouvir a linha ${i + 1}" data-tip="Ouvir esta linha" ${s == null ? 'disabled' : ''}>${ic('play')}</button></td></tr>`;
+  }).join('');
   validateMarks();
 }
 // Mesmas regras do marks_from_rows do Python, para avisar antes de enviar.
@@ -1698,6 +1811,30 @@ document.addEventListener('click', e => {
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.step) return go(t.dataset.step);
   if (t.dataset.syncmode) return setSyncMode(t.dataset.syncmode);
+  if (t.dataset.syncView) {
+    sync.view = t.dataset.syncView; store.set('ak-sync-view', sync.view);
+    $('#focus').hidden = sync.view !== 'foco'; $('#lines').hidden = sync.view !== 'lista';
+    $$('[data-sync-view]').forEach(b => { const on = b.dataset.syncView === sync.view; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    renderFocus(); refreshSync(); $('#sync-keys').focus({ preventScroll: true });
+    return;
+  }
+  if (t.dataset.syncRate) {
+    player.setRate(+t.dataset.syncRate);
+    $$('[data-sync-rate]').forEach(b => { const on = +b.dataset.syncRate === sync.rate; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    $('#sync-keys').focus({ preventScroll: true });
+    return;
+  }
+  if (t.dataset.pickLine !== undefined) return selectLine(+t.dataset.pickLine);
+  if (t.dataset.listen !== undefined) return listenLine(+t.dataset.listen);
+  if (t.dataset.nudge) {
+    const i = +t.dataset.i, target = t.dataset.nudge === 's' ? sync.marks : sync.ends;
+    if (!(i in target)) return;
+    target[i] = Math.max(0, Math.round((target[i] + +t.dataset.d) * 100) / 100);
+    delete sync.errors[i];
+    syncChanged();
+    document.querySelector(`[data-nudge="${t.dataset.nudge}"][data-i="${i}"][data-d="${t.dataset.d}"]`)?.focus();
+    return;
+  }
   if (t.dataset.themeSet) { S.theme = t.dataset.themeSet; applyTheme(); drawWave(); return; }
   if (t.dataset.mode) { S.mode = t.dataset.mode; renderSource(); renderPanel('fundo'); renderStage(); markSyncStale(); renderStepNav(); return; }
   if (t.dataset.remove) { S[t.dataset.remove] = null; rerenderDrop(t.dataset.remove); renderStage(); markSyncStale(); renderStepNav(); return; }
@@ -1745,7 +1882,7 @@ document.addEventListener('click', e => {
       go(cleanLyrics(S.lyrics).length ? 'marcar' : 'musica');
       break;
     case 'stale-reload': case 'sync-load-empty': loadSync(); break;
-    case 'play': player.toggle(); $('#lines')?.focus({ preventScroll: true }); break;
+    case 'play': player.toggle(); $('#sync-keys')?.focus({ preventScroll: true }); break;
     case 'rw': player.seek(player.now() - 3); break;
     case 'ff': player.seek(player.now() + 3); break;
     case 'undo': undo(); break;
@@ -1771,10 +1908,8 @@ document.addEventListener('keydown', e => {
   if (del && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); del.click(); }
 });
 document.addEventListener('click', e => {
-  const ln = e.target.closest('.ln'); if (!ln) return;
-  sync.current = +ln.dataset.i;
-  if (sync.current in sync.marks) player.seek(Math.max(0, sync.marks[sync.current] - 2));
-  $('#lines').focus({ preventScroll: true }); refreshSync();
+  const ln = e.target.closest('.ln, .fl[data-i]'); if (!ln) return;
+  selectLine(+ln.dataset.i);
 });
 document.addEventListener('pointerdown', e => {
   const sc = e.target.closest('#scrub'); if (!sc || !player.dur) return;
@@ -1822,8 +1957,8 @@ document.addEventListener('change', e => {
       if (v === null) delete target[i]; else target[i] = v;
       t.classList.remove('bad');
       if (v !== null) t.value = fmtTime(v);
-    } catch (err) { sync.errors[i] = err.message; t.classList.add('bad'); }
-    validateMarks(); refreshSync(false); drawWave();
+    } catch (err) { sync.errors[i] = err.message; t.classList.add('bad'); validateMarks(); return; }
+    syncChanged();
   }
 });
 ['dragover', 'dragleave', 'drop'].forEach(type => document.addEventListener(type, e => {
