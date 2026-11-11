@@ -16,6 +16,7 @@ OUTPUT_ROOT = PROJECT_ROOT / "output"
 
 _SONG_DIR = re.compile(r"^[0-9a-f]{64}$")      # pastas de cache: SHA-256 do MP3
 OUTPUT_SUFFIXES = {".mp4", ".ass"}              # o que o programa grava em output/
+PUBLISH_SUFFIXES = (".publicar.json", ".thumb.jpg", ".capa.jpg")   # etapa Publicar (ao lado do vídeo)
 
 
 def sha256_file(path: str | Path, chunk_size: int = 1 << 20) -> str:
@@ -76,7 +77,8 @@ def _output_files(root: Path) -> list[Path]:
     if not root.is_dir():
         return []
     return [p for p in root.iterdir()
-            if p.suffix.lower() in OUTPUT_SUFFIXES and p.is_file() and not p.is_symlink()]
+            if (p.suffix.lower() in OUTPUT_SUFFIXES or p.name.lower().endswith(PUBLISH_SUFFIXES))
+            and p.is_file() and not p.is_symlink()]
 
 
 def cache_usage(root: Path | None = None) -> Usage:
@@ -102,7 +104,8 @@ def clear_cache(root: Path | None = None) -> Usage:
 
 
 def clear_output(root: Path | None = None) -> Usage:
-    """Apaga os vídeos e legendas gerados (.mp4 e .ass) em output/. Devolve o que foi removido."""
+    """Apaga os vídeos e legendas gerados (.mp4 e .ass) em output/, com a thumbnail, a capa e o estado da
+    etapa Publicar. Devolve o que foi removido."""
     root = root or OUTPUT_ROOT
     removed = output_usage(root)
     for file in _output_files(root):

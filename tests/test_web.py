@@ -223,3 +223,123 @@ def test_brand_files_are_served(client):
     res = client.get("/marca/1moresong-icone.svg")
     assert res.status_code == 200 and "<svg" in res.text
     assert client.get("/marca/favicon.svg").status_code == 200
+
+
+def test_generation_saves_the_publish_state(client, captured):
+    song = upload(client)
+    job = client.post("/api/jobs", json={"mode": "mix", "audio": song["id"],
+                                         "options": {"title": "Blood", "artist": "Starbenders"}}).json()
+    job = wait_job(client, job["id"])
+    assert job["state"] == "done", job
+    assert job["result"]["publish"] == "x - karaoke.mp4"
+    import json
+    state = json.loads((pipeline.OUTPUT_DIR / "x - karaoke.publicar.json").read_text(encoding="utf-8"))
+    assert state["song"] == "Blood" and state["artist"] == "Starbenders"
+
+
+# ---------- etapa Publicar ----------
+
+@pytest.fixture
+def published(client, captured, monkeypatch, tmp_path):
+    """Gera um vídeo (de mentira) com música e banda e devolve o nome dele."""
+    from onemoresong import youtube
+    monkeypatch.setattr(youtube, "CRED_DIR", tmp_path / "credenciais")
+    monkeypatch.setattr(youtube, "PROJECT_ROOT", tmp_path)
+    song = upload(client)
+    job = client.post("/api/jobs", json={"mode": "mix", "audio": song["id"],
+                                         "options": {"title": "Blood", "artist": "Starbenders"}}).json()
+    assert wait_job(client, job["id"])["state"] == "done"
+    return "x - karaoke.mp4"
+
+
+def test_publish_get_returns_texts_and_thumbnail(client, published):
+    res = client.get(f"/api/publish/{published}")
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["texts"]["title"] == "Blood - Starbenders (Karaoke)"
+    assert data["state"]["style"] == "palco" and data["styles"] == ["palco", "capa", "neon", "faixa"]
+    assert data["youtube"]["enabled"] is False
+    img = client.get(data["thumb_url"])
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+
+
+def test_publish_post_changes_style_and_texts(client, published):
+    from PIL import Image
+    res = client.post(f"/api/publish/{published}", json={"song": "Blood", "artist": "Starbenders", "style": "neon",
+                                                         "title": "Meu título"})
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["state"]["style"] == "neon" and data["texts"]["title"] == "Meu título"
+    with Image.open(io.BytesIO(client.get(data["thumb_url"]).content)) as im:
+        assert im.size == (1280, 720)
+    back = client.post(f"/api/publish/{published}", json={"song": "Blood", "artist": "Starbenders",
+                                                          "style": "neon", "title": None}).json()
+    assert back["texts"]["title"] == "Blood - Starbenders (Karaoke)" and back["texts"]["title_default"]
+
+
+def test_publish_validates(client, published):
+    body = {"song": "Blood", "artist": "Starbenders", "style": "palco"}
+    assert client.post(f"/api/publish/{published}", json={**body, "style": "capa"}).status_code == 400
+    res = client.post(f"/api/publish/{published}", json={**body, "title": "x" * 101})
+    assert res.status_code == 400 and "100" in res.json()["detail"]
+    res = client.post(f"/api/publish/{published}", json={**body, "artist": " "})
+    assert res.status_code == 400 and "banda" in res.json()["detail"]
+
+
+def test_publish_cover_upload_enables_capa(client, published):
+    res = client.post(f"/api/publish/{published}/cover", files={"file": ("c.png", io.BytesIO(png_bytes((900, 600))))})
+    assert res.status_code == 200, res.text
+    assert res.json()["state"]["cover"] == "x - karaoke.capa.jpg"
+    res = client.post(f"/api/publish/{published}", json={"song": "Blood", "artist": "Starbenders", "style": "capa"})
+    assert res.status_code == 200, res.text
+    bad = client.post(f"/api/publish/{published}/cover", files={"file": ("c.txt", io.BytesIO(b"oi"))})
+    assert bad.status_code == 400
+
+
+def test_publish_rejects_names_outside_output(client, published, tmp_path):
+    (tmp_path / "segredo.mp4").write_bytes(b"x")
+    for name in ("..%2Fsegredo.mp4", "nao-existe.mp4", "x%20-%20karaoke.ass"):
+        assert client.get(f"/api/publish/{name}").status_code == 404, name
+
+
+def test_direct_upload_is_off_until_audited(client, published):
+    res = client.post(f"/api/publish/{published}/upload", json={"privacy": "private"})
+    assert res.status_code == 409 and "auditoria" in res.json()["detail"]
+
+
+def test_direct_upload_runs_as_a_job_and_remembers_the_id(client, published, tmp_path, monkeypatch):
+    from onemoresong import youtube
+    (tmp_path / "client_secret_x.json").write_text("{}")
+    youtube.set_audited(True)
+    (tmp_path / "credenciais" / "token.json").write_text("{}")
+    sent = {}
+
+    def fake_upload(video, thumb, title, description, tags, privacy, progress):
+        sent.update(title=title, privacy=privacy, thumb=thumb)
+        progress(0.5)
+        return youtube.UploadResult("abc123", True, None)
+
+    monkeypatch.setattr(youtube, "upload", fake_upload)
+    job = client.post(f"/api/publish/{published}/upload", json={"privacy": "unlisted"}).json()
+    job = wait_job(client, job["id"])
+    assert job["state"] == "done", job
+    assert job["result"]["url"] == "https://youtu.be/abc123"
+    assert job["result"]["studio_url"] == "https://studio.youtube.com/video/abc123/edit"
+    assert sent["title"] == "Blood - Starbenders (Karaoke)" and sent["privacy"] == "unlisted"
+    assert client.get(f"/api/publish/{published}").json()["state"]["youtube_id"] == "abc123"
+    again = client.post(f"/api/publish/{published}/upload", json={"privacy": "unlisted"})
+    assert again.status_code == 409 and "já foi enviado" in again.json()["detail"]
+    job2 = client.post(f"/api/publish/{published}/upload", json={"privacy": "unlisted", "again": True}).json()
+    assert wait_job(client, job2["id"])["state"] == "done"
+
+
+def test_youtube_settings_route(client, published, tmp_path):
+    assert client.get("/api/youtube").json()["audited"] is False
+    assert client.post("/api/youtube/settings", json={"audited": True}).json()["audited"] is True
+
+
+def test_publish_cover_too_big_gives_a_clear_400(client, published, monkeypatch):
+    from PIL import Image
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)     # 900x600 vira "imagem gigante" para o Pillow
+    res = client.post(f"/api/publish/{published}/cover", files={"file": ("c.png", io.BytesIO(png_bytes((900, 600))))})
+    assert res.status_code == 400 and "grande" in res.json()["detail"]

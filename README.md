@@ -127,7 +127,7 @@ Cada grupo de opções tem um botão **?** que abre um balão explicando em deta
 
 ### Etapa 4: Vídeo
 
-Clique em **Gerar karaokê** no rodapé do visual. A etapa mostra o andamento; dá para voltar às outras enquanto isso, e o andamento fica no topo. No fim, o vídeo toca num player próprio (tela cheia com `F` ou clique duplo, som com `M`, `←`/`→` voltam e avançam 5 s) e pode ser baixado junto com a legenda `.ass`, que pode ser editada em programas como o Aegisub. Dali dá para **ajustar o visual e gerar de novo** ou **karaokêtizar outra música**.
+Clique em **Gerar karaokê** no rodapé do visual. A etapa mostra o andamento; dá para voltar às outras enquanto isso, e o andamento fica no topo. No fim, o vídeo toca num player próprio (tela cheia com `F` ou clique duplo, som com `M`, `←`/`→` voltam e avançam 5 s) e pode ser baixado junto com a legenda `.ass`, que pode ser editada em programas como o Aegisub. Dali dá para **ajustar o visual e gerar de novo**, **karaokêtizar outra música** ou **publicar no YouTube**.
 
 Se a sincronização automática provavelmente ficou ruim, aparece um aviso com um atalho para refazer na sincronização assistida.
 
@@ -168,6 +168,28 @@ Detalhes:
 - Neste modo o modelo de separação BS-RoFormer não é usado (veja as licenças).
 - Na sincronização assistida, o player toca a mistura das duas faixas.
 - O vídeo recebe o nome do arquivo instrumental.
+
+### Etapa 5: Publicar no YouTube
+
+Depois de gerar, o botão **Publicar no YouTube** leva a uma última etapa com tudo pronto para o canal **One More Song - Karaoke**:
+
+- **Música e banda**, preenchidas com o que você digitou na etapa 1 (dá para corrigir aqui sem mudar o vídeo). Elas montam todo o resto.
+- **Thumbnail** 1280×720 em quatro estilos: **Palco** (holofote e título pintado pela metade, como a letra sendo cantada), **Capa** (a capa do álbum inclinada sobre ela mesma borrada), **Letreiro neon** e **Faixa amarela** (faixa fixa com o logo, cara de coleção). A imagem mostrada é exatamente a que vai para o YouTube, com a versão pequena da lista de vídeos ao lado. A capa vem do MP3 quando ele tem uma; senão, envie uma imagem (JPG, PNG ou WebP), que é cortada em quadrado.
+- **Título** (`Música - Banda (Karaoke)`, até 100 caracteres), **descrição** em português e inglês com o aviso de direitos autorais e as hashtags, e **tags**. Tudo editável, com **Copiar** e **Voltar ao padrão**.
+- **Subir à mão:** baixe o vídeo e a thumbnail, clique em **Abrir o YouTube** e cole os textos.
+- **Envio direto** pela API do YouTube: **fica desligado até o Google aprovar a auditoria do projeto**. Vídeos enviados pela API por um projeto não verificado ficam travados como privados para sempre (nem no Studio dá para tornar públicos). Depois da aprovação, marque "O projeto já foi aprovado na auditoria", clique em **Conectar ao YouTube** (o navegador abre a tela do Google), escolha a privacidade e envie, com barra de progresso.
+
+Os dados dessa etapa ficam ao lado do vídeo em `output/` (`.publicar.json`, `.thumb.jpg`, `.capa.jpg`), então ela volta igual depois de recarregar a página.
+
+#### Configurar o Google (só para o envio direto)
+
+1. Em <https://console.cloud.google.com>, crie um projeto e ative a **YouTube Data API v3** (APIs e serviços → Biblioteca).
+2. Em **Google Auth Platform**: público **Externo**, a conta do canal em **Usuários de teste**, e o escopo `.../auth/youtube.upload` em **Acesso a dados**.
+3. Em **Clientes**, crie um cliente **App para computador** e baixe o JSON. Coloque o arquivo (`client_secret_….json`) na pasta `credenciais/` do projeto (a raiz também serve). Ele e o token ficam fora do Git.
+4. Verifique o canal em <https://www.youtube.com/verify> para poder usar thumbnails personalizadas.
+5. Peça a auditoria do projeto no formulário "YouTube API Services – Audit and Quota Extension". Sem ela, use a subida à mão.
+
+No modo Teste do Google, a autorização vence a cada 7 dias: o botão **Conectar ao YouTube** volta a aparecer e basta autorizar de novo. A cota grátis dá para uns 6 envios por dia.
 
 ### Armazenamento
 
@@ -230,7 +252,8 @@ Esses tempos são do fundo liso. Imagem com zoom lento, desfoque, vídeo de fund
 
 | Pasta | Conteúdo |
 |---|---|
-| `output/` | vídeos (`<música> - karaoke.mp4`) e legendas (`.ass`) gerados |
+| `output/` | vídeos (`<música> - karaoke.mp4`) e legendas (`.ass`) gerados, e os dados da etapa Publicar de cada vídeo (`.publicar.json`, `.thumb.jpg`, `.capa.jpg`) |
+| `credenciais/` | credencial do Google e token do YouTube (fora do Git; só para o envio direto) |
 | `cache/` | voz e instrumental separados e tempos da letra, uma pasta por música |
 | `models/` | modelos de IA baixados (separação, Whisper e alinhamento) |
 | `assets/fonts/` | as 8 fontes da legenda, com as licenças |
@@ -261,7 +284,7 @@ São 287 testes, rápidos (cerca de 30 s), e nenhum usa os modelos de IA. Alguns
 |---|---|
 | `server.py` | abre a interface web (inicia o servidor local e o navegador; se já estiver aberto, só abre o navegador) |
 | `Abrir One More Song.bat` / `abrir-one-more-song.sh` | atalhos de dois cliques para o `server.py` (Windows / Linux) |
-| `frontend/` | a interface: `index.html`, `app.css` (visual base), `video.css` (personalização e prévia), `flow.css` (etapas, tela inicial, player e animações da prévia), `app.js` |
+| `frontend/` | a interface: `index.html`, `app.css` (visual base), `video.css` (personalização e prévia), `flow.css` (etapas, tela inicial, player e animações da prévia), `publish.css` (etapa Publicar), `app.js` |
 | `onemoresong/web.py` | servidor da interface e API JSON (envios, fila de gerações, sincronização, armazenamento) |
 | `app.py` | interface antiga (Gradio), só com as opções originais |
 | `onemoresong/pipeline.py` | executa as etapas em ordem, com progresso e nomes de arquivo; origem do áudio (`AudioSource`: música completa ou faixas separadas) |
@@ -272,6 +295,10 @@ São 287 testes, rápidos (cerca de 30 s), e nenhum usa os modelos de IA. Alguns
 | `onemoresong/scenes.py` | cenas animadas na legenda: marca One More Song e marca d'água, os estilos e adornos do título e a tela final |
 | `onemoresong/render.py` | vídeo com FFmpeg (NVENC, com libx264 como alternativa): fundos e visualizador; também a amostra da interface antiga |
 | `onemoresong/fonts.py` | catálogo das fontes da legenda |
+| `onemoresong/publish_text.py` | textos do YouTube: título, descrição bilíngue com o aviso de direitos, hashtags e tags |
+| `onemoresong/thumbnail.py` | thumbnail 1280×720 nos 4 estilos (Pillow) |
+| `onemoresong/publish.py` | dados da etapa Publicar salvos ao lado do vídeo e capa tirada do MP3 |
+| `onemoresong/youtube.py` | envio direto pela YouTube Data API (desligado até a auditoria) |
 | `onemoresong/sync_ui.py` | sincronização assistida (marcador em JavaScript e tabela) |
 | `onemoresong/cache.py` | cache por música e limpeza do disco |
 | `onemoresong/config.py` | opções do usuário e conversões de cor |
@@ -285,7 +312,7 @@ Todos os componentes são gratuitos. **Confira as licenças antes de qualquer us
 - **Whisper large-v3** (OpenAI, convertido pela Systran para o faster-whisper): MIT.
 - **MMS forced alignment** (Meta, via torchaudio): a Meta distribui os modelos MMS sob **CC-BY-NC 4.0, só para uso não comercial**.
 - **BS-RoFormer (viperx)**: pesos distribuídos pela comunidade do Ultimate Vocal Remover, sem licença comercial explícita. Ele não é usado no modo "já tenho o vocal e o instrumental separados".
-- **Fontes da legenda**: Noto Sans Bold, Poppins Bold, Anton, Bebas Neue, Archivo Black, Bungee e Pacifico sob a SIL Open Font License 1.1; Permanent Marker sob a Apache 2.0. As licenças estão em `assets/fonts/LICENSE-*.txt`.
+- **Fontes da legenda e da thumbnail**: Noto Sans Bold, Poppins Bold, Anton, Bebas Neue, Archivo Black, Bungee, Pacifico e Monoton (só na thumbnail) sob a SIL Open Font License 1.1; Permanent Marker sob a Apache 2.0. As licenças estão em `assets/fonts/LICENSE-*.txt`.
 - **Geist e Geist Mono** (fontes da interface): SIL Open Font License 1.1 (ver `frontend/ui-fonts/LICENSE-geist.txt`).
 - **Marca One More Song** (`assets/marca/`): logo do próprio projeto, vetorizado a partir da arte original.
 - **Bibliotecas** (PyTorch, audio-separator, stable-ts, faster-whisper, pysubs2, Gradio, FastAPI, Uvicorn, FFmpeg): licenças livres (BSD, MIT, Apache, LGPL/GPL).

@@ -298,6 +298,15 @@ ffmpeg -y -f lavfi -i color=c=0xRRGGBB:s=1920x1080:r=30 \
 
 ---
 
+### 8. Etapa Publicar no YouTube (11/11/2026)
+
+Desenho completo em `docs/superpowers/specs/2026-11-11-publicar-youtube-design.md`; plano em `docs/superpowers/plans/2026-11-11-publicar-youtube.md`.
+
+- **Thumbnail desenhada no servidor com o Pillow** (`thumbnail.py`), não imitada em HTML: a prévia é a própria imagem final. Quatro estilos (palco, capa, neon, faixa) seguem o protótipo aprovado; o título vai em maiúsculas, diminui até caber e quebra em duas linhas se ficaria abaixo de 60% do tamanho. Letras que a fonte do estilo não tem (detectadas comparando a máscara do caractere com a de U+10FFFD, sem depender do fontTools) usam o Noto Sans Bold, com aviso; o Noto não tem japonês/coreano, então esses títulos podem sair com quadradinhos.
+- **Textos** (`publish_text.py`): título `Música - Banda (Karaoke)`, descrição sempre em português e inglês com o aviso de direitos autorais e as hashtags (só letras e números ASCII), tags até 500 caracteres. "Originalmente interpretada por {banda}" em vez de "pela banda", porque nem todo artista é banda.
+- **Estado ao lado do vídeo** (`publish.py`): `X - karaoke.publicar.json`, `.thumb.jpg` e `.capa.jpg` em `output/`, para a etapa sobreviver a recarregar a página e reiniciar o servidor; `clear_output` apaga junto. A capa sai do MP3 com o FFmpeg (`-an -frames:v 1`) ou é enviada pelo usuário, sempre cortada em quadrado.
+- **Envio direto desligado até a auditoria** (`youtube.py`): projetos do Google não verificados enviam vídeos travados como privados, sem como torná-los públicos. O envio direto existe, mas só liga quando o usuário marca que a auditoria foi aprovada (`credenciais/youtube.json`). Escopo único `youtube.upload` (por isso o nome do canal não aparece: ler o canal exigiria `youtube.readonly`). A autorização roda fora da fila de gerações, com 3 minutos de limite; o envio é um job da fila, resumível em pedaços de 8 MB, e uma thumbnail recusada (canal sem verificação) não desfaz o envio. As bibliotecas do Google só são importadas dentro de `youtube.py`, então os testes rodam sem elas.
+
 ## Instalação (tudo gratuito)
 
 ```bash

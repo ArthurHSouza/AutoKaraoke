@@ -25,6 +25,9 @@ faster-whisper==1.2.1
 filelock==4.2.4
 flatbuffers==25.12.19
 fsspec==2026.9.0
+google-api-python-client==2.202.0
+google-auth-httplib2==0.4.4
+google-auth-oauthlib==1.5.0
 gradio==6.31.0
 gradio_client==2.7.2
 groovy==0.1.2
