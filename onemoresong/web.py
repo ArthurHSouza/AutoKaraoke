@@ -14,6 +14,8 @@ Rotas principais:
   GET  /api/publish/{vídeo}   etapa Publicar: thumbnail, textos e situação do envio ao YouTube
   POST /api/publish/{vídeo}   muda música, banda, estilo ou textos (e redesenha a thumbnail)
   POST /api/publish/{vídeo}/cover   envia a capa do estilo Capa
+  POST /api/publish/{vídeo}/upload  envio direto ao YouTube (desligado até a auditoria do projeto)
+  GET  /api/youtube           situação do envio direto; POST /api/youtube/settings e /api/youtube/connect
 """
 
 from __future__ import annotations
@@ -553,6 +555,58 @@ def create_app(upload_root: Path | None = None) -> FastAPI:
         if state.style == "capa":
             thumb_warnings[name] = await run_in_threadpool(render_publish_thumb, state, video)
         return publish_payload(state, video, thumb_warnings.get(name, []))
+
+    @app.get("/api/youtube")
+    def get_youtube():
+        return youtube.status()
+
+    @app.post("/api/youtube/settings")
+    def post_youtube_settings(body: dict):
+        return youtube.set_audited(bool(body.get("audited")))
+
+    @app.post("/api/youtube/connect")
+    async def post_youtube_connect():
+        # fora da fila: a autorização espera o usuário no navegador e não pode segurar as gerações
+        try:
+            return await run_in_threadpool(youtube.connect)
+        except RuntimeError as e:
+            raise bad_request(e) from None
+
+    @app.post("/api/publish/{name}/upload")
+    def post_publish_upload(name: str, body: dict):
+        video, state = publish_or_404(name)
+        info = youtube.status()
+        if not info["enabled"]:
+            raise HTTPException(409, "O envio direto está desligado até o Google aprovar a auditoria do projeto. "
+                                     "Por enquanto, suba à mão.")
+        if not info["connected"]:
+            raise HTTPException(409, "Conecte ao YouTube antes de enviar.")
+        if state.youtube_id and not body.get("again"):
+            raise HTTPException(409, "Este vídeo já foi enviado. Enviar de novo cria outro vídeo no canal.")
+        privacy = body.get("privacy", "private")
+        if privacy not in youtube.PRIVACY:
+            raise HTTPException(400, "Escolha a privacidade: privado, não listado ou público.")
+        texts = publish.texts(state)
+
+        def task(job: Job) -> dict:
+            def progress(fraction: float) -> None:
+                job.progress, job.label = fraction, f"Enviando ao YouTube ({round(fraction * 100)}%)"
+            try:
+                result = youtube.upload(video, publish.thumb_path(video), texts["title"], texts["description"],
+                                        texts["tags"], privacy, progress)
+            except ValueError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                raise RuntimeError(youtube.friendly_error(e)) from None
+            current = publish.load_state(video)
+            current.youtube_id = result.video_id
+            publish.save_state(current, video)
+            return {"video_id": result.video_id, "url": f"https://youtu.be/{result.video_id}",
+                    "studio_url": f"https://studio.youtube.com/video/{result.video_id}/edit",
+                    "thumb_ok": result.thumb_ok, "thumb_error": result.thumb_error, "privacy": privacy}
+
+        job = worker.submit("upload", task)
+        return job.public(worker.position(job))
 
     @app.get("/api/storage")
     def get_storage():

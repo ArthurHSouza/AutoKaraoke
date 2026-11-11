@@ -9,16 +9,43 @@ Arquivos (pasta credenciais/, fora do Git):
                         (também é procurada na raiz do projeto)
   token.json            autorização da conta do canal (renovada sozinha; vence em 7 dias no modo Teste)
   youtube.json          {"auditado": true} quando o projeto foi aprovado
+
+As bibliotecas do Google só são importadas dentro das funções que falam com ele: o resto do
+programa (e os testes) funciona sem elas.
 """
 
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 from .cache import PROJECT_ROOT
 
 CRED_DIR = PROJECT_ROOT / "credenciais"
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+CONNECT_TIMEOUT = 180                       # segundos esperando a autorização no navegador
+PRIVACY = ("private", "unlisted", "public")
+CHUNK = 8 * 1024 * 1024                     # pedaços do envio (8 MB)
+CATEGORY_MUSIC = "10"
+
+QUOTA_MSG = "A cota diária do YouTube acabou. Tente amanhã."
+RECONNECT_MSG = "A autorização do YouTube venceu. Conecte ao YouTube de novo e envie outra vez."
+OFFLINE_MSG = "Sem conexão com o YouTube. Confira a internet e tente de novo."
+THUMB_MSG = ("O YouTube recusou a thumbnail: verifique o canal em youtube.com/verify (pode levar até 24 h) "
+             "e suba a thumbnail à mão no Studio.")
+
+
+@dataclass
+class UploadResult:
+    video_id: str
+    thumb_ok: bool
+    thumb_error: str | None
+
+
+def _token_path() -> Path:
+    return CRED_DIR / "token.json"
 
 
 def find_client_secret(root: Path | None = None) -> Path | None:
@@ -39,8 +66,124 @@ def _settings() -> dict:
 
 
 def status() -> dict:
-    """Situação do envio direto, para a interface."""
+    """Situação do envio direto, para a interface (sem acessar a rede)."""
     audited = bool(_settings().get("auditado"))
-    has_secret = find_client_secret(PROJECT_ROOT) is not None
-    return {"audited": audited, "has_secret": has_secret, "connected": False, "channel": None,
+    has_secret = find_client_secret() is not None
+    return {"audited": audited, "has_secret": has_secret, "connected": _token_path().is_file(),
             "enabled": audited and has_secret}
+
+
+def set_audited(value: bool) -> dict:
+    """Liga (ou desliga) o envio direto: o usuário diz que o projeto passou pela auditoria."""
+    CRED_DIR.mkdir(parents=True, exist_ok=True)
+    data = _settings()
+    data["auditado"] = bool(value)
+    (CRED_DIR / "youtube.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return status()
+
+
+def connect(timeout: int = CONNECT_TIMEOUT) -> dict:
+    """Abre o navegador para o usuário autorizar a conta do canal e guarda o token."""
+    secret = find_client_secret()
+    if secret is None:
+        raise RuntimeError("Não achei a credencial do Google (client_secret*.json). Coloque o arquivo na "
+                           "pasta credenciais/ do projeto.")
+    from google_auth_oauthlib.flow import InstalledAppFlow
+
+    flow = InstalledAppFlow.from_client_secrets_file(str(secret), SCOPES)
+    try:
+        creds = flow.run_local_server(
+            port=0, open_browser=True, timeout_seconds=timeout, authorization_prompt_message="",
+            success_message="Pronto! Pode fechar esta aba e voltar ao One More Song.")
+    except AttributeError:   # tempo esgotado: a biblioteca não recebe a resposta e falha assim
+        creds = None
+    except Exception as e:  # noqa: BLE001  (autorização negada, porta ocupada...)
+        raise RuntimeError(f"Não consegui conectar ao YouTube: {e}") from None
+    if creds is None:
+        raise RuntimeError("Não recebi a autorização do Google em 3 minutos. Tente de novo.")
+    CRED_DIR.mkdir(parents=True, exist_ok=True)
+    _token_path().write_text(creds.to_json(), encoding="utf-8")
+    return status()
+
+
+def _credentials():
+    """Credenciais do token salvo, renovadas se preciso (RuntimeError se não há ou venceram)."""
+    if not _token_path().is_file():
+        raise RuntimeError("Conecte ao YouTube antes de enviar.")
+    from google.auth.exceptions import RefreshError
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+
+    creds = Credentials.from_authorized_user_file(str(_token_path()), SCOPES)
+    if not creds.valid:
+        try:
+            creds.refresh(Request())
+        except RefreshError:
+            _token_path().unlink(missing_ok=True)
+            raise RuntimeError(RECONNECT_MSG) from None
+        _token_path().write_text(creds.to_json(), encoding="utf-8")
+    return creds
+
+
+def _service():
+    from googleapiclient.discovery import build
+    return build("youtube", "v3", credentials=_credentials(), cache_discovery=False)
+
+
+def _media(path: Path, mimetype: str, resumable: bool):
+    from googleapiclient.http import MediaFileUpload
+    return MediaFileUpload(str(path), mimetype=mimetype, chunksize=CHUNK if resumable else -1, resumable=resumable)
+
+
+def _reason(e: Exception) -> str:
+    content = getattr(e, "content", b"")
+    if isinstance(content, bytes):
+        content = content.decode("utf-8", "replace")
+    return f"{content} {e}"
+
+
+def friendly_error(e: Exception) -> str:
+    """Mensagem em português para um erro do envio."""
+    text = _reason(e)
+    status_code = getattr(getattr(e, "resp", None), "status", None)
+    if "quotaExceeded" in text or "uploadLimitExceeded" in text or "dailyLimitExceeded" in text:
+        return QUOTA_MSG
+    if status_code == 401 or "invalid_grant" in text or type(e).__name__ == "RefreshError":
+        _token_path().unlink(missing_ok=True)
+        return RECONNECT_MSG
+    if isinstance(e, (ConnectionError, TimeoutError)) or type(e).__name__ in ("ServerNotFoundError", "TransportError"):
+        return OFFLINE_MSG
+    if isinstance(e, RuntimeError):
+        return str(e)
+    return f"O YouTube recusou o envio: {e}"
+
+
+def upload(video: Path, thumb: Path | None, title: str, description: str, tags: list[str], privacy: str,
+           progress: Callable[[float], None]) -> UploadResult:
+    """Envia o vídeo (em pedaços, com progresso) e depois a thumbnail. Erro só da thumbnail não
+    desfaz o envio: volta em thumb_ok/thumb_error."""
+    if privacy not in PRIVACY:
+        raise ValueError(f"Privacidade desconhecida: {privacy}.")
+    service = _service()
+    body = {
+        "snippet": {"title": title, "description": description, "tags": tags, "categoryId": CATEGORY_MUSIC,
+                    "defaultLanguage": "pt-BR", "defaultAudioLanguage": "pt-BR"},
+        "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False},
+    }
+    request = service.videos().insert(part="snippet,status", body=body,
+                                      media_body=_media(video, "video/mp4", True))
+    response = None
+    while response is None:
+        chunk, response = request.next_chunk()
+        if chunk is not None:
+            progress(min(0.99, float(chunk.progress())))
+    progress(1.0)
+    video_id = response["id"]
+    if thumb is None or not Path(thumb).is_file():
+        return UploadResult(video_id, False, "Não havia thumbnail para enviar.")
+    try:
+        service.thumbnails().set(videoId=video_id, media_body=_media(thumb, "image/jpeg", False)).execute()
+    except Exception as e:  # noqa: BLE001
+        status_code = getattr(getattr(e, "resp", None), "status", None)
+        return UploadResult(video_id, False, THUMB_MSG if status_code == 403 else friendly_error(e))
+    return UploadResult(video_id, True, None)

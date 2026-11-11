@@ -300,3 +300,39 @@ def test_publish_rejects_names_outside_output(client, published, tmp_path):
     (tmp_path / "segredo.mp4").write_bytes(b"x")
     for name in ("..%2Fsegredo.mp4", "nao-existe.mp4", "x%20-%20karaoke.ass"):
         assert client.get(f"/api/publish/{name}").status_code == 404, name
+
+
+def test_direct_upload_is_off_until_audited(client, published):
+    res = client.post(f"/api/publish/{published}/upload", json={"privacy": "private"})
+    assert res.status_code == 409 and "auditoria" in res.json()["detail"]
+
+
+def test_direct_upload_runs_as_a_job_and_remembers_the_id(client, published, tmp_path, monkeypatch):
+    from onemoresong import youtube
+    (tmp_path / "client_secret_x.json").write_text("{}")
+    youtube.set_audited(True)
+    (tmp_path / "credenciais" / "token.json").write_text("{}")
+    sent = {}
+
+    def fake_upload(video, thumb, title, description, tags, privacy, progress):
+        sent.update(title=title, privacy=privacy, thumb=thumb)
+        progress(0.5)
+        return youtube.UploadResult("abc123", True, None)
+
+    monkeypatch.setattr(youtube, "upload", fake_upload)
+    job = client.post(f"/api/publish/{published}/upload", json={"privacy": "unlisted"}).json()
+    job = wait_job(client, job["id"])
+    assert job["state"] == "done", job
+    assert job["result"]["url"] == "https://youtu.be/abc123"
+    assert job["result"]["studio_url"] == "https://studio.youtube.com/video/abc123/edit"
+    assert sent["title"] == "Blood - Starbenders (Karaoke)" and sent["privacy"] == "unlisted"
+    assert client.get(f"/api/publish/{published}").json()["state"]["youtube_id"] == "abc123"
+    again = client.post(f"/api/publish/{published}/upload", json={"privacy": "unlisted"})
+    assert again.status_code == 409 and "já foi enviado" in again.json()["detail"]
+    job2 = client.post(f"/api/publish/{published}/upload", json={"privacy": "unlisted", "again": True}).json()
+    assert wait_job(client, job2["id"])["state"] == "done"
+
+
+def test_youtube_settings_route(client, published, tmp_path):
+    assert client.get("/api/youtube").json()["audited"] is False
+    assert client.post("/api/youtube/settings", json={"audited": True}).json()["audited"] is True
