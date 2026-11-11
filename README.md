@@ -89,7 +89,7 @@ A tela inicial tem um botão só, **Karaokêtizar música**. Ele abre o fluxo em
 | `Esc` | pausa |
 | clique numa linha | volta para 2 s antes dela, para remarcar |
 
-Apertar o **Enter** marca o início; a linha fica na tela com uma barra enchendo enquanto ele está apertado e só passa para a próxima quando você solta (soltar com a barra cheia marca também o fim). A cada linha aparece "✓ Linha N" com o tempo. Há duas visões: **Foco**, com a linha a marcar grande no meio e a anterior e as próximas em volta, e **Lista**, com todas. A velocidade **0,75×** ajuda em trechos rápidos. Clicar numa linha volta um pouco antes dela, mostra "3 2 1" e toca, para remarcar.
+Apertar o **Enter** marca o início; a linha fica na tela com uma borda piscando enquanto ele está apertado e só passa para a próxima quando você solta (se a borda já ficou firme e brilhando, soltar marca também o fim). Apertos rápidos demais (tremida da tecla) e um segundo Enter antes de soltar o primeiro são ignorados, e o Foco avisa se alguma linha ficou sem marcação. A cada linha aparece "✓ Linha N" com o tempo. Há duas visões: **Foco**, com a linha a marcar grande no meio e a anterior e as próximas em volta, e **Lista**, com todas. A velocidade **0,75×** ajuda em trechos rápidos. Clicar numa linha volta um pouco antes dela, mostra "3 2 1" e toca, para remarcar.
 
 Abaixo fica a **tabela de marcações**: cada linha com início e fim editáveis (digitando `83.5` ou `1:23.5`, ou com **−/+** de 0,1 s), a duração, um botão para **ouvir só aquela linha** e o destaque da linha que está tocando. Ela avisa na hora se uma marcação ficou fora de ordem. Se a música ou a letra mudar depois de carregar, a etapa avisa e oferece carregar de novo.
 
@@ -141,7 +141,7 @@ Depois da marca vêm o **título** e o **artista**, se preenchidos, com uma de q
 - **Máquina de escrever:** as letras aparecem uma a uma, com cursor piscando;
 - **Show:** o título acende dentro de uma moldura de lâmpadas que piscam.
 
-E um **adorno** opcional: um **sublinhado** que se desenha do centro para fora, com uma bolinha em cada ponta, **notas** musicais flutuando ou uma **moldura** que se desenha em volta.
+E um **adorno** opcional: um **sublinhado** que se desenha do centro para fora, **notas** musicais flutuando ou uma **moldura** que se desenha em volta.
 
 Tempo da abertura:
 - **introdução longa** (até a primeira linha da letra ou a contagem "• • •" aparecer): a marca e o título aparecem por cima dela (o título por até 6 s), e o vídeo não fica mais longo;

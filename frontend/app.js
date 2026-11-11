@@ -230,7 +230,7 @@ const HELP = {
   idioma: ['Idioma da letra', `<p>No automático o idioma é detectado pelo áudio. Escolha manualmente quando a detecção errar (por exemplo, uma música em inglês cantada com sotaque).</p>
     <p>O encaixe da letra colada só entende o alfabeto latino. Para japonês, coreano e outros alfabetos, deixe a letra vazia e use a transcrição.</p>`],
   marcar: ['Marcar as linhas', `<p>Aperte <b>Enter</b> para tocar a música e <b>Enter</b> de novo no começo de cada linha. A linha fica na tela enquanto o Enter está apertado e passa para a próxima quando você solta; aparece "✓ Linha N" com o tempo.</p>
-    <ul><li><b>Segurar Enter</b> até a linha acabar marca também o fim: uma barra enche enquanto você segura e, cheia, soltar marca o fim. Ajuda em vogais arrastadas ("oh yeeeah") e antes de pausas;</li>
+    <ul><li><b>Segurar Enter</b> até a linha acabar marca também o fim: a frase fica com uma borda piscando enquanto você segura e, quando a borda fica firme e brilha, soltar marca o fim. Ajuda em vogais arrastadas ("oh yeeeah") e antes de pausas;</li>
     <li><b>Espaço</b> toca ou pausa; <b>Backspace</b> desfaz; <b>←/→</b> voltam ou avançam 3 s;</li>
     <li>clicar numa linha (no Foco, na Lista ou na tabela) volta um pouco antes dela, mostra "3 2 1" e toca, para remarcar.</li></ul>
     <p><b>Foco</b> mostra a linha a marcar grande no meio, com a anterior e as próximas em volta; <b>Lista</b> mostra todas, para revisar. <b>0,75×</b> deixa a música mais lenta para trechos rápidos (os tempos continuam os da música).</p>
@@ -267,7 +267,7 @@ const HELP = {
   marca: ['Marca One More Song', `<p>Todo vídeo começa com a marca no centro: o microfone aparece, o nome se pinta como uma linha de karaokê e, aos 2,5 s, tudo encolhe para o canto escolhido, onde fica como marca d'água semitransparente até o fim (ou até a tela final). A marca sempre aparece.</p>
     <p><b>Cor da marca:</b> o microfone e o nome. <b>Cor que pinta o nome:</b> a varredura do nome (e do "Mais uma?" da tela final). <b>Canto:</b> onde fica a marca d'água; escolha um canto livre do visualizador.</p>`],
   'abertura-titulo': ['Abertura do título', `<p>Como o título e o artista entram, logo depois da marca. <b>Cinema:</b> as letras chegam espaçadas e desfocadas e se juntam devagar. <b>Karaokê:</b> o título se pinta como uma linha cantada. <b>Máquina de escrever:</b> as letras aparecem uma a uma, com cursor piscando. <b>Show:</b> o título acende dentro de uma moldura de lâmpadas.</p>
-    <p><b>Adorno:</b> <b>Sublinhado</b> (um traço que se desenha do centro para fora, com uma bolinha em cada ponta), <b>Notas</b> musicais flutuando ou <b>Moldura</b> que se desenha em volta.</p>
+    <p><b>Adorno:</b> <b>Sublinhado</b> (um traço que se desenha do centro para fora), <b>Notas</b> musicais flutuando ou <b>Moldura</b> que se desenha em volta.</p>
     <p>O título fica até 6 s numa introdução longa; numa curta, o programa acrescenta silêncio no começo.</p>`],
   'tela-final': ['Tela final', `<p>Depois da última linha aparecem o título e o artista (se houver, com a animação e o adorno escolhidos aqui), o microfone grande e um convite: "Mais uma?". Ela fica pelo menos 6 s e escurece no fim.</p>
     <p>Se a música acabar logo depois da última linha, o vídeo ganha alguns segundos de silêncio no fim. Num final instrumental longo, ela aparece só nos últimos 10 s. Desligada, o vídeo termina com a última linha.</p>`],
@@ -1031,7 +1031,7 @@ function titleCardHTML(kind, fs, em, fam, y, delay) {
   const typed = style === 'maquina' ? [...main].length * 0.055 : 0;
   return `<div class="tt-wrap s-${style}${kind === 'outro' ? ' no-out' : ''}" style="top:${U(y)};--d:${delay}s;--sub:${(delay + 0.45 + typed).toFixed(2)}s;--hl:${o.highlight_color};--olc:${o.outline_color};--olw:${U(o.outline_width * 2)}">
     ${style === 'show' ? '<span class="tt-bulbs"></span>' : ''}${adornHTML(adorn)}
-    <div class="tt-title" style="${font}font-size:${U(fs * 1.6 * em)};color:${o.highlight_color}">${t}${adorn === 'sublinhado' ? '<span class="tt-under"><i class="bar"></i><i class="dot l"></i><i class="dot r"></i></span>' : ''}</div>
+    <div class="tt-title" style="${font}font-size:${U(fs * 1.6 * em)};color:${o.highlight_color}">${t}${adorn === 'sublinhado' ? '<span class="tt-under"><i class="bar"></i></span>' : ''}</div>
     ${sub ? `<div class="tt-artist" style="${font}font-size:${U(fs * 0.8 * em)};color:${o.text_color}">${esc(sub)}</div>` : ''}</div>`;
 }
 function pauseHTML(fs, em, fam, y) {
@@ -1458,6 +1458,8 @@ const sync = {
   hold: null, errors: {}, view: store.get('ak-sync-view') === 'lista' ? 'lista' : 'foco', rate: 1, preroll: null,
 };
 const HOLD_MS = 400;     // segurar o Enter por mais que isso marca também o fim da linha
+const MIN_GAP_MS = 150;  // apertos mais próximos que isso são tremida da tecla e são ignorados
+const MIN_STEP = 0.05;   // uma linha começa pelo menos 0,05 s depois da linha marcada antes dela
 let syncRaf = 0;
 function tick() {
   cancelAnimationFrame(syncRaf);
@@ -1596,8 +1598,13 @@ function renderFocus() {
   const box = $('#focus'); if (!box || box.hidden) return;
   const total = sync.lines.length, cur = sync.current;
   if (cur >= total) {
-    box.innerHTML = `<div class="fc-done">${ic('check')}<b>Todas as ${total} linhas marcadas</b>
-      <span>Confira na tabela abaixo e siga para o visual, ou clique numa linha para remarcar.</span></div>`;
+    const missing = sync.lines.map((_, i) => i).filter(i => !(i in sync.marks));
+    box.innerHTML = missing.length
+      ? `<div class="fc-done pending">${ic('alert')}<b>${missing.length === 1 ? 'Falta 1 linha' : `Faltam ${missing.length} linhas`} sem marcação</b>
+          <span>${missing.length === 1 ? 'A linha' : 'As linhas'} ${missing.map(i => i + 1).join(', ')} ficaram sem início. Elas são encaixadas entre as vizinhas, mas marcar deixa mais preciso.</span>
+          <button class="btn primary" data-pick-line="${missing[0]}">Marcar a linha ${missing[0] + 1}</button></div>`
+      : `<div class="fc-done">${ic('check')}<b>Todas as ${total} linhas marcadas</b>
+          <span>Confira na tabela abaixo e siga para o visual, ou clique numa linha para remarcar.</span></div>`;
     return;
   }
   const line = (i, cls) => i < 0 || i >= total ? `<div class="fl ${cls} blank"></div>` :
@@ -1627,6 +1634,7 @@ function refreshSync(scroll) {
     el.classList.toggle('marked', i in sync.marks);
     el.classList.toggle('playing', i === playing && player.playing);
     el.classList.toggle('holding', !!sync.hold && sync.hold.line === i);
+    el.classList.toggle('armed', !!sync.hold && sync.hold.line === i && held >= HOLD_MS);
     el.querySelector('.tm').innerHTML = i in sync.marks ? fmtTime(sync.marks[i]) + (i in sync.ends ? ` <em>→ ${fmtTime(sync.ends[i])}</em>` : '') : '—';
   });
   $$('#marks-body tr').forEach(tr => {
@@ -1640,11 +1648,11 @@ function refreshSync(scroll) {
     hb.classList.toggle('on', !!sync.hold);
     hb.classList.toggle('armed', held >= HOLD_MS);
     hb.querySelector('i').style.width = holdPct;
-    hb.querySelector('span').textContent = held >= HOLD_MS ? 'solte para marcar o fim' : 'marcando o início…';
+    hb.querySelector('span').textContent = held >= HOLD_MS ? 'solte para marcar o fim' : '';
   }
   if (cur) { cur.classList.toggle('holding', !!sync.hold); cur.classList.toggle('armed', !!sync.hold && held >= HOLD_MS); }
   const n = Object.keys(sync.marks).length, total = sync.lines.length;
-  $('#sync-count').innerHTML = n === total ? `${ic('check')}Todas as ${total} linhas marcadas` : `<b>${n}</b> de ${total} linhas · faltam ${total - n}`;
+  $('#sync-count').innerHTML = n === total ? `${ic('check')}Todas as ${total} linhas marcadas` : `<b>${n}</b> de ${total} linhas · ${total - n === 1 ? 'falta 1' : `faltam ${total - n}`}`;
   $('#sync-count').classList.toggle('done', n === total);
   $('#sync-bar').style.width = (n / total * 100) + '%';
   if (scroll !== false) {
@@ -1669,8 +1677,11 @@ function flashMark(i, text) {
 function markStart() {
   if (sync.current >= sync.lines.length) return -1;
   const t = Math.round(player.now() * 100) / 100, cur = sync.current;
-  // Uma marcação nova invalida as que ficariam fora de ordem.
-  for (const k of Object.keys(sync.marks)) { const i = +k; if ((i < cur && sync.marks[k] >= t) || (i > cur && sync.marks[k] <= t)) delete sync.marks[k]; }
+  // Nunca empata com (nem passa) a linha marcada logo antes: um aperto assim não vale, em vez de apagar a anterior.
+  const before = Object.entries(sync.marks).filter(([k]) => +k < cur).map(([, v]) => v);
+  if (before.length && t < Math.max(...before) + MIN_STEP) return -1;
+  // Uma marcação nova invalida as de linhas de baixo que ficariam fora de ordem.
+  for (const k of Object.keys(sync.marks)) { const i = +k; if (i > cur && sync.marks[k] <= t) delete sync.marks[k]; }
   for (const k of Object.keys(sync.ends)) { const i = +k; if (!(k in sync.marks) || i === cur || (i < cur && sync.ends[k] > t)) delete sync.ends[k]; }
   sync.marks[cur] = t;
   drawWave(); renderMarksTable();
@@ -1731,10 +1742,13 @@ function onSyncKey(ev) {
   ev.preventDefault();
   if (ev.repeat && !ev.code.startsWith('Arrow')) return;   // segurar o Enter não gera várias marcações
   if (ev.code === 'Enter' || ev.code === 'NumpadEnter') {
-    sync.hold = null;
-    if (sync.preroll) return;
-    if (!player.playing) player.play();
-    else { const i = markStart(); if (i >= 0) { sync.hold = { line: i, since: performance.now() }; tick(); } }
+    const now = performance.now();
+    if (sync.hold && now - sync.hold.since > 8000) finishHold(false);   // soltura perdida: não trava a marcação
+    if (sync.hold || sync.preroll) return;                             // outro Enter ainda está apertado
+    if (!player.playing) { player.play(); return; }
+    if (now - (sync.lastPress || 0) < MIN_GAP_MS) return;               // tremida da tecla
+    sync.lastPress = now;
+    const i = markStart(); if (i >= 0) { sync.hold = { line: i, since: now }; tick(); }
   } else if (ev.code === 'Space') player.toggle();
   else if (ev.code === 'Backspace') undo();
   else if (ev.code === 'Escape') { player.pause(); clearTimeout(sync.preroll); sync.preroll = null; $('#preroll').hidden = true; }
