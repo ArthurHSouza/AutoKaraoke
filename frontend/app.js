@@ -164,6 +164,7 @@ function confirmDialog({ title, body, ok, onOk }) {
 let pop = null;
 function placePop() {
   if (!pop) return;
+  if (!document.contains(pop.anchor)) return closePop();   // o painel foi redesenhado
   const r = pop.anchor.getBoundingClientRect(), el = pop.el, w = el.offsetWidth, h = el.offsetHeight;
   const left = clamp(r.left, 16, innerWidth - w - 16);
   let top = r.bottom + 6;
@@ -213,6 +214,75 @@ function openMenu(btn, { label, items, current, onPick }) {
   el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { closePop(true); onPick(b.dataset.pick); } });
   openPop(btn, el, { type: 'menu' });
   (el.querySelector('[aria-selected="true"]') || el.querySelector('.mi')).focus();
+}
+
+// ---------- ajuda: "?" que abre um balão com a explicação detalhada ----------
+const HELP = {
+  audio: ['Áudio', `<p><b>Música completa:</b> envie a música como ela é (MP3, WAV, FLAC, M4A ou OGG). O programa separa a voz do instrumental com IA: o instrumental vai para o vídeo e a voz serve só para sincronizar a letra. Na primeira vez leva cerca de 1 minuto; depois fica guardado no cache e as próximas gerações da mesma música são rápidas.</p>
+    <p><b>Vocal e instrumental separados:</b> use quando você já tem as faixas (stems oficiais, versão instrumental, ou separadas no Moises/UVR). Nada é separado: o instrumental vai como está e o vocal só sincroniza. As duas faixas precisam ter a mesma duração e começar no mesmo ponto (diferença de no máximo 0,5 s), senão a letra sai fora de sincronia.</p>`],
+  sobre: ['Título e artista', `<p>Opcionais. Quando preenchidos, aparecem no começo do vídeo, logo depois da marca One More Song, com a animação escolhida na etapa Visual (aba "Abertura e final").</p>
+    <p>Se o canto começa logo e não há introdução suficiente, o programa acrescenta alguns segundos de silêncio no começo e desloca áudio e letra juntos, então a sincronia não muda. O título também pode voltar na tela final.</p>`],
+  sync: ['Como sincronizar a letra', `<p><b>Automática:</b> o programa encaixa cada palavra na voz sozinho. Com a letra colada é bem preciso e o texto sai exatamente como você escreveu; sem letra, ela é transcrita pela IA (bom para testar, menos preciso).</p>
+    <p><b>Assistida:</b> para músicas em que a voz é baixa, abafada ou com muitos efeitos e a automática erra. Você ouve a música e aperta Enter no começo de cada linha (etapa "Marcar linhas"); o programa encaixa as palavras entre as marcações. A letra passa a ser obrigatória.</p>`],
+  letra: ['Letra', `<p>Cada linha do texto vira uma linha na tela. Linhas vazias e marcações como [Refrão] ou [Chorus] são ignoradas.</p>
+    <p>Pode colar direto do Genius: o programa remove "You might also like", "Embed" e as letras disfarçadas que o site insere.</p>
+    <p>Na sincronização automática a letra é opcional (vazia = transcrição); na assistida ela é obrigatória, porque é ela que você marca.</p>`],
+  idioma: ['Idioma da letra', `<p>No automático o idioma é detectado pelo áudio. Escolha manualmente quando a detecção errar (por exemplo, uma música em inglês cantada com sotaque).</p>
+    <p>O encaixe da letra colada só entende o alfabeto latino. Para japonês, coreano e outros alfabetos, deixe a letra vazia e use a transcrição.</p>`],
+  marcar: ['Marcar as linhas', `<p>Clique na primeira linha da lista e use o teclado:</p>
+    <ul><li><b>Enter</b> marca o início da linha atual (se a música estiver pausada, começa a tocar);</li>
+    <li><b>Segurar Enter</b> até a linha acabar marca também o fim, o que ajuda em vogais arrastadas ("oh yeeeah") e antes de pausas;</li>
+    <li><b>Espaço</b> toca ou pausa; <b>Backspace</b> desfaz; <b>←/→</b> voltam ou avançam 3 s; clicar numa linha volta 2 s antes dela para remarcar.</li></ul>
+    <p>Dá para marcar só algumas linhas (o início de cada estrofe, por exemplo): o programa encaixa as palavras entre as marcações. Quanto mais linhas marcadas, mais preciso fica.</p>`],
+  marcacoes: ['Tabela de marcações', `<p>Mostra o início e o fim (opcional) de cada linha marcada. Dá para corrigir digitando o tempo em segundos (83.5) ou em minutos:segundos (1:23.5).</p>
+    <p>A tabela avisa na hora se uma marcação ficou fora de ordem ou se um fim ficou antes do início; nesse caso não dá para seguir até corrigir.</p>`],
+  visual: ['Visual do vídeo', `<p>Comece por um tema pronto e ajuste o que quiser nas abas. As escolhas ficam guardadas neste navegador para a próxima vez.</p>
+    <p>A prévia à direita é ao vivo e aproximada: o vídeo é desenhado pelo FFmpeg e pode variar um pouco (principalmente no gradiente). Use os botões acima dela para ver a abertura, a letra e o final.</p>`],
+  previa: ['Prévia', `<p>Animação ao vivo de como o vídeo vai ficar, refeita a cada mudança. É uma aproximação feita no navegador; o vídeo final é desenhado pelo FFmpeg e pode ter pequenas diferenças.</p>
+    <p><b>Abertura:</b> a marca e o título. <b>Letra:</b> uma linha sendo cantada, com a contagem antes. <b>Final:</b> a tela final. <b>Pausa:</b> o contador das pausas longas (quando ligado). O botão no canto abre em tela cheia.</p>`],
+  temas: ['Temas prontos', `<p>Cada tema troca de uma vez o fundo, a fonte, as cores, os efeitos e as animações da abertura e do final. Depois de aplicar, dá para ajustar qualquer detalhe nas outras abas.</p>
+    <p>O tema "Clássico" é o visual original do programa.</p>`],
+  'meus-temas': ['Meus temas', `<p>Salva o visual atual (fundo, letra, animações, abertura e final) com um nome, para aplicar de novo com um clique. Os temas ficam guardados neste navegador; em outro navegador ou computador eles não aparecem.</p>`],
+  fundo: ['Tipo de fundo', `<p><b>Cor:</b> fundo liso. <b>Gradiente:</b> de 2 a 4 cores que se movem devagar, em cinco formatos, com velocidade ajustável (0 deixa parado). <b>Imagem:</b> recortada para 16:9, com zoom lento opcional. <b>Vídeo:</b> repete em loop até o fim da música.</p>
+    <p>Imagem e vídeo podem ser desfocados e escurecidos, o que ajuda a letra a se destacar.</p>`],
+  acabamento: ['Acabamento', `<p><b>Grão de filme:</b> uma textura leve e animada, como película. <b>Vinheta:</b> escurece as bordas e chama o olhar para o centro. Valem para qualquer tipo de fundo.</p>`],
+  visualizador: ['Visualizador', `<p>Ondas ou barras que reagem ao instrumental, na cor escolhida. As barras são espelhadas: graves no meio, agudos nas pontas.</p>
+    <p><b>Posição:</b> embaixo, no alto, na esquerda ou na direita (nas laterais ele fica em pé). No automático fica embaixo, ou no alto quando a letra está embaixo, para não ficar por cima dela.</p>`],
+  resolucao: ['Resolução', `<p><b>1080p</b> (1920 × 1080) fica mais nítido e é o padrão. <b>720p</b> (1280 × 720) gera mais rápido e o arquivo fica menor.</p>`],
+  posicao: ['Posição na tela', `<p>Onde o par de linhas da letra fica: no alto, no meio (o padrão) ou embaixo. A letra sempre respeita uma margem de 4% da borda.</p>`],
+  fonte: ['Fonte', `<p>Oito fontes livres, cada uma com um estilo (o nome aparece escrito na própria fonte no menu). As linhas largas demais para a tela são reduzidas só o necessário para caber.</p>
+    <p><b>Tudo em maiúsculas</b> vale para a letra, o título e o artista.</p>`],
+  tamanho: ['Tamanho', `<p><b>Tamanho da fonte:</b> em pixels numa tela 1080p (o padrão é 100; em 720p é proporcional). <b>Espaço entre letras:</b> afasta ou aproxima as letras (valores negativos aproximam).</p>`],
+  cores: ['Cores', `<p><b>Legenda:</b> a cor da letra que ainda não foi cantada. <b>Destaque:</b> a cor que pinta a letra conforme ela é cantada. Escolha cores bem diferentes do fundo: a prévia avisa quando o contraste está baixo.</p>`],
+  efeitos: ['Contorno e efeitos', `<p><b>Contorno:</b> a borda em volta das letras (padrão 6 px), na cor ao lado; ajuda muito a ler sobre imagens. <b>Sombra:</b> uma cópia deslocada atrás da letra, na cor ao lado. <b>Brilho (neon):</b> desfoca o contorno e cria um halo; usa a cor do contorno, então combine com um contorno colorido.</p>`],
+  faixa: ['Faixa atrás da letra', `<p>Uma faixa semitransparente atrás das duas linhas, enquanto há letra na tela. Ajuda a ler sobre imagens e vídeos movimentados. A opacidade vai de 0 (sem faixa) a 90%, na cor ao lado.</p>`],
+  preenchimento: ['Preenchimento', `<p><b>Desliza:</b> a cor de destaque avança pela palavra no ritmo do canto (o clássico do karaokê). <b>Palavra inteira:</b> cada palavra muda de cor de uma vez quando começa a ser cantada. <b>Palavra que sobe:</b> cada palavra dá um pequeno pulo quando é cantada (sobe, desce e amassa um pouco ao cair) e muda para a cor de destaque.</p>`],
+  movimento: ['Movimento', `<p><b>A palavra cantada cresce:</b> ela aumenta um pouco e volta, no tempo do canto. <b>Entrada e saída suaves:</b> as linhas aparecem e somem com fade. <b>Próxima linha apagada:</b> a linha que vem depois fica mais clara até começar a ser cantada, para o olhar seguir a que está sendo cantada.</p>`],
+  contagem: ['Contagem antes de cada trecho', `<p>Aparece nos 3 segundos antes da letra começar e depois de cada pausa de 5 s ou mais, para avisar quando voltar a cantar.</p>
+    <p><b>Pontos:</b> três bolinhas que se apagam uma por segundo, com um pulso. <b>3 2 1:</b> cada número entra grande, assenta e uma onda se abre atrás. <b>Pílula:</b> uma barra com brilho que se esvazia das pontas para o centro. <b>Bolinha:</b> a bolinha clássica de karaokê quica três vezes e cai na primeira palavra exatamente quando ela começa a ser cantada.</p>`],
+  pausa: ['Contador nas pausas longas', `<p>Quando o fim de uma linha e o começo da próxima ficam a 10 s ou mais de distância (um solo, por exemplo), aparece no lugar da letra "INSTRUMENTAL" e os segundos que faltam para voltar a cantar, com uma linha que se esvazia.</p>
+    <p>Ele some quando entra a contagem normal, 3 s antes do canto; não substitui essa contagem.</p>`],
+  marca: ['Marca One More Song', `<p>Todo vídeo começa com a marca no centro: o microfone aparece, o nome se pinta como uma linha de karaokê e, aos 2,5 s, tudo encolhe para o canto escolhido, onde fica como marca d'água semitransparente até o fim (ou até a tela final). A marca sempre aparece.</p>
+    <p><b>Cor da marca:</b> o microfone e o nome. <b>Cor que pinta o nome:</b> a varredura do nome (e do "Mais uma?" da tela final). <b>Canto:</b> onde fica a marca d'água; escolha um canto livre do visualizador.</p>`],
+  'abertura-titulo': ['Abertura do título', `<p>Como o título e o artista entram, logo depois da marca. <b>Cinema:</b> as letras chegam espaçadas e desfocadas e se juntam devagar. <b>Karaokê:</b> o título se pinta como uma linha cantada. <b>Máquina de escrever:</b> as letras aparecem uma a uma, com cursor piscando. <b>Show:</b> o título acende dentro de uma moldura de lâmpadas.</p>
+    <p><b>Adorno:</b> <b>Sublinhado</b> (um traço que se desenha do centro para fora, com uma bolinha em cada ponta), <b>Notas</b> musicais flutuando ou <b>Moldura</b> que se desenha em volta.</p>
+    <p>O título fica até 6 s numa introdução longa; numa curta, o programa acrescenta silêncio no começo.</p>`],
+  'tela-final': ['Tela final', `<p>Depois da última linha aparecem o título e o artista (se houver, com a animação e o adorno escolhidos aqui), o microfone grande e um convite: "Mais uma?". Ela fica pelo menos 6 s e escurece no fim.</p>
+    <p>Se a música acabar logo depois da última linha, o vídeo ganha alguns segundos de silêncio no fim. Num final instrumental longo, ela aparece só nos últimos 10 s. Desligada, o vídeo termina com a última linha.</p>`],
+  armazenamento: ['Armazenamento', `<p><b>Cache das músicas:</b> a voz e o instrumental separados e a letra sincronizada, para gerar de novo em segundos. Apagar faz a próxima geração de cada música levar cerca de 1 minuto a mais.</p>
+    <p><b>Vídeos gerados:</b> os vídeos e as legendas da pasta output/. <b>Modelos de IA:</b> baixados na primeira geração e nunca apagados por aqui.</p>
+    <p>Apagar nunca toca nas suas músicas originais. Se uma geração estiver rodando, a limpeza espera ela terminar.</p>`],
+  arquivos: ['Arquivos gerados', `<p>O vídeo (.mp4) e a legenda (.ass) ficam na pasta output/ do programa. A legenda pode ser aberta num editor como o Aegisub para ajustes finos de tempo ou texto.</p>`],
+};
+const helpHTML = key => `<button type="button" class="help" data-help="${key}" aria-label="Ajuda: ${esc(HELP[key][0])}" aria-haspopup="dialog" aria-expanded="false">?</button>`;
+function openHelp(btn) {
+  if (pop && pop.anchor === btn) return closePop();
+  const [title, body] = HELP[btn.dataset.help];
+  const el = document.createElement('div');
+  el.className = 'hpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<div class="hp-h"><b>${esc(title)}</b><button class="btn sm ghost icon" data-hp-close aria-label="Fechar">${ic('x')}</button></div><div class="hp-b">${body}</div>`;
+  el.addEventListener('click', e => { if (e.target.closest('[data-hp-close]')) closePop(true); });
+  openPop(btn, el, { type: 'help' });
 }
 
 // ---------- seletor de cor ----------
@@ -442,9 +512,6 @@ function renderSyncMode() {
   $('#lyrics').placeholder = assisted
     ? 'Cole a letra aqui. Cada linha da letra vira uma linha no vídeo, e você marca o começo de cada uma.'
     : 'Cole a letra aqui para sincronizá-la com a música.\nDeixe vazio para transcrever automaticamente.';
-  $('#lyr-hint').textContent = assisted
-    ? 'Linhas vazias e marcações como [Refrão] são ignoradas.'
-    : 'Com a letra, cada palavra é encaixada na voz. Sem ela, a letra é transcrita automaticamente (bom para testar, menos preciso).';
   renderLyricsSummary();
 }
 function newSong() {
@@ -493,9 +560,6 @@ function renderSource() {
   $('#src-stems').hidden = S.mode !== 'stems';
   $('#src-mix').innerHTML = dropHTML('audio');
   $('#src-stems').innerHTML = dropHTML('vocals') + dropHTML('instrumental');
-  $('#mode-hint').textContent = S.mode === 'mix'
-    ? 'O programa separa a voz do instrumental. Na primeira vez leva cerca de 1 minuto; depois fica guardado no cache.'
-    : 'Use quando você já separou as faixas em outro programa. As duas precisam ter a mesma duração e começar no mesmo ponto.';
 }
 function rerenderDrop(key) {
   if (['audio', 'vocals', 'instrumental'].includes(key)) renderSource();
@@ -558,23 +622,12 @@ const LABELS = {
   brand_corner: [['top-left', 'Alto, à esquerda'], ['top-right', 'Alto, à direita'], ['bottom-left', 'Embaixo, à esquerda'], ['bottom-right', 'Embaixo, à direita']],
   resolution: [['1280x720', '720p'], ['1920x1080', '1080p']],
   position: [['top', 'No alto'], ['center', 'No meio'], ['bottom', 'Embaixo']],
-  fill_mode: [['sweep', 'Desliza'], ['word', 'Palavra inteira'], ['outline', 'Contorno acende']],
-  countdown: [['dots', '• • •'], ['numbers', '3 2 1'], ['bar', 'Barra'], ['none', 'Nenhuma']],
-  title_style: [['letreiro', 'Letreiro'], ['karaoke', 'Karaokê'], ['maquina', 'Máquina de escrever'], ['show', 'Show']],
-  title_adornment: [['none', 'Nenhum'], ['linhas', 'Linhas'], ['notas', 'Notas'], ['moldura', 'Moldura']],
-  outro_style: [['letreiro', 'Letreiro'], ['karaoke', 'Karaokê'], ['maquina', 'Máquina de escrever'], ['show', 'Show']],
-  outro_adornment: [['none', 'Nenhum'], ['linhas', 'Linhas'], ['notas', 'Notas'], ['moldura', 'Moldura']],
-};
-const STYLE_HINTS = {
-  letreiro: 'Entra com zoom suave e brilho; o artista sobe logo abaixo.',
-  karaoke: 'Se pinta como uma linha cantada.',
-  maquina: 'As letras aparecem uma a uma, com cursor piscando.',
-  show: 'Acende dentro de uma moldura de lâmpadas, como letreiro de palco.',
-};
-const FILL_HINTS = {
-  sweep: 'A cor de destaque desliza pela palavra no ritmo do canto (o clássico).',
-  word: 'Cada palavra muda de cor inteira de uma vez, quando começa a ser cantada.',
-  outline: 'O contorno só aparece na palavra que já foi cantada.',
+  fill_mode: [['sweep', 'Desliza'], ['word', 'Palavra inteira'], ['jump', 'Palavra que sobe']],
+  countdown: [['dots', 'Pontos'], ['numbers', '3 2 1'], ['bar', 'Pílula'], ['ball', 'Bolinha'], ['none', 'Nenhuma']],
+  title_style: [['cinema', 'Cinema'], ['karaoke', 'Karaokê'], ['maquina', 'Máquina de escrever'], ['show', 'Show']],
+  title_adornment: [['none', 'Nenhum'], ['sublinhado', 'Sublinhado'], ['notas', 'Notas'], ['moldura', 'Moldura']],
+  outro_style: [['cinema', 'Cinema'], ['karaoke', 'Karaokê'], ['maquina', 'Máquina de escrever'], ['show', 'Show']],
+  outro_adornment: [['none', 'Nenhum'], ['sublinhado', 'Sublinhado'], ['notas', 'Notas'], ['moldura', 'Moldura']],
 };
 const RANGES = {
   font_size: { label: 'Tamanho da fonte', step: 1, fmt: v => `${v} px`, hint: 'padrão 100' },
@@ -588,14 +641,9 @@ const RANGES = {
   background_dim: { label: 'Escurecer', step: 0.05, fmt: v => v ? `${Math.round(v * 100)}%` : 'Sem' },
 };
 const TOGGLES = {
-  background_motion: ['Zoom lento', 'A imagem aproxima e afasta devagar'],
-  grain: ['Grão de filme', 'Textura leve, como película'],
-  vignette: ['Vinheta', 'Escurece as bordas da tela'],
-  uppercase: ['Tudo em maiúsculas', 'Vale para a letra, o título e o artista'],
-  word_pop: ['A palavra cantada cresce', 'Ela aumenta um pouco e volta, no tempo do canto'],
-  fade_lines: ['Entrada e saída suaves', 'As linhas aparecem e somem com fade'],
-  dim_next: ['Próxima linha apagada', 'A linha fica mais clara até começar a ser cantada'],
-  outro: ['Tela final', 'Marca grande e “Mais uma?” depois da última linha'],
+  background_motion: 'Zoom lento', grain: 'Grão de filme', vignette: 'Vinheta', uppercase: 'Tudo em maiúsculas',
+  word_pop: 'A palavra cantada cresce', fade_lines: 'Entrada e saída suaves', dim_next: 'Próxima linha apagada',
+  outro: 'Tela final', pause_counter: 'Contador nas pausas longas',
 };
 const COLOR_LABELS = {
   background_color: 'Fundo', text_color: 'Legenda (ainda não cantada)', highlight_color: 'Destaque (já cantado)',
@@ -609,18 +657,18 @@ function rangeHTML(name) {
   const r = RANGES[name], [min, max] = S.cfg.limits[name] || [40, 150];
   const v = S.o[name];
   return `<div class="range">
-    <div class="rh"><label class="lbl" for="r-${name}">${r.label}</label>${r.hint ? `<span class="hint">${r.hint}</span>` : ''}</div>
+    <div class="rh"><label class="lbl" for="r-${name}">${r.label}</label></div>
     <div class="rl"><input type="range" id="r-${name}" data-range="${name}" min="${min}" max="${max}" step="${r.step}" value="${v}" style="--p:${((v - min) / (max - min) * 100).toFixed(1)}%">
       <output class="val" for="r-${name}" data-val-of="${name}">${r.fmt(v)}</output></div></div>`;
 }
 const toggleHTML = (name, disabled = false) => `<button class="toggle" role="switch" data-toggle="${name}" aria-checked="${!!S.o[name]}" ${disabled ? 'disabled' : ''}>
-  <span class="tx"><b>${TOGGLES[name][0]}</b><span>${TOGGLES[name][1]}</span></span><span class="sw"></span></button>`;
+  <span class="tx"><b>${TOGGLES[name]}</b></span><span class="sw"></span></button>`;
 const swatchHTML = (key, label, removable = false) => `<div class="swatch">
   <button class="chip" style="background:${getColor(key)}" data-cpick="${key}" data-label="${esc(label)}" aria-haspopup="dialog" aria-expanded="false" aria-label="Escolher cor: ${esc(label)}"></button>
   <div class="tx"><span>${esc(label)}</span><input value="${getColor(key)}" data-hex="${key}" maxlength="7" spellcheck="false" aria-label="Código da cor: ${esc(label)}"></div>
   ${removable ? `<button class="rm" data-grad-rm="${key.slice(2)}" aria-label="Remover cor">${ic('x')}</button>` : ''}</div>`;
 const rangeColorHTML = (name, key) => `<div class="with-color">${rangeHTML(name)}${swatchHTML(key, COLOR_LABELS[key])}</div>`;
-const groupHTML = (title, body, hint = '') => `<div class="group"><div class="gh"><h3>${title}</h3>${hint ? `<span class="hint">${hint}</span>` : ''}</div>${body}</div>`;
+const groupHTML = (title, body, help = '') => `<div class="group"><div class="gh"><h3>${title}${help ? helpHTML(help) : ''}</h3></div>${body}</div>`;
 
 // ---------- temas ----------
 // Cada tema só define o que muda; o resto volta ao padrão.
@@ -645,14 +693,14 @@ const PRESET_THEMES = [
     font: 'permanent-marker', text_color: '#F4EFE6', highlight_color: '#9BE7C4', outline_color: '#1C1D22', outline_width: 4,
     fade_lines: true, dim_next: true } },
   { id: 'synthwave', name: 'Synthwave', desc: 'Anos 80, neon ciano e rosa', o: {
-    title_adornment: 'linhas', outro_adornment: 'linhas', background_type: 'gradient', gradient_colors: ['#1A0B3B', '#5B1A7A', '#FF4F8B'], gradient_type: 'linear', gradient_speed: 1,
+    title_adornment: 'sublinhado', outro_adornment: 'sublinhado', background_type: 'gradient', gradient_colors: ['#1A0B3B', '#5B1A7A', '#FF4F8B'], gradient_type: 'linear', gradient_speed: 1,
     font: 'anton', uppercase: true, letter_spacing: 2, text_color: '#FFFFFF', highlight_color: '#3DF5FF', outline_color: '#1A0B3B', outline_width: 4,
     glow: 6, visualizer: 'bars', visualizer_color: '#FF4F8B', vignette: true } },
   { id: 'bar', name: 'Bar de karaokê', desc: 'Tela azul e amarelo clássico', o: {
     background_type: 'solid', background_color: '#0A1F8F', font: 'noto-sans', text_color: '#FFFFFF', highlight_color: '#FFD400',
     outline_color: '#000000', outline_width: 6, countdown: 'numbers' } },
   { id: 'cinema', name: 'Cinema', desc: 'Legenda embaixo, fundo preto', o: {
-    title_adornment: 'linhas', outro_adornment: 'linhas', background_type: 'solid', background_color: '#000000', font: 'archivo-black', uppercase: true, letter_spacing: 2,
+    title_adornment: 'sublinhado', outro_adornment: 'sublinhado', background_type: 'solid', background_color: '#000000', font: 'archivo-black', uppercase: true, letter_spacing: 2,
     text_color: '#7A7A7A', highlight_color: '#FFFFFF', outline_width: 0, position: 'bottom', fade_lines: true, dim_next: true,
     countdown: 'bar', grain: true, vignette: true } },
   { id: 'festa', name: 'Festa', desc: 'Espiral colorida e palavras pulando', o: {
@@ -705,11 +753,11 @@ function renderThemesPanel() {
       ${themeSample(themeOptions(t))}<span class="nm">${esc(t.name)}<small>${esc(t.desc || 'Seu tema')}</small></span>
       ${custom ? `<span class="del" role="button" tabindex="0" data-theme-del="${i}" aria-label="Apagar tema ${esc(t.name)}">${ic('x')}</span>` : ''}</button>`;
   $('#panel-temas').innerHTML =
-    groupHTML('Temas prontos', `<div class="themes-grid">${PRESET_THEMES.map(t => tile(t, false)).join('')}</div>`, 'Um clique troca fundo, fonte, cores e animações') +
+    groupHTML('Temas prontos', `<div class="themes-grid">${PRESET_THEMES.map(t => tile(t, false)).join('')}</div>`, 'temas') +
     groupHTML('Meus temas',
-      (mine.length ? `<div class="themes-grid">${mine.map((t, i) => tile(t, true, i)).join('')}</div>` : `<p class="hint">Você ainda não salvou nenhum tema. Ajuste o visual e salve aqui para usar de novo.</p>`) +
+      (mine.length ? `<div class="themes-grid">${mine.map((t, i) => tile(t, true, i)).join('')}</div>` : '') +
       `<div class="save-theme"><input class="input" id="theme-name" placeholder="Nome do tema, ex.: Aniversário" maxlength="40"><button class="btn" id="theme-save">${ic('plus')}Salvar visual atual</button></div>`,
-      'Ficam guardados neste navegador');
+      'meus-temas');
 }
 
 // ---------- fundo ----------
@@ -731,10 +779,10 @@ function renderFundoPanel() {
        <div class="field"><span class="lbl">Posição</span>${segHTML('visualizer_position')}</div>`
     : segHTML('visualizer');
   $('#panel-fundo').innerHTML =
-    groupHTML('Tipo de fundo', segHTML('background_type') + detail) +
-    groupHTML('Acabamento', `<div class="toggles">${toggleHTML('grain')}${toggleHTML('vignette')}</div>`) +
-    groupHTML('Visualizador', vizBody, 'Reage ao instrumental. Fica embaixo, ou no alto quando a letra está embaixo') +
-    groupHTML('Resolução', segHTML('resolution'), '1080p fica mais nítido; 720p gera mais rápido');
+    groupHTML('Tipo de fundo', segHTML('background_type') + detail, 'fundo') +
+    groupHTML('Acabamento', `<div class="toggles">${toggleHTML('grain')}${toggleHTML('vignette')}</div>`, 'acabamento') +
+    groupHTML('Visualizador', vizBody, 'visualizador') +
+    groupHTML('Resolução', segHTML('resolution'), 'resolucao');
 }
 
 // ---------- letra ----------
@@ -743,12 +791,12 @@ function renderTextoPanel() {
   ensureFont(font.id);
   // Ordem: onde a letra fica, que cara ela tem, tamanho, cores, acabamento e, por fim, a faixa atrás.
   $('#panel-texto').innerHTML =
-    groupHTML('Posição na tela', segHTML('position')) +
-    groupHTML('Fonte', `<div class="font-row"><button class="fsel" id="font-btn" aria-haspopup="listbox" aria-expanded="false"><span class="v font-sample" style="font-family:'ak-${font.id}',sans-serif">${esc(font.label)}</span><span class="code">${esc(font.vibe)}</span>${ic('chev')}</button>${toggleHTML('uppercase')}</div>`) +
-    groupHTML('Tamanho', `<div class="ranges">${rangeHTML('font_size')}${rangeHTML('letter_spacing')}</div>`) +
-    groupHTML('Cores', `<div class="colors">${['text_color', 'highlight_color'].map(k => swatchHTML(k, COLOR_LABELS[k])).join('')}</div>`) +
-    groupHTML('Contorno e efeitos', `<div class="ranges">${rangeColorHTML('outline_width', 'outline_color')}${rangeColorHTML('shadow', 'shadow_color')}${rangeHTML('glow')}</div>`) +
-    groupHTML('Faixa atrás da letra', rangeColorHTML('line_box', 'line_box_color'), 'Ajuda a ler sobre imagens e vídeos');
+    groupHTML('Posição na tela', segHTML('position'), 'posicao') +
+    groupHTML('Fonte', `<div class="font-row"><button class="fsel" id="font-btn" aria-haspopup="listbox" aria-expanded="false"><span class="v font-sample" style="font-family:'ak-${font.id}',sans-serif">${esc(font.label)}</span><span class="code">${esc(font.vibe)}</span>${ic('chev')}</button>${toggleHTML('uppercase')}</div>`, 'fonte') +
+    groupHTML('Tamanho', `<div class="ranges">${rangeHTML('font_size')}${rangeHTML('letter_spacing')}</div>`, 'tamanho') +
+    groupHTML('Cores', `<div class="colors">${['text_color', 'highlight_color'].map(k => swatchHTML(k, COLOR_LABELS[k])).join('')}</div>`, 'cores') +
+    groupHTML('Contorno e efeitos', `<div class="ranges">${rangeColorHTML('outline_width', 'outline_color')}${rangeColorHTML('shadow', 'shadow_color')}${rangeHTML('glow')}</div>`, 'efeitos') +
+    groupHTML('Faixa atrás da letra', rangeColorHTML('line_box', 'line_box_color'), 'faixa');
 }
 function openFontMenu(btn) {
   S.cfg.fonts.forEach(f => ensureFont(f.id));
@@ -762,24 +810,22 @@ function openFontMenu(btn) {
 // ---------- animação e abertura ----------
 function renderAnimPanel() {
   $('#panel-anim').innerHTML =
-    groupHTML('Preenchimento', segHTML('fill_mode') + `<p class="hint">${FILL_HINTS[S.o.fill_mode]}</p>`) +
-    groupHTML('Movimento', `<div class="toggles">${toggleHTML('word_pop')}${toggleHTML('fade_lines')}${toggleHTML('dim_next')}</div>`) +
-    groupHTML('Contagem antes de cada trecho', segHTML('countdown'), 'Aparece nos 3 s antes da letra começar e depois de pausas longas');
+    groupHTML('Preenchimento', segHTML('fill_mode'), 'preenchimento') +
+    groupHTML('Movimento', `<div class="toggles">${toggleHTML('word_pop')}${toggleHTML('fade_lines')}${toggleHTML('dim_next')}</div>`, 'movimento') +
+    groupHTML('Contagem antes de cada trecho', segHTML('countdown'), 'contagem') +
+    groupHTML('Pausas longas', `<div class="toggles">${toggleHTML('pause_counter')}</div>`, 'pausa');
 }
 function renderAberturaPanel() {
   const title = (S.o.title || '').trim(), artist = (S.o.artist || '').trim(), hasTitle = !!(title || artist);
-  const styleRow = (styleKey, adornKey) => `<div class="field"><span class="lbl">Animação</span>${segHTML(styleKey)}<p class="hint">${STYLE_HINTS[S.o[styleKey]]}</p></div>
+  const styleRow = (styleKey, adornKey) => `<div class="field"><span class="lbl">Animação</span>${segHTML(styleKey)}</div>
       <div class="field"><span class="lbl">Adorno</span>${segHTML(adornKey)}</div>`;
   $('#panel-abertura').innerHTML =
-    groupHTML('Marca One More Song', `<div class="brand-note"><span class="logo-ic"></span><div>Todo vídeo começa com a marca no centro da tela por cerca de 2,5 s. Depois ela encolhe e fica num canto, como marca d'água, até o fim.</div></div>
-      <div class="colors">${swatchHTML('brand_color', COLOR_LABELS.brand_color)}${swatchHTML('brand_accent', COLOR_LABELS.brand_accent)}</div>
-      <div class="field"><span class="lbl">Canto da marca d'água</span>${segHTML('brand_corner')}</div>`) +
+    groupHTML('Marca One More Song', `<div class="colors">${swatchHTML('brand_color', COLOR_LABELS.brand_color)}${swatchHTML('brand_accent', COLOR_LABELS.brand_accent)}</div>
+      <div class="field"><span class="lbl">Canto da marca d'água</span>${segHTML('brand_corner')}</div>`, 'marca') +
     groupHTML('Abertura do título', (hasTitle
       ? styleRow('title_style', 'title_adornment')
-      : `<div class="callout info">${ic('info')}<div>Sem título nem artista, o vídeo vai da marca direto para a letra. <button class="link" data-go="musica">Preencher na etapa 1</button></div></div>`)) +
-    groupHTML('Tela final', toggleHTML('outro') + (S.o.outro
-      ? `<p class="hint">Depois da última linha: ${hasTitle ? 'título e artista, ' : ''}a marca grande e um convite para “Mais uma?”.</p>${hasTitle ? styleRow('outro_style', 'outro_adornment') : ''}`
-      : '<p class="hint">Desligada, o vídeo termina com a última linha da letra.</p>'));
+      : `<div class="callout info">${ic('info')}<div>Sem título nem artista, o vídeo vai da marca direto para a letra. <button class="link" data-go="musica">Preencher na etapa 1</button></div></div>`), 'abertura-titulo') +
+    groupHTML('Tela final', toggleHTML('outro') + (S.o.outro && hasTitle ? styleRow('outro_style', 'outro_adornment') : ''), 'tela-final');
 }
 
 const PANELS = { temas: renderThemesPanel, fundo: renderFundoPanel, texto: renderTextoPanel, anim: renderAnimPanel, abertura: renderAberturaPanel };
@@ -791,6 +837,7 @@ function renderPanel(name) {
   const sel = active && (active.dataset.val && active.closest('[data-seg]') ? `[data-seg="${active.closest('[data-seg]').dataset.seg}"] [data-val="${active.dataset.val}"]`
     : active.dataset.toggle ? `[data-toggle="${active.dataset.toggle}"]` : active.id ? '#' + active.id : null);
   PANELS[name]();
+  if (pop) placePop();
   if (sel) el.querySelector(sel)?.focus();
 }
 function renderVTabs(prev) {
@@ -923,6 +970,8 @@ function renderStage() {
     html += brandHTML('intro') + titleCardHTML('title', fs, em, fam, 540, BRAND_INTRO);
   } else if (S.pv === 'final') {
     html += outroHTML(fs, em, fam);
+  } else if (S.pv === 'pausa') {
+    html += brandHTML('mark') + pauseHTML(fs, em, fam, (y0 + y1) / 2);
   } else {
     html += brandHTML('mark');
     if (o.line_box > 0) {
@@ -930,14 +979,14 @@ function renderStage() {
       html += `<div class="st-box" style="top:${U(top)};height:${U(bottom - top)};background:${hexA(o.line_box_color, o.line_box)}"></div>`;
     }
     let cy = y0 - gap; if (cy < fs * 0.6) cy = y1 + gap;
-    if (o.countdown === 'bar') html += `<div class="k-bar" id="k-count" style="top:${U(cy)};width:${U(fs * 4)};height:${U(Math.max(4, fs * 0.14))}"></div>`;
-    else if (o.countdown !== 'none') {
-      const cfam = o.countdown === 'numbers' ? fam : `'ak-noto-sans', sans-serif`;
-      const cem = o.countdown === 'numbers' ? em : fontById('noto-sans').em;
-      html += `<div class="k-count" id="k-count" style="top:${U(cy)};font-family:${cfam};font-size:${U(fs * cem)}"></div>`;
-    }
+    // contagem: mesmas formas do vídeo (pontos, números, pílula, bolinha)
+    const cd = `top:${U(cy)};`;
+    if (o.countdown === 'dots') html += `<div class="cd cd-dots" style="${cd}--r:${U(fs * 0.14)};--gap:${U(fs * 0.62)}"><i></i><i></i><i></i></div>`;
+    if (o.countdown === 'numbers') html += `<div class="cd cd-num" style="${cd}font-family:${fam};font-size:${U(fs * em)};--ring:${U(fs * 1.44)}"><span class="ring"></span><b>3</b></div>`;
+    if (o.countdown === 'bar') html += `<div class="cd cd-bar" style="${cd}width:${U(fs * 4)};height:${U(Math.max(4, fs * 0.16))}"><i class="track"></i><i class="glow"></i><i class="fill"></i></div>`;
+    if (o.countdown === 'ball') html += `<div class="cd-ball" style="--r:${U(fs * 0.17)}"></div>`;
     const [l1, l2] = sampleLines();
-    const lineHTML = (text, y, id) => `<div class="kl ${o.fill_mode === 'outline' ? 'outline-mode' : ''}" id="${id}" style="top:${U(y)};${textStyle}">${
+    const lineHTML = (text, y, id) => `<div class="kl ${o.fill_mode === 'jump' ? 'jump' : ''}" id="${id}" style="top:${U(y)};${textStyle}">${
       text.split(/\s+/).map(w => `<span class="kw"><span class="b">${esc(w)}</span><span class="f" aria-hidden="true">${esc(w)}</span></span>`).join(' ')}</div>`;
     html += lineHTML(l1, y0, 'kl1') + lineHTML(l2, y1, 'kl2');
   }
@@ -949,18 +998,19 @@ function renderStage() {
     const scale = w > max ? max / w : 1;
     el.style.transform = `translate(-50%, -50%) scale(${scale})`;
   });
+  $('#pv-pausa').hidden = !o.pause_counter;
+  if (S.pv === 'pausa' && !o.pause_counter) { S.pv = 'letra'; return renderStage(); }
   $$('[data-pv]').forEach(b => b.classList.toggle('on', b.dataset.pv === S.pv));
   frame(performance.now(), true);
 }
 // ---------- abertura da marca, título e tela final ----------
 const BRAND = 'ONE MORE SONG', BRAND_INTRO = 2.5;
-const PV_LOOP = { abertura: 8.5, final: 7 };
+const PV_LOOP = { abertura: 8.5, final: 7, pausa: 6 };
 let pvStart = 0, pvLen = 0, pvJump = false;   // pvJump: começa a cena já no título (depois de mudar a animação)
 // mode "intro": aparece no centro e vai para o canto; "mark": já parada no canto (marca d'água).
 const brandHTML = mode => `<div class="bi ${mode} c-${S.o.brand_corner}"><span class="bi-ring"></span><span class="logo-ic bi-mic"></span>
   <span class="bi-name"><span class="b">${BRAND}</span><span class="f" aria-hidden="true">${BRAND}</span></span></div>`;
 function adornHTML(kind) {
-  if (kind === 'linhas') return '<span class="tt-line l"></span><span class="tt-line r"></span>';
   if (kind === 'moldura') return '<span class="tt-frame"></span>';
   if (kind === 'notas') return ['♪', '♫', '♪', '♬', '♫', '♪'].map((n, i) => `<span class="tt-note n${i}">${n}</span>`).join('');
   return '';
@@ -979,8 +1029,14 @@ function titleCardHTML(kind, fs, em, fam, y, delay) {
   const typed = style === 'maquina' ? [...main].length * 0.055 : 0;
   return `<div class="tt-wrap s-${style}${kind === 'outro' ? ' no-out' : ''}" style="top:${U(y)};--d:${delay}s;--sub:${(delay + 0.45 + typed).toFixed(2)}s;--hl:${o.highlight_color};--olc:${o.outline_color};--olw:${U(o.outline_width * 2)}">
     ${style === 'show' ? '<span class="tt-bulbs"></span>' : ''}${adornHTML(adorn)}
-    <div class="tt-title" style="${font}font-size:${U(fs * 1.6 * em)};color:${o.highlight_color}">${t}</div>
+    <div class="tt-title" style="${font}font-size:${U(fs * 1.6 * em)};color:${o.highlight_color}">${t}${adorn === 'sublinhado' ? '<span class="tt-under"><i class="bar"></i><i class="dot l"></i><i class="dot r"></i></span>' : ''}</div>
     ${sub ? `<div class="tt-artist" style="${font}font-size:${U(fs * 0.8 * em)};color:${o.text_color}">${esc(sub)}</div>` : ''}</div>`;
+}
+function pauseHTML(fs, em, fam, y) {
+  return `<div class="pz" style="top:${U(y)};--fs:${U(fs * em)}">
+    <div class="pz-label" style="top:${U(-fs * 0.62)}"><span class="pz-note">♪</span>INSTRUMENTAL</div>
+    <div class="pz-num" id="pz-num" style="font-family:${fam}">12</div>
+    <div class="pz-bar" style="top:${U(fs * 0.8)};width:${U(fs * 2.6)};height:${U(Math.max(3, fs * 0.06))}"><i></i></div></div>`;
 }
 function outroHTML(fs, em, fam) {
   if (!S.o.outro) return '<div class="pv-off">Tela final desligada: o vídeo termina com a última linha.</div>';
@@ -991,8 +1047,8 @@ function outroHTML(fs, em, fam) {
       <span class="oc-brand">${BRAND}</span></div><div class="st-fadeout"></div>`;
 }
 
-// Animação da prévia: 1,5 s de contagem, 4 s cantando a linha de cima, 1 s parada.
-const LOOP = 6.5, SING_START = 1.5, SING_END = 5.5;
+// Animação da prévia: 3 s de contagem (como no vídeo), 4 s cantando a linha de cima, 1 s parada.
+const LOOP = 8, SING_START = 3, SING_END = 7;
 let rafId = 0;
 function startPreviewLoop() {
   cancelAnimationFrame(rafId);
@@ -1011,10 +1067,12 @@ function frame(now, force) {
     const bg = stage.querySelector('#st-bg'); if (bg) bg.style.background = gradientCss(gradAngle);
   }
   drawViz(stage, now, still);
+  if (S.pv === 'pausa') return framePause(stage, still ? 2.5 : (now - pvStart) / 1000);
   const l1 = stage.querySelector('#kl1'); if (!l1) return;
   const l2 = stage.querySelector('#kl2');
   const words = [...l1.querySelectorAll('.kw')];
   const total = words.reduce((s, w) => s + w.textContent.length / 2 + 2, 0);
+  const jump = o.fill_mode === 'jump', lift = 0.2 / fontById(o.font).em;   // pulo = 20% do tamanho da letra no vídeo
   let acc = SING_START;
   words.forEach(w => {
     const dur = (w.textContent.length / 2 + 2) / total * (SING_END - SING_START);
@@ -1023,20 +1081,81 @@ function frame(now, force) {
     if (o.fill_mode !== 'sweep') p = t >= start ? 1 : 0;
     w.querySelector('.f').style.clipPath = `inset(-20% ${(100 - p * 100).toFixed(1)}% -20% 0)`;
     w.classList.toggle('sung', t >= start);
-    w.classList.toggle('pop', o.word_pop && t >= start && t < start + 0.13);
+    if (jump) {   // sobe desacelerando, desce acelerando e amassa um pouco ao cair (igual ao vídeo)
+      const j = Math.min(0.32, Math.max(0.16, dur)), up = j * 0.42, e = t - start;
+      let y = 0, sx = 1, sy = 1;
+      if (e >= 0 && e < up) { const u = e / up; y = 1 - (1 - u) * (1 - u); }
+      else if (e >= up && e < j) { const d = (e - up) / (j - up); y = 1 - d * d; }
+      else if (e >= j && e < j + 0.14) { const k = (e - j) / 0.14; sx = 1.07 - 0.07 * k; sy = 0.9 + 0.1 * k; }
+      const pop = o.word_pop && e >= 0 && e < j ? 1 + 0.18 * y : 1;
+      w.style.transform = `translateY(${(-y * lift).toFixed(3)}em) scale(${(sx * pop).toFixed(3)}, ${(sy * pop).toFixed(3)})`;
+    } else {
+      w.style.transform = '';
+      w.classList.toggle('pop', o.word_pop && t >= start && t < start + 0.13);
+    }
   });
   const fade = o.fade_lines && !still ? clamp(Math.min(t / 0.25, (LOOP - t) / 0.25), 0, 1) : 1;
   l1.style.opacity = (o.dim_next && t < SING_START ? 0.55 : 1) * fade;
   if (l2) l2.style.opacity = (o.dim_next ? 0.55 : 1) * fade;
-  const count = stage.querySelector('#k-count');
-  if (count) {
-    const visible = t < SING_START;
-    count.style.visibility = visible ? 'visible' : 'hidden';
-    const step = Math.min(2, Math.floor(t / 0.5));
-    if (o.countdown === 'dots') count.textContent = ['• • •', '• •', '•'][step];
-    if (o.countdown === 'numbers') count.textContent = String(3 - step);
-    if (o.countdown === 'bar') count.style.transform = `translate(-50%, -50%) scaleX(${clamp(1 - t / SING_START, 0, 1).toFixed(3)})`;
+  frameCountdown(stage, still ? 1.4 : t, l1);
+}
+const ease = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
+// Contagem na prévia: a mesma coreografia do vídeo (scenes/subtitles), segundo a segundo.
+function frameCountdown(stage, t, l1) {
+  const kind = S.o.countdown, on = t < 3;
+  if (kind === 'dots') {
+    stage.querySelectorAll('.cd-dots i').forEach((dot, k) => {
+      const d = k * 0.09, out = 3 - k;
+      let s = 0, a = 1;
+      if (t < d) s = 0; else if (t < d + 0.18) s = ease(0, 1.18, (t - d) / 0.18); else if (t < d + 0.3) s = ease(1.18, 1, (t - d - 0.18) / 0.12);
+      else if (t < out - 0.26) s = 1; else if (t < out - 0.15) s = ease(1, 1.5, (t - out + 0.26) / 0.11);
+      else if (t < out) { s = ease(1.5, 0, (t - out + 0.15) / 0.15); a = 1 - (t - out + 0.15) / 0.15; } else s = 0;
+      dot.style.transform = `scale(${s.toFixed(3)})`; dot.style.opacity = a.toFixed(2);
+    });
   }
+  const num = stage.querySelector('.cd-num');
+  if (num) {
+    num.style.visibility = on ? 'visible' : 'hidden';
+    const f = t % 1, b = num.querySelector('b'), ring = num.querySelector('.ring');
+    b.textContent = String(3 - Math.min(2, Math.floor(t)));
+    const s = f < 0.28 ? ease(2.1, 1.25, 1 - (1 - f / 0.28) ** 2) : f > 0.76 ? ease(1.25, 0.85, (f - 0.76) / 0.24) : 1.25;
+    const a = f < 0.14 ? f / 0.14 : f > 0.76 ? 1 - (f - 0.76) / 0.24 : 1;
+    b.style.transform = `scale(${s.toFixed(3)})`; b.style.opacity = a.toFixed(2);
+    ring.style.transform = `translate(-50%, -50%) scale(${ease(0.55, 1.7, f / 0.65).toFixed(3)})`;
+    ring.style.opacity = f < 0.65 ? (0.37 * (1 - f / 0.65)).toFixed(2) : '0';
+  }
+  const bar = stage.querySelector('.cd-bar');
+  if (bar) {
+    bar.style.visibility = on ? 'visible' : 'hidden';
+    const k = 1 - clamp((t - 0.2) / 2.8, 0, 1);
+    bar.querySelectorAll('.fill, .glow').forEach(el => { el.style.transform = `scaleX(${k.toFixed(3)})`; });
+  }
+  const ball = stage.querySelector('.cd-ball');
+  if (ball && l1) {
+    const w0 = l1.querySelector('.kw'); if (!w0) return;
+    const sr = stage.getBoundingClientRect(), wr = w0.getBoundingClientRect();
+    const size = parseFloat(getComputedStyle(l1).fontSize) / fontById(S.o.font).em;   // tamanho "do vídeo" em px da prévia
+    const r = size * 0.17, xw = wr.left + wr.width / 2 - sr.left, ground = wr.top - sr.top + wr.height * 0.2 - r;
+    const xs = [0, 1, 2, 3].map(i => xw - size * 2.4 + size * 0.8 * i), hs = [0.95, 0.8, 0.65].map(h => h * size);
+    let x, y, sx = 1, sy = 1, a = 1;
+    if (t < 3) {
+      const hop = Math.floor(t), s = t - hop;
+      x = ease(xs[hop], xs[hop + 1], s); y = ground - 4 * hs[hop] * s * (1 - s);
+      if (s < 0.09) { sx = ease(1.18, 1, s / 0.09); sy = ease(0.84, 1, s / 0.09); }
+      if (t < 0.18) a = t / 0.18;
+    } else if (t < 3.26) {
+      x = xs[3]; y = ground; const k = (t - 3) / 0.26; sx = ease(1.3, 1, k * 2); sy = ease(0.7, 1, k * 2); a = 1 - k;
+    } else a = 0;
+    ball.style.opacity = a.toFixed(2);
+    if (a > 0) ball.style.transform = `translate(${(x - r).toFixed(1)}px, ${(y - r).toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+  }
+}
+// Contador da pausa longa na prévia: 12, 11, 10... com a linha se esvaziando.
+function framePause(stage, t) {
+  const n = stage.querySelector('#pz-num'); if (!n) return;
+  const value = String(12 - Math.min(5, Math.floor(t)));
+  if (n.textContent !== value) { n.textContent = value; n.classList.remove('in'); void n.offsetWidth; n.classList.add('in'); }
+  const fill = stage.querySelector('.pz-bar i'); if (fill) fill.style.transform = `scaleX(${(1 - t / 6).toFixed(3)})`;
 }
 const vizSide = () => S.o.visualizer_position && S.o.visualizer_position !== 'auto'
   ? S.o.visualizer_position : (S.o.position === 'bottom' ? 'top' : 'bottom');
@@ -1201,7 +1320,7 @@ function jobCardHTML() {
       <div class="file">${ic('film')}<span class="nm">${esc(r.video.name)}</span><span class="sz">${fmtBytes(r.video.size)}</span><a class="btn sm" href="${r.video.download_url}" download>${ic('download')}Baixar</a></div>
       <div class="file">${ic('text')}<span class="nm">${esc(r.subtitles.name)}</span><span class="sz">${fmtBytes(r.subtitles.size)}</span><a class="btn sm" href="${r.subtitles.download_url}" download>${ic('download')}Baixar</a></div>
     </div>
-    <p class="hint">Os arquivos ficam na pasta <span class="mono">output/</span>. O .ass é a legenda, para ajustes finos num editor como o Aegisub.</p>
+    <div class="files-h">Arquivos ${helpHTML('arquivos')}</div>
     <div class="result-actions"><button class="btn lg" data-go="visual">${ic('palette')}Ajustar o visual e gerar de novo</button>
       <button class="btn lg primary" id="new-song">${ic('mic')}Karaokêtizar outra música</button></div>`;
 }
@@ -1537,15 +1656,12 @@ function renderStorage() {
   $('#kpis').innerHTML = `
     <div class="card kpi"><span class="klabel">${ic('music')}Cache das músicas</span><span class="big">${fmtBytes(cache.bytes)}</span>
       <span class="badge b-neutral" style="align-self:flex-start">${plural(cache.count, 'música', 'músicas')}</span>
-      <p>Guarda a voz e o instrumental separados e a letra sincronizada, para gerar de novo em segundos. Depois de apagar, a próxima geração de cada música leva cerca de 1 minuto a mais.</p>
       <div class="foot"><button class="btn danger" data-clear="cache">${ic('trash')}Apagar cache</button></div></div>
     <div class="card kpi"><span class="klabel">${ic('film')}Vídeos gerados</span><span class="big">${fmtBytes(output.bytes)}</span>
       <span class="badge b-neutral" style="align-self:flex-start">${plural(output.count, 'arquivo', 'arquivos')}</span>
-      <p>Os vídeos e as legendas .ass da pasta <span class="mono">output/</span>. Baixe o que quiser guardar antes de apagar.</p>
       <div class="foot"><button class="btn danger" data-clear="output">${ic('trash')}Apagar vídeos</button></div></div>
     <div class="card kpi"><span class="klabel">${ic('brain')}Modelos de IA</span><span class="big">${fmtBytes(models)}</span>
-      <span class="badge b-positive" style="align-self:flex-start">${ic('check')}Protegidos</span>
-      <p>Separação de voz, transcrição e alinhamento, baixados na primeira geração. Ficam na pasta <span class="mono">models/</span> e nunca são apagados por aqui.</p></div>`;
+      <span class="badge b-positive" style="align-self:flex-start">${ic('check')}Protegidos</span></div>`;
 }
 function askClear(kind) {
   const it = S.storage?.[kind];
@@ -1578,6 +1694,7 @@ document.addEventListener('click', e => {
     if (gone) toast(`Tema “${esc(gone.name)}” apagado.`, 'ok');
     return;
   }
+  if (t.dataset.help) { e.stopPropagation(); return openHelp(t); }
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.step) return go(t.dataset.step);
   if (t.dataset.syncmode) return setSyncMode(t.dataset.syncmode);
@@ -1592,6 +1709,7 @@ document.addEventListener('click', e => {
     S.o[t.dataset.toggle] = !S.o[t.dataset.toggle];
     t.setAttribute('aria-checked', S.o[t.dataset.toggle]);
     if (t.dataset.toggle === 'outro') { S.pv = S.o.outro ? 'final' : 'letra'; renderPanel('abertura'); }
+    if (t.dataset.toggle === 'pause_counter') S.pv = S.o.pause_counter ? 'pausa' : 'letra';
     optionsChanged();
     return;
   }
@@ -1738,6 +1856,7 @@ async function init() {
   S.o = { ...S.defaults, ...Object.fromEntries(Object.entries(saved).filter(([k]) => k in S.defaults)), title: '', artist: '' };
   S.o.gradient_colors = [...(S.o.gradient_colors || S.defaults.gradient_colors)];
   if (!S.cfg.fonts.some(f => f.id === S.o.font)) S.o.font = S.defaults.font;
+  for (const [k, list] of Object.entries(S.cfg.choices)) if (k in S.o && !list.includes(S.o[k])) S.o[k] = S.defaults[k];
   if (['image', 'video', 'cover'].includes(S.o.background_type)) S.o.background_type = S.defaults.background_type;  // o arquivo não fica guardado (e a capa do álbum deixou de existir)
   S.lyrics = store.get('ak-lyrics') || '';
   $('#lyrics').value = S.lyrics;

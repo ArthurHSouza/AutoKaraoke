@@ -315,12 +315,14 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
     p = fit_main
     head = base.format(y=round(y_main))
     safe = _escape(main)
-    if style == "letreiro":
-        big = round(p * 1.25)
-        blur = round(frame.cqw(0.6))
+    if style == "cinema":
+        # as letras chegam espaçadas e desfocadas e se juntam devagar (tracking), como abertura de filme
+        extra = min(title_size * 0.34, max(0.0, (frame.width * 0.96 - main_w) / max(1, len(main))))
+        wide, near = look.spacing + extra * 100 / max(p, 1), look.spacing
+        blur = round(frame.cqw(0.7))
         end_blur = f"\\blur{look.glow:g}" if look.glow else "\\blur0"
-        text = (f"{{{head}\\fscx{big}\\fscy{big}\\blur{blur}\\alpha&HFF&"
-                f"\\t({D},{D + 800},0.5,\\fscx{p}\\fscy{p}{end_blur}\\alpha&H00&)}}{safe}")
+        text = (f"{{{head}\\fscx{round(p * 1.04)}\\fscy{round(p * 1.04)}\\fsp{wide:.1f}\\blur{blur}\\alpha&HFF&"
+                f"\\t({D},{D + 600},\\alpha&H00&)\\t({D},{D + 1600},0.35,\\fsp{near:g}\\fscx{p}\\fscy{p}{end_blur})}}{safe}")
     elif style == "karaoke":
         text = (f"{{{head}\\fscx{p}\\fscy{p}\\1c{hl}\\2c{tx}\\alpha&HFF&\\t({D},{D + 300},\\alpha&H00&)"
                 f"\\k{(D + 300) // 10}\\kf140}}{safe}")
@@ -347,7 +349,7 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
 
     # --- artista ---
     if sub:
-        sub_at = {"karaoke": D + 1500}.get(style, D + 450 + typed_ms)
+        sub_at = {"karaoke": D + 1500, "cinema": D + 900}.get(style, D + 450 + typed_ms)
         rise = round(frame.cqw(1.4))
         text = (f"{{\\an5\\move({round(cx)},{round(y_sub + rise)},{round(cx)},{round(y_sub)},{sub_at},{sub_at + 500})"
                 f"{look.effects}{fade}\\fscx{fit_sub}\\fscy{fit_sub}\\alpha&HFF&\\t({sub_at},{sub_at + 500},\\alpha&H00&)}}"
@@ -364,12 +366,25 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
 
     if style == "show":
         _add_bulbs(subs, frame, start, end, box_x, top_y, box_w, box_h, D, fade)
-    if adorn == "linhas":
-        length, thick = frame.cqw(10), max(2.0, frame.cqw(0.28))
-        mid = top_y + box_h / 2
-        grow = f"\\fscx0\\t({D + 300},{D + 1000},0.5,\\fscx100){fade}"
-        _add(subs, start, end, _draw(box_x, mid, _rect(0, 0, length, thick), opts.highlight_color, an=6, extra=grow))
-        _add(subs, start, end, _draw(box_x + box_w, mid, _rect(0, 0, length, thick), opts.highlight_color, an=4, extra=grow))
+    if adorn == "sublinhado":
+        # traço que se desenha do centro para fora, embaixo do título, com uma bolinha em cada ponta
+        thick = max(2.0, frame.cqw(0.3))
+        length = main_w * 0.9
+        gap_under = (round(0.25 * title_size) * 0.45) if sub else title_size * 0.06
+        y_line = y_main + title_size * 0.5 + gap_under
+        t1, t2 = D + 350, D + 1100
+        bar = _round_rect(0, 0, length, thick, thick / 2)
+        _add(subs, start, end, _draw(cx, y_line, bar, opts.highlight_color,
+                                     extra=f"\\fscx0\\t({t1},{t2},\\fscx100){fade}"))
+        r = thick * 1.6
+        dot = _circle(r, r, r)
+        for side in (-1, 1):
+            x_end = cx + side * length / 2
+            # a bolinha acompanha a ponta do traço e dá um pulso quando chega
+            _add(subs, start, end, (
+                f"{{\\an5\\move({round(cx)},{round(y_line)},{round(x_end)},{round(y_line)},{t1},{t2})\\bord0\\shad0"
+                f"\\1c{_c(opts.highlight_color)}\\alpha&HFF&\\t({t1},{t1 + 150},\\alpha&H00&)"
+                f"\\t({t2},{t2 + 140},\\fscx170\\fscy170)\\t({t2 + 140},{t2 + 300},\\fscx100\\fscy100){fade}\\p3}}{dot}{{\\p0}}"))
     elif adorn == "moldura":
         inset, border, radius = frame.cqw(0.6), max(2.0, frame.cqw(0.3)), frame.cqw(1.2)
         x, y, w, h = box_x - inset, top_y - inset, box_w + 2 * inset, box_h + 2 * inset

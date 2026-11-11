@@ -381,15 +381,12 @@ html[data-view="inicio"] .brand .logo-ic { color: #fff; }
 
 /* título e artista */
 .tt-wrap { position: absolute; left: 50%; display: flex; flex-direction: column; align-items: center; gap: .9cqw; padding: 1.6cqw 3.2cqw; white-space: nowrap; transform: translate(-50%, -50%); transform-origin: center; }
-.s-letreiro, .s-karaoke, .s-maquina, .s-show { animation: tt-out .45s ease-in calc(var(--d) + 4.6s) both; }
+.s-cinema, .s-karaoke, .s-maquina, .s-show { animation: tt-out .45s ease-in calc(var(--d) + 4.6s) both; }
 .tt-title { position: relative; line-height: 1.1; -webkit-text-stroke: var(--olw) var(--olc); paint-order: stroke fill; }
 .tt-artist { line-height: 1.1; -webkit-text-stroke: calc(var(--olw) * .6) var(--olc); paint-order: stroke fill; animation: tt-up .5s var(--ease) var(--sub) both; }
 @keyframes tt-up { from { opacity: 0; transform: translateY(1.4cqw); } }
 @keyframes tt-out { to { opacity: 0; } }
 .tt-wrap.no-out { animation: none; }
-/* Letreiro: zoom suave com brilho */
-.s-letreiro .tt-title { animation: tt-zoom .8s var(--ease) var(--d) both; }
-@keyframes tt-zoom { 0% { opacity: 0; transform: scale(1.25); filter: blur(.6cqw); text-shadow: 0 0 3cqw var(--hl); } 60% { text-shadow: 0 0 2cqw var(--hl); } 100% { opacity: 1; transform: scale(1); filter: blur(0); text-shadow: 0 0 0 transparent; } }
 /* Karaokê: o título se pinta */
 .s-karaoke .tt-title { animation: tt-fade .3s var(--d) both; }
 .s-karaoke .tt-title .f { position: absolute; left: 0; top: 0; clip-path: inset(-20% 100% -20% 0); animation: tt-sweep 1.4s linear calc(var(--d) + .3s) both; }
@@ -407,9 +404,6 @@ html[data-view="inicio"] .brand .logo-ic { color: #fff; }
 @keyframes tt-popin { 0% { opacity: 0; transform: scale(.5); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes tt-bulbs { 50% { border-color: #fff6cf; box-shadow: 0 0 2.2cqw rgba(255, 213, 74, .8), inset 0 0 1.8cqw rgba(255, 213, 74, .5); } }
 /* adornos */
-.tt-line { position: absolute; top: 50%; width: 10cqw; height: .28cqw; border-radius: 1cqw; background: var(--hl); animation: tt-line .7s var(--ease) calc(var(--d) + .3s) both; }
-.tt-line.l { right: 100%; transform-origin: right; } .tt-line.r { left: 100%; transform-origin: left; }
-@keyframes tt-line { from { transform: scaleX(0); opacity: 0; } }
 .tt-frame { position: absolute; inset: -.6cqw; border: .3cqw solid var(--hl); border-radius: 1.2cqw; animation: tt-frame .8s var(--ease) calc(var(--d) + .2s) both; }
 @keyframes tt-frame { from { clip-path: inset(0 50% 0 50%); opacity: 0; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 .tt-note { position: absolute; font-size: 3cqw; color: var(--hl); opacity: 0; animation: tt-note 2.6s ease-out infinite; }
@@ -441,3 +435,64 @@ html[data-view="inicio"] .brand .logo-ic { color: #fff; }
 .bi.c-top-left { --mk-left: 0%; --mk-top: 0%; --mk-tf: translate(2.2cqw, 1.8cqw) scale(.3); transform-origin: 0 0; }
 .bi.mark { left: var(--mk-left); top: var(--mk-top); transform: var(--mk-tf); }
 @keyframes bi-move { to { left: var(--mk-left); top: var(--mk-top); transform: var(--mk-tf); opacity: .55; } }
+
+/* ======================================================================
+   Ajuda: botão "?" e o balão com a explicação
+   ====================================================================== */
+.help { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; padding: 0; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-muted); font: 600 11px/1 var(--font-sans); cursor: pointer; vertical-align: middle; flex: none; transition: background var(--fast), color var(--fast), border-color var(--fast); }
+.help:hover, .help[aria-expanded="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.step-h h1 .help { width: 22px; height: 22px; font-size: 13px; margin-left: 10px; vertical-align: 4px; }
+.hpop { position: fixed; z-index: 70; width: min(380px, calc(100vw - 32px)); max-height: min(70vh, 520px); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-4); box-shadow: var(--shadow-3); animation: pop var(--base) var(--ease-in); }
+.hp-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 10px 4px 16px; font-size: 14px; }
+.hp-b { padding: 0 16px 14px; font-size: 13px; line-height: 20px; color: var(--ink-muted); }
+.hp-b p, .hp-b ul { margin: 8px 0 0; }
+.hp-b ul { padding-left: 18px; }
+.hp-b b { color: var(--ink); font-weight: 600; }
+.files-h { font-size: 12px; font-weight: 600; color: var(--ink-muted); display: flex; align-items: center; }
+.choice { justify-content: center; min-height: 104px; }
+
+/* ======================================================================
+   Animações novas na prévia: Cinema, Sublinhado, contagens e pausa
+   ====================================================================== */
+.s-cinema .tt-title { animation: tt-cinema 1.6s cubic-bezier(.2, .7, .2, 1) var(--d) both; }
+.s-cinema .tt-artist { animation-delay: calc(var(--d) + .9s); }
+@keyframes tt-cinema { 0% { opacity: 0; letter-spacing: .45em; filter: blur(.7cqw); transform: scale(1.04); } 38% { opacity: 1; } 100% { opacity: 1; filter: blur(0); transform: scale(1); } }
+.tt-under { position: absolute; left: 5%; right: 5%; bottom: -.14em; height: .32cqw; }
+.tt-under .bar { position: absolute; inset: 0; border-radius: 1cqw; background: var(--hl); transform: scaleX(0); animation: tt-under .75s linear calc(var(--d) + .35s) both; }
+.tt-under .dot { position: absolute; top: 50%; left: 50%; width: 1cqw; height: 1cqw; margin: -.5cqw 0 0 -.5cqw; border-radius: 50%; background: var(--hl); opacity: 0; }
+.tt-under .dot.l { animation: ud-l .75s linear calc(var(--d) + .35s) both, ud-pulse .3s ease calc(var(--d) + 1.1s); }
+.tt-under .dot.r { animation: ud-r .75s linear calc(var(--d) + .35s) both, ud-pulse .3s ease calc(var(--d) + 1.1s); }
+@keyframes tt-under { to { transform: scaleX(1); } }
+@keyframes ud-l { 0% { left: 50%; opacity: 0; } 20% { opacity: 1; } 100% { left: 0; opacity: 1; } }
+@keyframes ud-r { 0% { left: 50%; opacity: 0; } 20% { opacity: 1; } 100% { left: 100%; opacity: 1; } }
+@keyframes ud-pulse { 50% { transform: scale(1.7); } }
+
+.kl.jump .kw { transition: none; transform-origin: center 85%; }
+.kl.jump .kw .f { clip-path: inset(-40% 100% -40% 0); }
+
+.cd { position: absolute; left: 50%; transform: translate(-50%, -50%); }
+.cd-dots { display: flex; gap: calc(var(--gap) - var(--r) * 2); }
+.cd-dots i { width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; background: var(--hl); box-shadow: 0 0 0 calc(var(--olw) / 4) var(--olc), 0 0 .6cqw var(--hl); transform: scale(0); }
+.cd-num { display: grid; place-items: center; line-height: 1; }
+.cd-num b { color: var(--hl); paint-order: stroke fill; -webkit-text-stroke: var(--olw) var(--olc); font-weight: inherit; }
+.cd-num .ring { position: absolute; left: 50%; top: 50%; width: var(--ring); height: var(--ring); border-radius: 50%; border: calc(var(--ring) * .06) solid var(--hl); opacity: 0; }
+.cd-bar i { position: absolute; inset: 0; border-radius: 999px; background: var(--hl); }
+.cd-bar .track { opacity: .3; }
+.cd-bar .glow { filter: blur(.5cqw); opacity: .55; }
+.cd-ball { position: absolute; left: 0; top: 0; width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; background: var(--hl); box-shadow: 0 0 0 calc(var(--olw) / 4) var(--olc), 0 0 .5cqw var(--hl); opacity: 0; will-change: transform; }
+
+.pz { position: absolute; left: 50%; width: 0; }
+.pz > * { position: absolute; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
+.pz-label { font: 600 calc(var(--fs) * .38) / 1 "ak-noto-sans", sans-serif; letter-spacing: .25em; color: var(--txt); opacity: .7; display: flex; align-items: center; gap: .5em; }
+.pz-note { color: var(--hl); font-size: 1.3em; letter-spacing: 0; }
+.pz-num { top: 0; font-size: calc(var(--fs) * 1.1); line-height: 1; color: var(--hl); paint-order: stroke fill; -webkit-text-stroke: var(--olw) var(--olc); }
+.pz-num.in { animation: pz-in .18s ease-out both; }
+@keyframes pz-in { from { opacity: .45; transform: translate(-50%, -62%); } }
+.pz-bar { border-radius: 999px; background: color-mix(in srgb, var(--txt) 30%, transparent); overflow: hidden; }
+.pz-bar i { position: absolute; inset: 0; border-radius: 999px; background: var(--hl); }
+
+/* a marca não pode encolher quando é posicionada a partir da borda (left: 100%) */
+.bi { width: max-content; }
+/* com sublinhado, o artista desce um pouco para o traço caber entre os dois */
+.tt-wrap:has(.tt-under) { gap: 2cqw; }
+.tt-under { bottom: -.08em; height: .28cqw; }
