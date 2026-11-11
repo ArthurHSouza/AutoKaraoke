@@ -1,0 +1,229 @@
+"""API da interface web (autokaraoke/web.py). Nenhum modelo é carregado: pipeline.run é trocado."""
+import io
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from autokaraoke import cache as storage
+from autokaraoke import pipeline, web
+from autokaraoke.lyrics import TimedLyrics
+from autokaraoke.timing import Line, Word
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    # Envio de áudio sem FFmpeg: duração e capa falsas.
+    monkeypatch.setattr(web, "probe_duration", lambda path: 12.5)
+    monkeypatch.setattr(web, "extract_cover", lambda audio, out: None)
+    monkeypatch.setattr(pipeline, "OUTPUT_DIR", tmp_path / "output")
+    with TestClient(web.create_app(tmp_path / "uploads")) as c:
+        yield c
+
+
+def upload(client, kind="audio", name="Minha Música.mp3", data=b"ID3 falso"):
+    res = client.post("/api/uploads", data={"kind": kind}, files={"file": (name, io.BytesIO(data))})
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def png_bytes(size=(32, 18)):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", size, "red").save(buf, "PNG")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def captured(client, tmp_path, monkeypatch):
+    """Troca pipeline.run por uma versão que grava arquivos de mentira e guarda o que recebeu."""
+    seen = {}
+
+    def fake_run(source, opts, anchors=None, progress=None, ends=None, **_):
+        seen.update(source=source, opts=opts, anchors=anchors, ends=ends)
+        progress(0.5, "Sincronizando a letra")
+        out = pipeline.OUTPUT_DIR
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "x - karaoke.mp4").write_bytes(b"video")
+        (out / "x - karaoke.ass").write_bytes(b"legenda")
+        lyrics = TimedLyrics([Line([Word("la", 1, 2)])], mode="alignment", warning="cuidado")
+        return pipeline.KaraokeResult(out / "x - karaoke.mp4", out / "x - karaoke.ass", lyrics)
+
+    monkeypatch.setattr(pipeline, "run", fake_run)
+    return seen
+
+
+def wait_job(client, job_id):
+    for _ in range(200):
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["state"] in ("done", "error"):
+            return job
+        time.sleep(0.02)
+    raise AssertionError("a geração não terminou")
+
+
+def test_config_lists_fonts_defaults_and_limits(client):
+    cfg = client.get("/api/config").json()
+    assert {f["id"] for f in cfg["fonts"]} >= {"noto-sans", "bebas-neue", "pacifico"}
+    noto = next(f for f in cfg["fonts"] if f["id"] == "noto-sans")
+    assert noto["family"] == "Noto Sans" and 0.5 < noto["em"] < 0.8
+    assert client.get(noto["url"]).status_code == 200
+    assert cfg["defaults"]["background_type"] == "solid" and cfg["defaults"]["font_size"] == 100
+    assert "background_image" not in cfg["defaults"]
+    assert cfg["limits"]["font_size"] == [40, 150]
+    assert "gradient" in cfg["choices"]["background_type"]
+
+
+def test_frontend_is_served(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "AutoKaraoke" in page.text and "app.js" in page.text
+    assert client.get("/app.js").status_code == 200
+
+
+def test_upload_validates_type(client):
+    res = client.post("/api/uploads", data={"kind": "audio"}, files={"file": ("nota.txt", io.BytesIO(b"oi"))})
+    assert res.status_code == 400 and "não parece ser um arquivo de áudio" in res.json()["detail"]
+    res = client.post("/api/uploads", data={"kind": "image"}, files={"file": ("foto.png", io.BytesIO(b"oi"))})
+    assert res.status_code == 400 and "imagem" in res.json()["detail"]
+    image = upload(client, "image", "fundo.png", png_bytes((64, 36)))
+    assert (image["width"], image["height"]) == (64, 36)
+    assert client.get(image["url"]).content == png_bytes((64, 36))
+
+
+def test_upload_keeps_a_safe_name(client):
+    song = upload(client, name="../../AC:DC?.mp3")
+    assert song["name"] == "AC_DC_.mp3" and song["duration"] == 12.5 and song["has_cover"] is False
+
+
+def test_generate_passes_every_option(client, captured):
+    song = upload(client)
+    image = upload(client, "image", "fundo.png", png_bytes())
+    options = {
+        "background_type": "image", "background_image_id": image["id"], "background_blur": 10, "font": "anton",
+        "fill_mode": "word", "word_pop": True, "gradient_colors": ["#000000", "#FFFFFF"], "title": "Título",
+        "language": "pt", "resolution": "1280x720", "countdown": "bar",
+    }
+    job = client.post("/api/jobs", json={"mode": "mix", "audio": song["id"], "lyrics": "la la", "options": options}).json()
+    assert job["state"] in ("queued", "running", "done")
+    job = wait_job(client, job["id"])
+    assert job["state"] == "done", job
+    opts = captured["opts"]
+    assert opts.background_type == "image" and opts.background_image.endswith("fundo.png")
+    assert (opts.font, opts.fill_mode, opts.word_pop, opts.countdown) == ("anton", "word", True, "bar")
+    assert (opts.lyrics, opts.language, opts.title, opts.resolution) == ("la la", "pt", "Título", "1280x720")
+    assert captured["source"].mix.name == "Minha Música.mp3" and captured["anchors"] is None
+    result = job["result"]
+    assert result["warning"] == "cuidado" and result["lines"] == 1 and result["mode"] == "alignment"
+    assert client.get(result["video"]["url"]).content == b"video"
+    download = client.get(result["subtitles"]["download_url"])
+    assert "attachment" in download.headers["content-disposition"]
+
+
+@pytest.mark.parametrize("body, message", [
+    ({"mode": "mix"}, "Envie uma música"),
+    ({"mode": "stems", "vocals": "x"}, "Arquivo enviado não encontrado"),
+    ({"mode": "mix", "audio": "nao-existe"}, "Arquivo enviado não encontrado"),
+])
+def test_generate_rejects_missing_audio(client, body, message):
+    res = client.post("/api/jobs", json=body)
+    assert res.status_code == 400 and message in res.json()["detail"]
+
+
+def test_generate_rejects_bad_options(client):
+    song = upload(client)
+    for options, message in [({"background_type": "image"}, "imagem de fundo"),
+                             ({"background_type": "image", "background_image_id": "sumiu"}, "Arquivo enviado"),
+                             ({"font": "comic"}, "Fonte"),
+                             ({"cor_do_ceu": "azul"}, "desconhecidas"), ({"font_size": 999}, "Tamanho da fonte")]:
+        res = client.post("/api/jobs", json={"audio": song["id"], "options": options})
+        assert res.status_code == 400 and message in res.json()["detail"], options
+
+
+def test_sync_generation_uses_the_marks(client, captured, monkeypatch):
+    song = upload(client)
+    monkeypatch.setattr(pipeline, "player_audio", lambda source: source.mix)
+    loaded = client.post("/api/sync/load", json={"mode": "mix", "audio": song["id"], "lyrics": "um\n\n[Refrão]\ndois"}).json()
+    assert loaded["lines"] == ["um", "dois"]
+    assert client.get(loaded["audio_url"]).status_code == 200
+    sync = {"rows": [[1, "0:01.50", "0:03", "um"], [2, "4", "", "dois"]], "lines": loaded["lines"],
+            "source_key": loaded["source_key"]}
+    job = client.post("/api/jobs", json={"audio": song["id"], "lyrics": "um\ndois", "sync": sync}).json()
+    assert wait_job(client, job["id"])["state"] == "done"
+    assert captured["anchors"] == {0: 1.5, 1: 4.0} and captured["ends"] == {0: 3.0}
+
+
+def test_sync_generation_rejects_changed_lyrics_and_bad_marks(client):
+    song = upload(client)
+    key = [str(pipeline.AudioSource.from_inputs("mix", web.Uploads.path(client.app.state.uploads, song["id"])).mix),
+           "None", "None"]
+    base = {"audio": song["id"], "lyrics": "um\ndois"}
+    res = client.post("/api/jobs", json={**base, "sync": {"rows": [], "lines": ["outra"], "source_key": key}})
+    assert res.status_code == 400 and "mudou" in res.json()["detail"]
+    res = client.post("/api/jobs", json={**base, "sync": {"rows": [[1, "5", "", "um"], [2, "4", "", "dois"]],
+                                                       "lines": ["um", "dois"], "source_key": key}})
+    assert res.status_code == 400 and "ordem" in res.json()["detail"]
+    res = client.post("/api/jobs", json={**base, "sync": {"rows": [[1, "", "", "um"]], "lines": ["um", "dois"],
+                                                       "source_key": key}})
+    assert res.status_code == 400 and "pelo menos uma linha" in res.json()["detail"]
+
+
+def test_sync_load_needs_lyrics(client):
+    song = upload(client)
+    res = client.post("/api/sync/load", json={"audio": song["id"], "lyrics": "  "})
+    assert res.status_code == 400 and "letra" in res.json()["detail"]
+
+
+def test_job_errors_are_reported(client, monkeypatch):
+    def broken(*a, **k):
+        raise RuntimeError("O FFmpeg não conseguiu gerar o vídeo")
+    monkeypatch.setattr(pipeline, "run", broken)
+    song = upload(client)
+    job = wait_job(client, client.post("/api/jobs", json={"audio": song["id"]}).json()["id"])
+    assert job["state"] == "error" and "FFmpeg" in job["error"]
+    assert client.get("/api/jobs/active").json()["job"] is None
+
+
+def test_output_route_only_serves_generated_files(client, tmp_path):
+    out = pipeline.OUTPUT_DIR
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "a.mp4").write_bytes(b"ok")
+    (out / "segredo.txt").write_bytes(b"nao")
+    (tmp_path / "fora.mp4").write_bytes(b"nao")
+    assert client.get("/api/output/a.mp4").content == b"ok"
+    assert client.get("/api/output/segredo.txt").status_code == 404
+    assert client.get("/api/output/..%2Ffora.mp4").status_code == 404
+
+
+def test_preview_returns_png(client, monkeypatch):
+    seen = {}
+
+    def fake_preview(opts, out, screen="lyrics"):
+        seen.update(opts=opts, screen=screen)
+        out.write_bytes(png_bytes())
+        return out
+    monkeypatch.setattr(web, "render_preview", fake_preview)
+    res = client.post("/api/preview", json={"options": {"font": "bungee", "glow": 5}, "screen": "title"})
+    assert res.status_code == 200 and res.headers["content-type"] == "image/png"
+    assert seen["opts"].font == "bungee" and seen["screen"] == "title"
+
+
+def test_preview_with_cover_needs_a_song_with_cover(client):
+    song = upload(client)
+    res = client.post("/api/preview", json={"options": {"background_type": "cover"}, "source": {"audio": song["id"]}})
+    assert res.status_code == 400 and "capa" in res.json()["detail"]
+
+
+def test_storage_info_and_clear(client, tmp_path, monkeypatch):
+    cache_root, out = tmp_path / "cache", pipeline.OUTPUT_DIR
+    monkeypatch.setattr(storage, "CACHE_ROOT", cache_root)
+    monkeypatch.setattr(storage, "OUTPUT_ROOT", out)
+    monkeypatch.setattr(web, "MODELS_DIR", tmp_path / "models")
+    (cache_root / ("a" * 64)).mkdir(parents=True)
+    (cache_root / ("a" * 64) / "vocals.wav").write_bytes(b"x" * 100)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "v.mp4").write_bytes(b"x" * 50)
+    info = client.get("/api/storage").json()
+    assert info["cache"] == {"count": 1, "bytes": 100} and info["output"] == {"count": 1, "bytes": 50}
+    res = client.post("/api/storage/clear", json={"kind": "cache"}).json()
+    assert res["freed"] == 100 and res["storage"]["cache"]["count"] == 0
+    assert client.post("/api/storage/clear", json={"kind": "tudo"}).status_code == 400
