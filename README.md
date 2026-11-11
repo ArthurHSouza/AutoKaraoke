@@ -120,7 +120,7 @@ Esta etapa é mais larga que as outras: as configurações ficam à esquerda e a
   - **entrada e saída suaves** das linhas;
   - **próxima linha apagada** até começar a ser cantada;
   - **contagem** antes de cada trecho: **pontos** que se apagam um por segundo com um pulso, **3 2 1** com cada número estourando e uma onda atrás, uma **pílula** com brilho que se esvazia das pontas para o centro, a **bolinha** clássica de karaokê que quica três vezes e cai na primeira palavra quando ela começa, ou nenhuma;
-  - **contador nas pausas longas** (opcional): quando a próxima linha demora 10 s ou mais, aparece "INSTRUMENTAL" com os segundos que faltam, até a contagem normal entrar.
+  - **contador nas pausas longas** (opcional): quando a próxima linha demora 10 s ou mais, aparece "INSTRUMENTAL" com os segundos que faltam, até a contagem normal entrar. Numa introdução longa, depois do título, o mesmo contador aparece com "INTRODUÇÃO"; e depois da última linha aparece "FIM DA LETRA · Acabou!" até a tela final ou o fim da música.
 - **Abertura e final:** as cores e o canto da marca, a animação do título e o adorno em volta dele, e a **tela final** (veja abaixo).
 
 Cada grupo de opções tem um botão **?** que abre um balão explicando em detalhe para que serve e como funciona. A prévia avisa quando a letra pode ficar difícil de ler, por pouco contraste com o fundo ou por falta de contorno, faixa ou escurecimento sobre imagens e vídeos.
@@ -205,7 +205,7 @@ Tamanhos em px valem para 1080p; em 720p são proporcionais.
 | Preenchimento | Desliza | Palavra inteira ou Palavra que sobe |
 | Palavra cantada cresce / Entrada suave / Próxima linha apagada | desligados | |
 | Contagem | Pontos | 3 2 1, Pílula, Bolinha ou Nenhuma |
-| Contador nas pausas longas | desligado | pausas de 10 s ou mais entre duas linhas |
+| Contador nas pausas longas | desligado | pausas de 10 s ou mais entre duas linhas, introdução longa e aviso de fim da letra |
 | Cor da marca / cor que pinta o nome | `#FFFFFF` / `#FFD400` | marca One More Song (abertura, marca d'água e tela final) |
 | Canto da marca d'água | Embaixo, à direita | qualquer um dos quatro cantos |
 | Animação do título | Cinema | Karaokê, Máquina de escrever ou Show |
