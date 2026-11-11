@@ -146,6 +146,9 @@ class Uploads:
             return
         try:
             upload.duration = probe_duration(upload.path)
+        except FileNotFoundError:
+            raise ValueError("O FFmpeg (ffprobe) não foi encontrado. Instale o FFmpeg e reinicie o servidor "
+                             "num terminal novo.") from None
         except Exception:
             raise ValueError(f"Não consegui ler “{upload.name}” como {KIND_NAMES[upload.kind]}.") from None
         if upload.kind == "audio":
