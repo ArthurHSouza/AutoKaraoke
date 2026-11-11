@@ -411,3 +411,30 @@ def test_pause_counter_counts_down_long_breaks(tmp_path):
     assert numbers == sorted(numbers, reverse=True) and numbers[-1] == 4  # para antes da contagem normal (3 s)
     short = load(tmp_path, KaraokeOptions(pause_counter=True), lines=[line(("um", 8.0, 9.0)), line(("dois", 15.0, 16.0))])
     assert not [e for e in short.events if e.plaintext == "INSTRUMENTAL"]   # pausa curta: nada
+
+
+def test_pause_counter_on_long_intro(tmp_path):
+    lines = [line(("um", 20.0, 21.0)), line(("dois", 22.0, 23.0))]
+    subs = load(tmp_path, KaraokeOptions(pause_counter=True, title="Musica"), lines=lines)
+    intro = [e for e in subs.events if e.plaintext == "INTRODUÇÃO"]
+    assert intro and intro[0].start >= 6000                     # só depois da marca e do título (até 6 s)
+    nums = [int(e.plaintext) for e in subs.events if e.style == COUNTDOWN_STYLE and e.plaintext.isdigit()]
+    assert nums and nums[-1] == 4 and max(nums) <= 14            # conta até a primeira linha, para antes dos 3 s
+    short = load(tmp_path, KaraokeOptions(pause_counter=True), lines=[line(("um", 9.0, 10.0))])
+    assert not [e for e in short.events if e.plaintext == "INTRODUÇÃO"]   # introdução curta: nada
+
+
+def test_pause_counter_end_card(tmp_path):
+    lines = [line(("um", 8.0, 9.0)), line(("dois", 10.0, 11.0))]
+    ended = lambda subs: [e for e in subs.events if e.plaintext == "Acabou!"]
+    # final instrumental longo: avisa logo depois da última linha e some antes da tela final
+    subs = load(tmp_path, KaraokeOptions(pause_counter=True, outro=True), lines=lines, music_duration=40.0)
+    card = ended(subs)
+    assert card and abs(card[0].start - 11_900) < 300
+    outro = plan_outro(lines, KaraokeOptions(outro=True), 40.0)
+    assert card[0].end <= outro.start * 1000
+    assert [e for e in subs.events if e.plaintext == "FIM DA LETRA"]
+    # a tela final logo depois da última linha já diz que acabou: sem aviso
+    assert not ended(load(tmp_path, KaraokeOptions(pause_counter=True, outro=True), lines=lines, music_duration=12.0))
+    # desligado: nada
+    assert not ended(load(tmp_path, KaraokeOptions(), lines=lines, music_duration=40.0))
