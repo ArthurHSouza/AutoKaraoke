@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from autokaraoke import sync_ui
+from onemoresong import sync_ui
 
 
 @pytest.mark.parametrize("text, expected", [

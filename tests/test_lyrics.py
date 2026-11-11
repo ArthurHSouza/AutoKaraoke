@@ -3,9 +3,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from autokaraoke import lyrics
-from autokaraoke.lyrics import _cache_key, clean_lyrics, get_timed_lyrics
-from autokaraoke.timing import Line, Word, load_lines, save_lines
+from onemoresong import lyrics
+from onemoresong.lyrics import _cache_key, clean_lyrics, get_timed_lyrics
+from onemoresong.timing import Line, Word, load_lines, save_lines
 
 GENIUS_PASTE = """Look at what you'rе doing
 In the name of
@@ -197,7 +197,7 @@ def test_get_timed_lyrics_uses_cache(tmp_path, monkeypatch):
         calls.append((lines, anchors))
         return [Line([Word(w, i, i + 0.5, 1.0) for i, w in enumerate(l.split())]) for l in lines]
 
-    import autokaraoke.alignment as alignment
+    import onemoresong.alignment as alignment
     monkeypatch.setattr(alignment, "align_lyrics", fake_align)
     first = get_timed_lyrics("v.wav", tmp_path, lyrics="Hello world\n\nBye", anchors={1: 3.0})
     second = get_timed_lyrics("v.wav", tmp_path, lyrics="Hello world\n\nBye", anchors={1: 3.0})

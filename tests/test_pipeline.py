@@ -5,12 +5,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from autokaraoke import pipeline, render
-from autokaraoke.config import KaraokeOptions
-from autokaraoke.lyrics import TimedLyrics
-from autokaraoke.render import render_preview
-from autokaraoke.separation import Stems
-from autokaraoke.timing import Line, Word
+from onemoresong import pipeline, render
+from onemoresong.config import KaraokeOptions
+from onemoresong.lyrics import TimedLyrics
+from onemoresong.render import render_preview
+from onemoresong.separation import Stems
+from onemoresong.timing import Line, Word
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
 

@@ -1,4 +1,4 @@
-/* AutoKaraoke: interface web. Conversa só com o servidor local (autokaraoke/web.py). */
+/* One More Song: interface web. Conversa só com o servidor local (onemoresong/web.py). */
 (() => {
 'use strict';
 
@@ -14,6 +14,11 @@ const ICONS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  volume: '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  mute: '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/>',
+  expand: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  shrink: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
   play: '<polygon points="7 4 20 12 7 20 7 4"/>',
   pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
@@ -98,7 +103,7 @@ function uploadFile(kind, file, onProgress) {
       if (xhr.status >= 200 && xhr.status < 300 && data) resolve(data);
       else reject(new Error((data && data.detail) || `Não consegui enviar “${file.name}”.`));
     };
-    xhr.onerror = () => reject(new Error('O servidor do AutoKaraoke não respondeu. Ele ainda está aberto?'));
+    xhr.onerror = () => reject(new Error('O servidor do One More Song não respondeu. Ele ainda está aberto?'));
     xhr.send(form);
   });
 }
@@ -110,7 +115,8 @@ const STYLE_KEY = 'ak-style-v1', THEMES_KEY = 'ak-themes-v1';
 // Opções do vídeo que ficam guardadas entre uma visita e outra (título e artista são de cada música).
 const SONG_KEYS = ['title', 'artist'];
 const S = {
-  view: 'gerar', theme: store.get('ak-theme') || 'system', mini: store.get('ak-mini') === '1',
+  view: null, prevView: 'inicio', theme: store.get('ak-theme') || 'system',
+  syncMode: store.get('ak-syncmode') === 'assistida' ? 'assistida' : 'auto',
   cfg: null, defaults: {}, o: {},
   mode: 'mix', audio: null, vocals: null, instrumental: null, bgImage: null, bgVideo: null,
   uploading: {},
@@ -118,7 +124,7 @@ const S = {
   vtab: store.get('ak-vtab') || 'temas', pv: 'letra',
   job: null, poll: null,
   storage: null,
-  exact: null,
+
 };
 const fontById = id => S.cfg.fonts.find(f => f.id === id) || S.cfg.fonts[0];
 const langById = code => S.cfg.languages.find(l => l.code === code) || S.cfg.languages[0];
@@ -293,15 +299,14 @@ function openColor(btn, key, label) {
 // ---------- dicas flutuantes ----------
 const tip = document.createElement('div'); tip.className = 'tt'; tip.hidden = true; document.body.appendChild(tip);
 function showTip(t) {
-  if (t.classList.contains('ri') && !$('#side').classList.contains('mini')) return;
   if (t.getAttribute('aria-expanded') === 'true') return;
   tip.innerHTML = esc(t.dataset.tip) + (t.dataset.key ? `<span class="kbd">${esc(t.dataset.key)}</span>` : '');
   tip.hidden = false;
-  const r = t.getBoundingClientRect(), side = t.classList.contains('ri');
+  const r = t.getBoundingClientRect();
   const w = tip.offsetWidth, hgt = tip.offsetHeight;
-  const left = side ? r.right + 10 : r.left + r.width / 2 - w / 2;
-  let top = side ? r.top + r.height / 2 - hgt / 2 : r.top - hgt - 8;
-  if (!side && top < 8) top = r.bottom + 8;
+  const left = r.left + r.width / 2 - w / 2;
+  let top = r.top - hgt - 8;
+  if (top < 8) top = r.bottom + 8;
   tip.style.left = clamp(left, 8, innerWidth - w - 8) + 'px'; tip.style.top = top + 'px';
 }
 document.addEventListener('pointerover', e => { const t = e.target.closest('[data-tip]'); if (t) showTip(t); else tip.hidden = true; });
@@ -312,19 +317,144 @@ addEventListener('scroll', () => { tip.hidden = true; }, true);
 // ======================================================================
 // Navegação e tema da interface
 // ======================================================================
-const VIEWS = ['gerar', 'sync', 'storage'];
-function go(view) {
-  if (!VIEWS.includes(view)) view = 'gerar';
-  if (S.view === 'sync' && view !== 'sync') player.pause();
-  S.view = view;
-  VIEWS.forEach(v => { $('#view-' + v).hidden = v !== view; });
-  $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view));
-  if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view);
-  if (view === 'sync') renderSync();
-  if (view === 'storage') loadStorage();
-  if (view === 'gerar') startPreviewLoop();
-  closeNav();
-  window.scrollTo(0, 0);
+// Telas na ordem do fluxo. "marcar" só existe na sincronização assistida.
+const ORDER = ['inicio', 'musica', 'marcar', 'visual', 'video', 'armazenamento'];
+const STEP_LABELS = { musica: 'Música e letra', marcar: 'Marcar linhas', visual: 'Visual', video: 'Vídeo' };
+const steps = () => S.syncMode === 'assistida' ? ['musica', 'marcar', 'visual', 'video'] : ['musica', 'visual', 'video'];
+const isStep = v => steps().includes(v);
+
+// O que impede de sair de cada etapa (null = pode seguir).
+function stepError(step) {
+  if (step === 'musica') {
+    if (Object.keys(S.uploading).length) return 'Espere o envio dos arquivos terminar.';
+    const err = sourceError(); if (err) return err;
+    if (S.syncMode === 'assistida' && !cleanLyrics(S.lyrics).length) return 'Cole a letra: na sincronização assistida é ela que você marca.';
+    return null;
+  }
+  if (step === 'marcar') return syncReadyError();
+  if (step === 'visual') return backgroundError();
+  return null;
+}
+// Primeira etapa anterior a "view" que ainda não está pronta (para não pular etapas).
+function blockedBy(view) {
+  if (view === 'video') return S.job ? null : { view: 'visual', msg: 'Gere o vídeo primeiro.' };
+  if (!isStep(view)) return null;
+  for (const s of steps()) {
+    if (s === view) return null;
+    const msg = stepError(s); if (msg) return { view: s, msg };
+  }
+  return null;
+}
+function go(view, opts = {}) {
+  if (!ORDER.includes(view) || (view === 'marcar' && S.syncMode !== 'assistida')) view = 'inicio';
+  const block = blockedBy(view);
+  if (block) { if (!opts.silent) toast(esc(block.msg), 'error'); view = block.view; }
+  if (view === S.view) return;
+  const from = S.view;
+  const dir = !from ? 'none' : from === 'inicio' && view !== 'armazenamento' ? 'zoom' : view === 'inicio' ? 'home'
+    : ORDER.indexOf(view) < ORDER.indexOf(from) ? 'back' : 'fwd';
+  const swap = () => {
+    if (from === 'marcar') player.pause();
+    if (from && from !== 'armazenamento') S.prevView = from;
+    S.view = view;
+    document.documentElement.dataset.view = view;
+    ORDER.forEach(v => { $('#view-' + v).hidden = v !== view; });
+    if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view);
+    if (view === 'marcar') { if (!sync.loaded && !sync.loading) loadSync(); else renderSync(); }
+    if (view === 'armazenamento') loadStorage();
+    if (view === 'visual') { renderVTabs(); renderStage(); renderContrast(); startPreviewLoop(); }
+    renderStepper(); renderStepNav(); renderJob();
+    window.scrollTo(0, 0);
+  };
+  if (dir === 'none' || opts.instant || reducedMotion()) return swap();
+  const root = document.documentElement;
+  if (document.startViewTransition) {
+    root.dataset.dir = dir;
+    document.startViewTransition(swap).finished.finally(() => { delete root.dataset.dir; });
+  } else {
+    swap();
+    const el = $('#view-' + view), cls = 'enter-' + (dir === 'back' ? 'back' : dir === 'fwd' ? 'fwd' : 'zoom');
+    el.classList.remove('enter-fwd', 'enter-back', 'enter-zoom'); void el.offsetWidth; el.classList.add(cls);
+  }
+}
+function renderStepper() {
+  const nav = $('#stepper'), list = steps(), cur = list.indexOf(S.view);
+  nav.hidden = cur < 0;
+  if (cur < 0) return;
+  nav.innerHTML = list.map((s, i) => {
+    const done = i < cur || (s === 'video' && S.job?.state === 'done');
+    const state = i === cur ? 'now' : done ? 'done' : '';
+    const reachable = i !== cur && !blockedBy(s) && (s !== 'video' || S.job);
+    return `${i ? `<span class="stp-line ${i <= cur ? 'done' : ''}"><i></i></span>` : ''}<button class="stp ${state}" data-step="${s}" ${reachable || i === cur ? '' : 'disabled'} ${i === cur ? 'aria-current="step"' : ''}>
+      <span class="n">${done && i !== cur ? ic('check') : i + 1}</span><span class="lb">${STEP_LABELS[s]}</span></button>`;
+  }).join('');
+  equalizeSteps();
+}
+// Todos os botões das etapas com a largura do maior (só quando os nomes aparecem todos).
+function equalizeSteps() {
+  const btns = $$('#stepper .stp');
+  btns.forEach(b => { b.style.width = ''; });
+  if (!btns.length || btns.some(b => getComputedStyle(b.querySelector('.lb')).display === 'none')) return;
+  const w = Math.ceil(Math.max(...btns.map(b => b.getBoundingClientRect().width)));
+  btns.forEach(b => { b.style.width = w + 'px'; });
+}
+function renderStepNav() {
+  const bar = $('#stepnav'), list = steps(), i = list.indexOf(S.view);
+  bar.hidden = i < 0 || S.view === 'video';
+  if (bar.hidden) return;
+  bar.classList.toggle('narrow', S.view === 'musica');
+  const prev = i > 0 ? list[i - 1] : 'inicio';
+  $('#nav-back-t').textContent = prev === 'inicio' ? 'Início' : STEP_LABELS[prev];
+  const next = $('#nav-next');
+
+  if (S.view === 'visual') {
+    const running = S.job && ['queued', 'running'].includes(S.job.state);
+    next.classList.add('go');
+    next.disabled = !!running;
+    next.innerHTML = `${ic('wand')}Gerar karaokê`;
+  } else {
+    next.classList.remove('go'); next.disabled = false;
+    next.innerHTML = `${list[i + 1] === 'marcar' ? 'Marcar as linhas' : 'Escolher o visual'}${ic('arrow')}`;
+
+  }
+}
+async function goNext() {
+  const list = steps(), i = list.indexOf(S.view);
+  const err = stepError(S.view);
+  if (err) { toast(esc(err), 'error'); return; }
+  if (S.view === 'visual') { if (await startJob()) go('video'); return; }
+  go(list[i + 1]);
+}
+function goBack() {
+  const list = steps(), i = list.indexOf(S.view);
+  go(i > 0 ? list[i - 1] : 'inicio');
+}
+function setSyncMode(mode) {
+  S.syncMode = mode; store.set('ak-syncmode', mode);
+  renderSyncMode(); renderStepper(); renderStepNav();
+}
+function renderSyncMode() {
+  const assisted = S.syncMode === 'assistida';
+  $$('[data-syncmode]').forEach(b => { const on = b.dataset.syncmode === S.syncMode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const need = $('#lyr-need');
+  need.textContent = assisted ? 'Obrigatória' : 'Opcional';
+  need.className = 'badge ' + (assisted ? 'b-warning' : 'b-neutral');
+  $('#lyrics').placeholder = assisted
+    ? 'Cole a letra aqui. Cada linha da letra vira uma linha no vídeo, e você marca o começo de cada uma.'
+    : 'Cole a letra aqui para sincronizá-la com a música.\nDeixe vazio para transcrever automaticamente.';
+  $('#lyr-hint').textContent = assisted
+    ? 'Linhas vazias e marcações como [Refrão] são ignoradas.'
+    : 'Com a letra, cada palavra é encaixada na voz. Sem ela, a letra é transcrita automaticamente (bom para testar, menos preciso).';
+  renderLyricsSummary();
+}
+function newSong() {
+  player.pause();
+  S.audio = S.vocals = S.instrumental = null;
+  S.lyrics = ''; $('#lyrics').value = ''; store.set('ak-lyrics', '');
+  S.o.title = S.o.artist = ''; $('#title').value = ''; $('#artist').value = '';
+  Object.assign(sync, { loaded: false, loading: false, lines: [], marks: {}, ends: {}, current: 0, hold: null, errors: {} });
+  renderSource(); renderLyricsSummary();
+  go('musica');
 }
 function applyTheme() {
   const r = document.documentElement;
@@ -332,7 +462,6 @@ function applyTheme() {
   $$('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === S.theme));
   store.set('ak-theme', S.theme);
 }
-const closeNav = () => { $('#side').classList.remove('open'); $('#navscrim').hidden = true; };
 
 // ======================================================================
 // GERAR: áudio e letra
@@ -383,7 +512,6 @@ async function takeFile(key, file) {
       const label = document.querySelector('.drop.busy .tx span'); if (label) label.textContent = `Enviando… ${Math.round(pct * 100)}%`;
     });
     S[key] = up;
-    if (key === 'audio' || key === 'instrumental') renderPanel('fundo');   // a capa depende da música
     if (key === 'bgImage' || key === 'bgVideo') { S.o.background_type = key === 'bgImage' ? 'image' : 'video'; optionsChanged(); }
     markSyncStale();
   } catch (e) {
@@ -391,12 +519,14 @@ async function takeFile(key, file) {
   } finally {
     delete S.uploading[key];
     rerenderDrop(key);
-    renderStage();
+    renderStage(); renderStepNav(); renderStepper();
   }
 }
 function renderLyricsSummary() {
   const n = cleanLyrics(S.lyrics).length;
-  $('#lyr-sum').textContent = n ? `${n} linhas · sincronizada com a voz` : 'Vazia · a letra será transcrita automaticamente';
+  $('#lyr-sum').textContent = S.syncMode === 'assistida'
+    ? (n ? `${n} linhas para marcar` : 'Vazia · cole a letra para poder marcar as linhas')
+    : (n ? `${n} linhas · cada palavra é encaixada na voz` : 'Vazia · a letra será transcrita automaticamente');
 }
 function renderLang() {
   const lang = langById(S.o.language || 'auto');
@@ -421,13 +551,25 @@ function openLang(btn) {
 // GERAR: visual do vídeo (temas, fundo, letra, animação, abertura)
 // ======================================================================
 const LABELS = {
-  background_type: [['solid', 'Cor'], ['gradient', 'Gradiente'], ['image', 'Imagem'], ['cover', 'Capa do álbum'], ['video', 'Vídeo']],
+  background_type: [['solid', 'Cor'], ['gradient', 'Gradiente'], ['image', 'Imagem'], ['video', 'Vídeo']],
   gradient_type: [['linear', 'Linear'], ['radial', 'Radial'], ['circular', 'Circular'], ['spiral', 'Espiral'], ['square', 'Quadrado']],
   visualizer: [['none', 'Nenhum'], ['waves', 'Ondas'], ['bars', 'Barras']],
+  visualizer_position: [['auto', 'Automático'], ['bottom', 'Embaixo'], ['top', 'No alto'], ['left', 'Esquerda'], ['right', 'Direita']],
+  brand_corner: [['top-left', 'Alto, à esquerda'], ['top-right', 'Alto, à direita'], ['bottom-left', 'Embaixo, à esquerda'], ['bottom-right', 'Embaixo, à direita']],
   resolution: [['1280x720', '720p'], ['1920x1080', '1080p']],
   position: [['top', 'No alto'], ['center', 'No meio'], ['bottom', 'Embaixo']],
   fill_mode: [['sweep', 'Desliza'], ['word', 'Palavra inteira'], ['outline', 'Contorno acende']],
   countdown: [['dots', '• • •'], ['numbers', '3 2 1'], ['bar', 'Barra'], ['none', 'Nenhuma']],
+  title_style: [['letreiro', 'Letreiro'], ['karaoke', 'Karaokê'], ['maquina', 'Máquina de escrever'], ['show', 'Show']],
+  title_adornment: [['none', 'Nenhum'], ['linhas', 'Linhas'], ['notas', 'Notas'], ['moldura', 'Moldura']],
+  outro_style: [['letreiro', 'Letreiro'], ['karaoke', 'Karaokê'], ['maquina', 'Máquina de escrever'], ['show', 'Show']],
+  outro_adornment: [['none', 'Nenhum'], ['linhas', 'Linhas'], ['notas', 'Notas'], ['moldura', 'Moldura']],
+};
+const STYLE_HINTS = {
+  letreiro: 'Entra com zoom suave e brilho; o artista sobe logo abaixo.',
+  karaoke: 'Se pinta como uma linha cantada.',
+  maquina: 'As letras aparecem uma a uma, com cursor piscando.',
+  show: 'Acende dentro de uma moldura de lâmpadas, como letreiro de palco.',
 };
 const FILL_HINTS = {
   sweep: 'A cor de destaque desliza pela palavra no ritmo do canto (o clássico).',
@@ -435,15 +577,15 @@ const FILL_HINTS = {
   outline: 'O contorno só aparece na palavra que já foi cantada.',
 };
 const RANGES = {
-  font_size: { label: 'Tamanho da fonte', step: 1, fmt: v => `${v} px`, scale: ['40', 'padrão 100', '150'] },
-  outline_width: { label: 'Espessura do contorno', step: 0.5, fmt: v => `${String(v).replace('.', ',')} px`, scale: ['sem', 'padrão 6', '10'] },
-  letter_spacing: { label: 'Espaço entre letras', step: 0.5, fmt: v => `${String(v).replace('.', ',')} px`, scale: ['juntas', '0', 'largas'] },
-  shadow: { label: 'Sombra', step: 0.5, fmt: v => v ? `${String(v).replace('.', ',')} px` : 'Sem', scale: ['sem', '', 'longe'] },
-  glow: { label: 'Brilho (neon)', step: 0.5, fmt: v => v ? `${String(v).replace('.', ',')} px` : 'Sem', scale: ['sem', 'usa a cor do contorno', 'forte'] },
-  line_box: { label: 'Faixa atrás da letra', step: 0.05, fmt: v => v ? `${Math.round(v * 100)}%` : 'Sem', scale: ['sem', '', 'quase opaca'] },
-  gradient_speed: { label: 'Velocidade do movimento', step: 0.5, fmt: v => v ? `${String(v).replace('.', ',')}×` : 'Parado', scale: ['parado', '', 'rápido'] },
-  background_blur: { label: 'Desfoque', step: 1, fmt: v => v ? `${v} px` : 'Sem', scale: ['nítido', '', 'bem desfocado'] },
-  background_dim: { label: 'Escurecer', step: 0.05, fmt: v => v ? `${Math.round(v * 100)}%` : 'Sem', scale: ['original', '', 'bem escuro'] },
+  font_size: { label: 'Tamanho da fonte', step: 1, fmt: v => `${v} px`, hint: 'padrão 100' },
+  outline_width: { label: 'Contorno', step: 0.5, fmt: v => `${String(v).replace('.', ',')} px`, hint: 'padrão 6' },
+  letter_spacing: { label: 'Espaço entre letras', step: 0.5, fmt: v => `${String(v).replace('.', ',')} px` },
+  shadow: { label: 'Sombra', step: 0.5, fmt: v => v ? `${String(v).replace('.', ',')} px` : 'Sem' },
+  glow: { label: 'Brilho (neon)', step: 0.5, fmt: v => v ? `${String(v).replace('.', ',')} px` : 'Sem', hint: 'usa a cor do contorno' },
+  line_box: { label: 'Opacidade', step: 0.05, fmt: v => v ? `${Math.round(v * 100)}%` : 'Sem' },
+  gradient_speed: { label: 'Velocidade do movimento', step: 0.5, fmt: v => v ? `${String(v).replace('.', ',')}×` : 'Parado' },
+  background_blur: { label: 'Desfoque', step: 1, fmt: v => v ? `${v} px` : 'Sem' },
+  background_dim: { label: 'Escurecer', step: 0.05, fmt: v => v ? `${Math.round(v * 100)}%` : 'Sem' },
 };
 const TOGGLES = {
   background_motion: ['Zoom lento', 'A imagem aproxima e afasta devagar'],
@@ -453,11 +595,12 @@ const TOGGLES = {
   word_pop: ['A palavra cantada cresce', 'Ela aumenta um pouco e volta, no tempo do canto'],
   fade_lines: ['Entrada e saída suaves', 'As linhas aparecem e somem com fade'],
   dim_next: ['Próxima linha apagada', 'A linha fica mais clara até começar a ser cantada'],
-  outro: ['Tela final', 'Mostra o título e o artista depois da última linha'],
+  outro: ['Tela final', 'Marca grande e “Mais uma?” depois da última linha'],
 };
 const COLOR_LABELS = {
   background_color: 'Fundo', text_color: 'Legenda (ainda não cantada)', highlight_color: 'Destaque (já cantado)',
   outline_color: 'Contorno', shadow_color: 'Cor da sombra', line_box_color: 'Cor da faixa', visualizer_color: 'Cor do visualizador',
+  brand_color: 'Cor da marca', brand_accent: 'Cor que pinta o nome',
 };
 
 const segHTML = (name, items = LABELS[name]) => `<div class="seg wide" data-seg="${name}" role="radiogroup">${items.map(([v, l]) =>
@@ -466,9 +609,9 @@ function rangeHTML(name) {
   const r = RANGES[name], [min, max] = S.cfg.limits[name] || [40, 150];
   const v = S.o[name];
   return `<div class="range">
-    <div class="top"><label class="lbl" for="r-${name}">${r.label}</label><span class="val" data-val-of="${name}">${r.fmt(v)}</span></div>
-    <input type="range" id="r-${name}" data-range="${name}" min="${min}" max="${max}" step="${r.step}" value="${v}" style="--p:${((v - min) / (max - min) * 100).toFixed(1)}%">
-    <div class="scale"><span>${r.scale[0]}</span><span>${r.scale[1]}</span><span>${r.scale[2]}</span></div></div>`;
+    <div class="rh"><label class="lbl" for="r-${name}">${r.label}</label>${r.hint ? `<span class="hint">${r.hint}</span>` : ''}</div>
+    <div class="rl"><input type="range" id="r-${name}" data-range="${name}" min="${min}" max="${max}" step="${r.step}" value="${v}" style="--p:${((v - min) / (max - min) * 100).toFixed(1)}%">
+      <output class="val" for="r-${name}" data-val-of="${name}">${r.fmt(v)}</output></div></div>`;
 }
 const toggleHTML = (name, disabled = false) => `<button class="toggle" role="switch" data-toggle="${name}" aria-checked="${!!S.o[name]}" ${disabled ? 'disabled' : ''}>
   <span class="tx"><b>${TOGGLES[name][0]}</b><span>${TOGGLES[name][1]}</span></span><span class="sw"></span></button>`;
@@ -476,6 +619,7 @@ const swatchHTML = (key, label, removable = false) => `<div class="swatch">
   <button class="chip" style="background:${getColor(key)}" data-cpick="${key}" data-label="${esc(label)}" aria-haspopup="dialog" aria-expanded="false" aria-label="Escolher cor: ${esc(label)}"></button>
   <div class="tx"><span>${esc(label)}</span><input value="${getColor(key)}" data-hex="${key}" maxlength="7" spellcheck="false" aria-label="Código da cor: ${esc(label)}"></div>
   ${removable ? `<button class="rm" data-grad-rm="${key.slice(2)}" aria-label="Remover cor">${ic('x')}</button>` : ''}</div>`;
+const rangeColorHTML = (name, key) => `<div class="with-color">${rangeHTML(name)}${swatchHTML(key, COLOR_LABELS[key])}</div>`;
 const groupHTML = (title, body, hint = '') => `<div class="group"><div class="gh"><h3>${title}</h3>${hint ? `<span class="hint">${hint}</span>` : ''}</div>${body}</div>`;
 
 // ---------- temas ----------
@@ -483,23 +627,46 @@ const groupHTML = (title, body, hint = '') => `<div class="group"><div class="gh
 const PRESET_THEMES = [
   { id: 'classico', name: 'Clássico', desc: 'O visual original', o: {} },
   { id: 'neon', name: 'Neon', desc: 'Brilho rosa e barras', o: {
-    background_type: 'gradient', gradient_colors: ['#12052A', '#3A0F5C', '#0B1E4A'], gradient_type: 'radial', gradient_speed: 1,
+    title_style: 'karaoke', title_adornment: 'notas', outro_style: 'karaoke', background_type: 'gradient', gradient_colors: ['#12052A', '#3A0F5C', '#0B1E4A'], gradient_type: 'radial', gradient_speed: 1,
     font: 'bungee', text_color: '#FFFFFF', highlight_color: '#FF2BD6', outline_color: '#FF2BD6', outline_width: 2.5, glow: 9,
     visualizer: 'bars', visualizer_color: '#FF2BD6', vignette: true, word_pop: true } },
   { id: 'por-do-sol', name: 'Pôr do sol', desc: 'Gradiente quente que se move', o: {
     background_type: 'gradient', gradient_colors: ['#FF7E5F', '#FEB47B', '#6A3093'], gradient_type: 'linear', gradient_speed: 1.5,
     font: 'pacifico', text_color: '#FFFFFF', highlight_color: '#FFE066', outline_color: '#3A1C47', outline_width: 5, shadow: 4, shadow_color: '#3A1C47' } },
   { id: 'minimalista', name: 'Minimalista', desc: 'Papel claro, sem contorno', o: {
-    background_type: 'solid', background_color: '#F4EFE6', font: 'archivo-black', text_color: '#B3ACA0', highlight_color: '#1C1D22',
+    title_style: 'maquina', outro_style: 'maquina', background_type: 'solid', background_color: '#F4EFE6', font: 'archivo-black', text_color: '#B3ACA0', highlight_color: '#1C1D22',
     outline_width: 0, uppercase: true, letter_spacing: 3, fill_mode: 'word', countdown: 'bar' } },
   { id: 'show', name: 'Show', desc: 'Letreiro de palco', o: {
-    background_type: 'gradient', gradient_colors: ['#05060A', '#1B2A6B'], gradient_type: 'radial', gradient_speed: 0.5,
+    title_style: 'show', outro_style: 'show', background_type: 'gradient', gradient_colors: ['#05060A', '#1B2A6B'], gradient_type: 'radial', gradient_speed: 0.5,
     font: 'bebas-neue', font_size: 130, uppercase: true, letter_spacing: 5, text_color: '#FFFFFF', highlight_color: '#FFD400',
     outline_color: '#000000', outline_width: 4, word_pop: true, countdown: 'numbers', line_box: 0.45, visualizer: 'waves', visualizer_color: '#FFD400' } },
-  { id: 'lofi', name: 'Lo-fi', desc: 'Usa a capa da música', o: {
-    background_type: 'cover', background_blur: 22, background_dim: 0.45, background_motion: true, grain: true, vignette: true,
+  { id: 'lofi', name: 'Lo-fi', desc: 'Tons suaves e granulados', o: {
+    background_type: 'gradient', gradient_colors: ['#2B2238', '#4A3B52', '#1F3A3D'], gradient_type: 'radial', gradient_speed: 0.5, grain: true, vignette: true,
     font: 'permanent-marker', text_color: '#F4EFE6', highlight_color: '#9BE7C4', outline_color: '#1C1D22', outline_width: 4,
     fade_lines: true, dim_next: true } },
+  { id: 'synthwave', name: 'Synthwave', desc: 'Anos 80, neon ciano e rosa', o: {
+    title_adornment: 'linhas', outro_adornment: 'linhas', background_type: 'gradient', gradient_colors: ['#1A0B3B', '#5B1A7A', '#FF4F8B'], gradient_type: 'linear', gradient_speed: 1,
+    font: 'anton', uppercase: true, letter_spacing: 2, text_color: '#FFFFFF', highlight_color: '#3DF5FF', outline_color: '#1A0B3B', outline_width: 4,
+    glow: 6, visualizer: 'bars', visualizer_color: '#FF4F8B', vignette: true } },
+  { id: 'bar', name: 'Bar de karaokê', desc: 'Tela azul e amarelo clássico', o: {
+    background_type: 'solid', background_color: '#0A1F8F', font: 'noto-sans', text_color: '#FFFFFF', highlight_color: '#FFD400',
+    outline_color: '#000000', outline_width: 6, countdown: 'numbers' } },
+  { id: 'cinema', name: 'Cinema', desc: 'Legenda embaixo, fundo preto', o: {
+    title_adornment: 'linhas', outro_adornment: 'linhas', background_type: 'solid', background_color: '#000000', font: 'archivo-black', uppercase: true, letter_spacing: 2,
+    text_color: '#7A7A7A', highlight_color: '#FFFFFF', outline_width: 0, position: 'bottom', fade_lines: true, dim_next: true,
+    countdown: 'bar', grain: true, vignette: true } },
+  { id: 'festa', name: 'Festa', desc: 'Espiral colorida e palavras pulando', o: {
+    title_style: 'karaoke', title_adornment: 'notas', outro_style: 'karaoke', outro_adornment: 'notas', background_type: 'gradient', gradient_colors: ['#FF3B7F', '#8A5CFF', '#00B4FF', '#3DDC84'], gradient_type: 'spiral', gradient_speed: 2,
+    font: 'bungee', text_color: '#FFFFFF', highlight_color: '#FFD400', outline_color: '#1C1D22', outline_width: 5, word_pop: true,
+    visualizer: 'bars', visualizer_color: '#FFFFFF' } },
+  { id: 'acustico', name: 'Acústico', desc: 'Madeira, luz quente e sombra', o: {
+    title_style: 'maquina', title_adornment: 'moldura', outro_style: 'maquina', outro_adornment: 'moldura', background_type: 'gradient', gradient_colors: ['#3B2A20', '#6B4F3A'], gradient_type: 'radial', gradient_speed: 0.5,
+    font: 'pacifico', text_color: '#F4EFE6', highlight_color: '#E8AA4E', outline_color: '#2A1E16', outline_width: 4,
+    shadow: 3, shadow_color: '#000000', fade_lines: true, grain: true, vignette: true } },
+  { id: 'rock', name: 'Rock', desc: 'Vermelho e preto, com ondas', o: {
+    title_style: 'show', outro_style: 'show', background_type: 'gradient', gradient_colors: ['#141414', '#5A0F0F'], gradient_type: 'radial', gradient_speed: 1,
+    font: 'anton', uppercase: true, letter_spacing: 1, text_color: '#C8C8C8', highlight_color: '#FF3B30', outline_color: '#000000',
+    outline_width: 5, word_pop: true, visualizer: 'waves', visualizer_color: '#FF3B30', grain: true } },
 ];
 function themeOptions(theme) {
   const base = { ...S.defaults };
@@ -516,7 +683,6 @@ function themeMatches(theme) {
 function applyTheme_(theme) {
   const keep = Object.fromEntries(SONG_KEYS.map(k => [k, S.o[k]]));
   S.o = { ...themeOptions(theme), ...keep };
-  if (S.o.background_type === 'cover' && !coverUrl()) toast('O tema Lo-fi usa a capa da música. Se o arquivo não tiver capa, escolha outro fundo.', 'info');
   if (S.o.background_type === 'image' && !S.bgImage) toast('Este tema usa uma imagem de fundo: envie uma na aba Fundo.', 'info');
   if (S.o.background_type === 'video' && !S.bgVideo) toast('Este tema usa um vídeo de fundo: envie um na aba Fundo.', 'info');
   optionsChanged(true);
@@ -525,7 +691,7 @@ function themeSample(o) {
   const font = fontById(o.font);
   let bg = o.background_color;
   if (o.background_type === 'gradient') bg = `linear-gradient(135deg, ${o.gradient_colors.join(', ')})`;
-  if (['image', 'cover', 'video'].includes(o.background_type)) bg = 'linear-gradient(135deg, #2b2f3a, #4b3b52 60%, #1c1d22)';
+  if (['image', 'video'].includes(o.background_type)) bg = 'linear-gradient(135deg, #2b2f3a, #4b3b52 60%, #1c1d22)';
   const stroke = o.outline_width ? `-webkit-text-stroke:${Math.min(3, o.outline_width / 2)}px ${o.outline_color};` : '';
   const glow = o.glow ? `text-shadow:0 0 6px ${o.outline_color};` : '';
   const word = o.uppercase ? ['CANTA', 'COMIGO'] : ['Canta', 'comigo'];
@@ -547,10 +713,6 @@ function renderThemesPanel() {
 }
 
 // ---------- fundo ----------
-function coverUrl() {
-  const src = S.mode === 'mix' ? S.audio : S.instrumental;
-  return src && src.has_cover ? src.cover_url : null;
-}
 function renderFundoPanel() {
   const t = S.o.background_type;
   let detail = '';
@@ -563,15 +725,11 @@ function renderFundoPanel() {
   }
   if (t === 'image') detail = dropHTML('bgImage') + toggleHTML('background_motion');
   if (t === 'video') detail = dropHTML('bgVideo');
-  if (t === 'cover') {
-    const src = S.mode === 'mix' ? S.audio : S.instrumental;
-    if (!src) detail = `<div class="callout info">${ic('info')}<div>Envie a música primeiro: a capa sai do próprio arquivo${S.mode === 'stems' ? ' do instrumental' : ''}.</div></div>`;
-    else if (!src.has_cover) detail = `<div class="callout warning">${ic('alert')}<div>“${esc(src.name)}” não tem capa embutida. Escolha outro tipo de fundo ou envie a capa como imagem.</div></div>`;
-    else detail = `<div class="drop has"><img class="thumb" src="${src.cover_url}" alt=""><div class="tx"><b>Capa de “${esc(src.name)}”</b><span>Extraída do arquivo da música</span></div></div>`;
-    detail += toggleHTML('background_motion');
-  }
-  if (['image', 'cover', 'video'].includes(t)) detail += `<div class="grid g2">${rangeHTML('background_blur')}${rangeHTML('background_dim')}</div>`;
-  const vizBody = segHTML('visualizer') + (S.o.visualizer !== 'none' ? `<div class="colors">${swatchHTML('visualizer_color', COLOR_LABELS.visualizer_color)}</div>` : '');
+  if (['image', 'video'].includes(t)) detail += `<div class="ranges">${rangeHTML('background_blur')}${rangeHTML('background_dim')}</div>`;
+  const vizBody = S.o.visualizer !== 'none'
+    ? `<div class="with-color">${segHTML('visualizer')}${swatchHTML('visualizer_color', COLOR_LABELS.visualizer_color)}</div>
+       <div class="field"><span class="lbl">Posição</span>${segHTML('visualizer_position')}</div>`
+    : segHTML('visualizer');
   $('#panel-fundo').innerHTML =
     groupHTML('Tipo de fundo', segHTML('background_type') + detail) +
     groupHTML('Acabamento', `<div class="toggles">${toggleHTML('grain')}${toggleHTML('vignette')}</div>`) +
@@ -583,16 +741,14 @@ function renderFundoPanel() {
 function renderTextoPanel() {
   const font = fontById(S.o.font);
   ensureFont(font.id);
+  // Ordem: onde a letra fica, que cara ela tem, tamanho, cores, acabamento e, por fim, a faixa atrás.
   $('#panel-texto').innerHTML =
-    groupHTML('Fonte', `<button class="fsel" id="font-btn" aria-haspopup="listbox" aria-expanded="false"><span class="v font-sample" style="font-family:'ak-${font.id}',sans-serif">${esc(font.label)}</span><span class="code">${esc(font.vibe)}</span>${ic('chev')}</button>` +
-      `<div class="toggles">${toggleHTML('uppercase')}</div>`) +
-    groupHTML('Cores', `<div class="colors c3">${['text_color', 'highlight_color', 'outline_color'].map(k => swatchHTML(k, COLOR_LABELS[k])).join('')}</div>`) +
-    groupHTML('Tamanho', `<div class="grid g2">${rangeHTML('font_size')}${rangeHTML('outline_width')}</div>${rangeHTML('letter_spacing')}`) +
-    groupHTML('Efeitos', `<div class="grid g2">${rangeHTML('shadow')}${rangeHTML('glow')}</div>` +
-      (S.o.shadow > 0 ? `<div class="colors">${swatchHTML('shadow_color', COLOR_LABELS.shadow_color)}</div>` : '')) +
     groupHTML('Posição na tela', segHTML('position')) +
-    groupHTML('Faixa atrás da letra', rangeHTML('line_box') + (S.o.line_box > 0 ? `<div class="colors">${swatchHTML('line_box_color', COLOR_LABELS.line_box_color)}</div>` : ''),
-      'Ajuda a ler sobre imagens e vídeos');
+    groupHTML('Fonte', `<div class="font-row"><button class="fsel" id="font-btn" aria-haspopup="listbox" aria-expanded="false"><span class="v font-sample" style="font-family:'ak-${font.id}',sans-serif">${esc(font.label)}</span><span class="code">${esc(font.vibe)}</span>${ic('chev')}</button>${toggleHTML('uppercase')}</div>`) +
+    groupHTML('Tamanho', `<div class="ranges">${rangeHTML('font_size')}${rangeHTML('letter_spacing')}</div>`) +
+    groupHTML('Cores', `<div class="colors">${['text_color', 'highlight_color'].map(k => swatchHTML(k, COLOR_LABELS[k])).join('')}</div>`) +
+    groupHTML('Contorno e efeitos', `<div class="ranges">${rangeColorHTML('outline_width', 'outline_color')}${rangeColorHTML('shadow', 'shadow_color')}${rangeHTML('glow')}</div>`) +
+    groupHTML('Faixa atrás da letra', rangeColorHTML('line_box', 'line_box_color'), 'Ajuda a ler sobre imagens e vídeos');
 }
 function openFontMenu(btn) {
   S.cfg.fonts.forEach(f => ensureFont(f.id));
@@ -611,13 +767,19 @@ function renderAnimPanel() {
     groupHTML('Contagem antes de cada trecho', segHTML('countdown'), 'Aparece nos 3 s antes da letra começar e depois de pausas longas');
 }
 function renderAberturaPanel() {
-  const hasTitle = !!((S.o.title || '').trim() || (S.o.artist || '').trim());
+  const title = (S.o.title || '').trim(), artist = (S.o.artist || '').trim(), hasTitle = !!(title || artist);
+  const styleRow = (styleKey, adornKey) => `<div class="field"><span class="lbl">Animação</span>${segHTML(styleKey)}<p class="hint">${STYLE_HINTS[S.o[styleKey]]}</p></div>
+      <div class="field"><span class="lbl">Adorno</span>${segHTML(adornKey)}</div>`;
   $('#panel-abertura').innerHTML =
-    groupHTML('Título e artista', `<div class="grid g2">
-        <div class="field"><label class="lbl" for="title">Título</label><input class="input" id="title" placeholder="ex.: Luz da Cidade" maxlength="80" value="${esc(S.o.title || '')}"></div>
-        <div class="field"><label class="lbl" for="artist">Artista</label><input class="input" id="artist" placeholder="ex.: Banda Exemplo" maxlength="80" value="${esc(S.o.artist || '')}"></div></div>
-      <p class="hint">Com título ou artista, o vídeo abre com eles na tela. Se a introdução da música for curta, alguns segundos de silêncio são acrescentados antes dela.</p>`) +
-    groupHTML('Final', toggleHTML('outro', !hasTitle) + `<p class="hint">${hasTitle ? 'Aparece depois da última linha; se a música acabar logo em seguida, o vídeo ganha alguns segundos a mais.' : 'Preencha o título ou o artista para usar a tela final.'}</p>`);
+    groupHTML('Marca One More Song', `<div class="brand-note"><span class="logo-ic"></span><div>Todo vídeo começa com a marca no centro da tela por cerca de 2,5 s. Depois ela encolhe e fica num canto, como marca d'água, até o fim.</div></div>
+      <div class="colors">${swatchHTML('brand_color', COLOR_LABELS.brand_color)}${swatchHTML('brand_accent', COLOR_LABELS.brand_accent)}</div>
+      <div class="field"><span class="lbl">Canto da marca d'água</span>${segHTML('brand_corner')}</div>`) +
+    groupHTML('Abertura do título', (hasTitle
+      ? styleRow('title_style', 'title_adornment')
+      : `<div class="callout info">${ic('info')}<div>Sem título nem artista, o vídeo vai da marca direto para a letra. <button class="link" data-go="musica">Preencher na etapa 1</button></div></div>`)) +
+    groupHTML('Tela final', toggleHTML('outro') + (S.o.outro
+      ? `<p class="hint">Depois da última linha: ${hasTitle ? 'título e artista, ' : ''}a marca grande e um convite para “Mais uma?”.</p>${hasTitle ? styleRow('outro_style', 'outro_adornment') : ''}`
+      : '<p class="hint">Desligada, o vídeo termina com a última linha da letra.</p>'));
 }
 
 const PANELS = { temas: renderThemesPanel, fundo: renderFundoPanel, texto: renderTextoPanel, anim: renderAnimPanel, abertura: renderAberturaPanel };
@@ -631,16 +793,30 @@ function renderPanel(name) {
   PANELS[name]();
   if (sel) el.querySelector(sel)?.focus();
 }
-function renderVTabs() {
+function renderVTabs(prev) {
   $$('[data-vtab]').forEach(b => { b.classList.toggle('on', b.dataset.vtab === S.vtab); b.setAttribute('aria-selected', b.dataset.vtab === S.vtab); });
   $$('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== S.vtab; });
   renderPanel(S.vtab);
+  moveTabInk(!!prev);
+  // O conteúdo entra deslizando do lado da aba escolhida.
+  if (prev && prev !== S.vtab && !reducedMotion()) {
+    const order = $$('[data-vtab]').map(b => b.dataset.vtab), el = $('#panel-' + S.vtab);
+    el.classList.remove('tab-in-r', 'tab-in-l'); void el.offsetWidth;
+    el.classList.add(order.indexOf(S.vtab) > order.indexOf(prev) ? 'tab-in-r' : 'tab-in-l');
+  }
+}
+// Traço embaixo da aba ativa, que desliza de uma aba para outra.
+function moveTabInk(animate) {
+  const tabs = $('#vtabs'), on = tabs?.querySelector('.tab.on'); if (!on) return;
+  let ink = tabs.querySelector('.tab-ink');
+  if (!ink) { ink = document.createElement('span'); ink.className = 'tab-ink'; tabs.appendChild(ink); }
+  ink.classList.toggle('still', !animate);
+  ink.style.left = on.offsetLeft + 'px'; ink.style.width = on.offsetWidth + 'px';
 }
 
 // Mudou alguma opção: guarda, redesenha a prévia e o que depende dela.
 function optionsChanged(full = false) {
   saveStyle();
-  clearExact();
   renderStage();
   renderContrast();
   if (full) Object.keys(PANELS).forEach(renderPanel);
@@ -679,7 +855,6 @@ function renderBackground(stage) {
   let media = '';
   const motion = o.background_motion && !reducedMotion() ? ' motion' : '';
   if (o.background_type === 'image' && S.bgImage) media = `<img class="st-media${motion}" src="${S.bgImage.url}" alt="">`;
-  if (o.background_type === 'cover' && coverUrl()) media = `<img class="st-media${motion}" src="${coverUrl()}" alt="">`;
   if (o.background_type === 'video' && S.bgVideo) media = `<video class="st-media" src="${S.bgVideo.url}" muted loop autoplay playsinline></video>`;
   const key = `${o.background_type}|${media}`;
   let layer = stage.querySelector('#st-bg');
@@ -716,7 +891,7 @@ function renderStage() {
   const stage = $('#stage'), o = S.o, font = fontById(o.font);
   ensureFont(font.id); ensureFont('noto-sans');
   renderBackground(stage);
-  stage.querySelectorAll(':scope > :not(#st-bg):not(.exact):not(.exact-tag):not(.stage-loading)').forEach(n => n.remove());
+  stage.querySelectorAll(':scope > :not(#st-bg)').forEach(n => n.remove());
 
   const fs = o.font_size, em = font.em, gap = fs * 1.5;
   const [y0, y1] = slotYs(fs, o.position);
@@ -726,20 +901,30 @@ function renderStage() {
   stage.style.setProperty('--txt', o.text_color); stage.style.setProperty('--hl', o.highlight_color);
   stage.style.setProperty('--olc', o.outline_color); stage.style.setProperty('--olw', U(o.outline_width * 2));
   stage.style.setProperty('--tsh', tshParts.join(', ') || 'none');
+  stage.style.setProperty('--brand-c', o.brand_color); stage.style.setProperty('--brand-hl', o.brand_accent);
   const fam = `'ak-${font.id}', sans-serif`;
   const textStyle = `font-family:${fam};font-size:${U(fs * em)};letter-spacing:${U(o.letter_spacing)};${o.uppercase ? 'text-transform:uppercase;' : ''}`;
 
   let html = '';
-  if (o.background_dim > 0 && ['image', 'cover', 'video'].includes(o.background_type)) html += `<div class="st-layer st-dim" style="opacity:${o.background_dim}"></div>`;
+  if (o.background_dim > 0 && ['image', 'video'].includes(o.background_type)) html += `<div class="st-layer st-dim" style="opacity:${o.background_dim}"></div>`;
   if (o.vignette) html += '<div class="st-layer st-vig"></div>';
   if (o.grain) html += `<div class="st-layer st-grain"${reducedMotion() ? ' style="animation:none"' : ''}></div>`;
-  if (o.visualizer !== 'none') {
-    const h = 18;  // % da altura
-    html += `<canvas class="st-viz" id="st-viz" style="height:${h}%;${o.position === 'bottom' ? 'top:0' : 'bottom:0'}"></canvas>`;
+  if (o.visualizer !== 'none') {   // mesmas medidas do vídeo: 18% da altura, ou 12% da largura nas laterais
+    const side = vizSide(), place = { bottom: 'left:0;right:0;bottom:0;height:18%', top: 'left:0;right:0;top:0;height:18%',
+      left: 'top:0;bottom:0;left:0;width:12%;height:100%', right: 'top:0;bottom:0;right:0;left:auto;width:12%;height:100%' }[side];
+    html += `<canvas class="st-viz" id="st-viz" style="${place}"></canvas>`;
   }
-  if (S.pv === 'abertura' && ((o.title || '').trim() || (o.artist || '').trim())) {
-    html += titleHTML(fs, em, fam);
+  pvStart = performance.now(); ensureFont('bungee');
+  pvLen = PV_LOOP[S.pv] || 0;
+  if (S.pv === 'abertura' && pvJump) {
+    pvJump = false; pvLen = PV_LOOP.abertura - BRAND_INTRO + 0.2;
+    html += brandHTML('mark') + titleCardHTML('title', fs, em, fam, 540, 0.2);
+  } else if (S.pv === 'abertura') {
+    html += brandHTML('intro') + titleCardHTML('title', fs, em, fam, 540, BRAND_INTRO);
+  } else if (S.pv === 'final') {
+    html += outroHTML(fs, em, fam);
   } else {
+    html += brandHTML('mark');
     if (o.line_box > 0) {
       const top = y0 - fs * 0.85, bottom = y1 + fs * 0.85;
       html += `<div class="st-box" style="top:${U(top)};height:${U(bottom - top)};background:${hexA(o.line_box_color, o.line_box)}"></div>`;
@@ -759,23 +944,51 @@ function renderStage() {
   html += `<span class="stage-tag">${o.resolution === '1920x1080' ? '1920 × 1080' : '1280 × 720'}</span>`;
   stage.insertAdjacentHTML('beforeend', html);
   // Igual ao vídeo: uma linha larga demais é reduzida para caber em 90% da largura.
-  stage.querySelectorAll('.kl, .kt').forEach(el => {
+  stage.querySelectorAll('.kl, .kt, .tt-wrap').forEach(el => {
     const max = stage.clientWidth * 0.9, w = el.scrollWidth;
     const scale = w > max ? max / w : 1;
     el.style.transform = `translate(-50%, -50%) scale(${scale})`;
   });
   $$('[data-pv]').forEach(b => b.classList.toggle('on', b.dataset.pv === S.pv));
-  $('#pv-res').textContent = '';
   frame(performance.now(), true);
 }
-function titleHTML(fs, em, fam) {
+// ---------- abertura da marca, título e tela final ----------
+const BRAND = 'ONE MORE SONG', BRAND_INTRO = 2.5;
+const PV_LOOP = { abertura: 8.5, final: 7 };
+let pvStart = 0, pvLen = 0, pvJump = false;   // pvJump: começa a cena já no título (depois de mudar a animação)
+// mode "intro": aparece no centro e vai para o canto; "mark": já parada no canto (marca d'água).
+const brandHTML = mode => `<div class="bi ${mode} c-${S.o.brand_corner}"><span class="bi-ring"></span><span class="logo-ic bi-mic"></span>
+  <span class="bi-name"><span class="b">${BRAND}</span><span class="f" aria-hidden="true">${BRAND}</span></span></div>`;
+function adornHTML(kind) {
+  if (kind === 'linhas') return '<span class="tt-line l"></span><span class="tt-line r"></span>';
+  if (kind === 'moldura') return '<span class="tt-frame"></span>';
+  if (kind === 'notas') return ['♪', '♫', '♪', '♬', '♫', '♪'].map((n, i) => `<span class="tt-note n${i}">${n}</span>`).join('');
+  return '';
+}
+// Bloco de título + artista animado conforme o estilo. "delay" é quando ele começa (s).
+function titleCardHTML(kind, fs, em, fam, y, delay) {
   const o = S.o, title = (o.title || '').trim(), artist = (o.artist || '').trim();
-  const ts = fs * 1.6, as = fs * 0.8;
-  const blocks = [[title || artist, ts, o.highlight_color]];
-  if (title && artist) blocks.push([artist, as, o.text_color]);
-  let ys = [540];
-  if (blocks.length === 2) { const sp = 0.25 * ts, top = 540 - (ts + sp + as) / 2; ys = [top + ts / 2, top + ts + sp + as / 2]; }
-  return blocks.map(([text, size, color], i) => `<div class="kt" style="top:${U(ys[i])};font-family:${fam};font-size:${U(size * em)};letter-spacing:${U(o.letter_spacing)};color:${color};${o.uppercase ? 'text-transform:uppercase;' : ''}">${esc(text)}</div>`).join('');
+  if (!title && !artist) return '';
+  const style = o[kind + '_style'], adorn = o[kind + '_adornment'];
+  const main = title || artist, sub = title && artist ? artist : '';
+  const font = `font-family:${fam};letter-spacing:${U(o.letter_spacing)};${o.uppercase ? 'text-transform:uppercase;' : ''}`;
+  let t;
+  if (style === 'karaoke') t = `<span class="b" style="color:${o.text_color}">${esc(main)}</span><span class="f" style="color:${o.highlight_color}" aria-hidden="true">${esc(main)}</span>`;
+  else if (style === 'maquina') t = [...main].map((c, i) => `<span class="tc" style="animation-delay:calc(var(--d) + ${(i * 0.055).toFixed(3)}s)">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('') + '<span class="cur"></span>';
+  else t = esc(main);
+  const typed = style === 'maquina' ? [...main].length * 0.055 : 0;
+  return `<div class="tt-wrap s-${style}${kind === 'outro' ? ' no-out' : ''}" style="top:${U(y)};--d:${delay}s;--sub:${(delay + 0.45 + typed).toFixed(2)}s;--hl:${o.highlight_color};--olc:${o.outline_color};--olw:${U(o.outline_width * 2)}">
+    ${style === 'show' ? '<span class="tt-bulbs"></span>' : ''}${adornHTML(adorn)}
+    <div class="tt-title" style="${font}font-size:${U(fs * 1.6 * em)};color:${o.highlight_color}">${t}</div>
+    ${sub ? `<div class="tt-artist" style="${font}font-size:${U(fs * 0.8 * em)};color:${o.text_color}">${esc(sub)}</div>` : ''}</div>`;
+}
+function outroHTML(fs, em, fam) {
+  if (!S.o.outro) return '<div class="pv-off">Tela final desligada: o vídeo termina com a última linha.</div>';
+  const has = (S.o.title || '').trim() || (S.o.artist || '').trim();
+  return titleCardHTML('outro', fs, em, fam, has ? 330 : 0, 0.2) +
+    `<div class="oc ${has ? '' : 'solo'}"><span class="logo-ic oc-mic"></span>
+      <span class="oc-q"><span class="b">Mais uma?</span><span class="f" aria-hidden="true">Mais uma?</span></span>
+      <span class="oc-brand">${BRAND}</span></div><div class="st-fadeout"></div>`;
 }
 
 // Animação da prévia: 1,5 s de contagem, 4 s cantando a linha de cima, 1 s parada.
@@ -783,11 +996,12 @@ const LOOP = 6.5, SING_START = 1.5, SING_END = 5.5;
 let rafId = 0;
 function startPreviewLoop() {
   cancelAnimationFrame(rafId);
-  const loop = now => { frame(now); if (S.view === 'gerar') rafId = requestAnimationFrame(loop); };
+  const loop = now => { frame(now); if (S.view === 'visual') rafId = requestAnimationFrame(loop); };
   rafId = requestAnimationFrame(loop);
 }
 function frame(now, force) {
   const stage = $('#stage'); if (!stage || !S.cfg) return;
+  if (!force && S.pv !== 'letra' && !reducedMotion() && (now - pvStart) / 1000 >= pvLen) { renderStage(); return; }
   const o = S.o, dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
   lastFrame = now;
   const still = reducedMotion();
@@ -824,13 +1038,20 @@ function frame(now, force) {
     if (o.countdown === 'bar') count.style.transform = `translate(-50%, -50%) scaleX(${clamp(1 - t / SING_START, 0, 1).toFixed(3)})`;
   }
 }
+const vizSide = () => S.o.visualizer_position && S.o.visualizer_position !== 'auto'
+  ? S.o.visualizer_position : (S.o.position === 'bottom' ? 'top' : 'bottom');
 function drawViz(stage, now, still) {
   const c = stage.querySelector('#st-viz'); if (!c) return;
-  const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
-  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const cw = c.clientWidth, ch = c.clientHeight, dpr = devicePixelRatio || 1;
+  if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
+  // Desenha sempre uma faixa horizontal com as barras saindo da borda de baixo; nas laterais ela é girada.
+  const side = vizSide(), vertical = side === 'left' || side === 'right';
+  const w = vertical ? ch : cw, h = vertical ? cw : ch;
+  if (side === 'left') g.setTransform(0, dpr, -dpr, 0, cw * dpr, 0);
+  if (side === 'right') g.setTransform(0, dpr, dpr, 0, 0, 0);
   g.fillStyle = hexA(S.o.visualizer_color, 0.55);
-  const t = still ? 2 : now / 1000, flip = S.o.position === 'bottom';
+  const t = still ? 2 : now / 1000, flip = side === 'top';
   if (S.o.visualizer === 'bars') {
     const n = 64, bw = w / n;
     for (let i = 0; i < n; i++) {
@@ -860,7 +1081,7 @@ function renderContrast() {
   const o = S.o, el = $('#contrast');
   let msg = '';
   const helped = o.outline_width >= 2 || o.line_box >= 0.35;
-  if (['image', 'cover', 'video'].includes(o.background_type)) {
+  if (['image', 'video'].includes(o.background_type)) {
     if (!helped && o.background_dim < 0.3) msg = 'Sobre imagem ou vídeo, a letra fica mais fácil de ler com contorno, faixa atrás da letra ou fundo escurecido.';
   } else {
     const bgs = o.background_type === 'gradient' ? o.gradient_colors : [o.background_color];
@@ -880,55 +1101,44 @@ function optionsPayload() {
   if (S.bgVideo) o.background_video_id = S.bgVideo.id;
   return o;
 }
-function clearExact() {
-  if (S.exact) URL.revokeObjectURL(S.exact);
-  S.exact = null;
-  $('#stage')?.querySelectorAll('.exact, .exact-tag').forEach(n => n.remove());
-}
-async function exactPreview() {
-  const stage = $('#stage'), btn = $('#exact-btn');
-  btn.disabled = true;
-  stage.insertAdjacentHTML('beforeend', `<div class="stage-loading">${ic('refresh', 'ic spin')}</div>`);
-  try {
-    const res = await api('/api/preview', { method: 'POST', raw: true, body: { options: optionsPayload(), source: sourcePayload(), screen: S.pv === 'abertura' ? 'title' : 'lyrics' } });
-    const url = URL.createObjectURL(await res.blob());
-    clearExact();
-    S.exact = url;
-    stage.insertAdjacentHTML('beforeend', `<img class="exact" src="${url}" alt="Prévia exata do quadro do vídeo"><span class="exact-tag">Prévia exata<button id="exact-close" aria-label="Fechar prévia exata">${ic('x')}</button></span>`);
-    $('#pv-res').textContent = 'Quadro desenhado pelo FFmpeg, igual ao vídeo';
-  } catch (e) {
-    toast(esc(e.message), 'error');
-  } finally {
-    stage.querySelector('.stage-loading')?.remove();
-    btn.disabled = false;
-  }
-}
 
 // ======================================================================
 // Geração
 // ======================================================================
-function validateSource() {
-  if (S.mode === 'mix' && !S.audio) return 'Envie a música antes de gerar.';
+function sourceError() {
+  if (S.mode === 'mix' && !S.audio) return 'Envie a música para continuar.';
   if (S.mode === 'stems' && (!S.vocals || !S.instrumental)) return 'Envie as duas faixas: o vocal e o instrumental.';
   if (S.mode === 'stems' && Math.abs(S.vocals.duration - S.instrumental.duration) > 0.5) {
     return `As faixas têm durações diferentes (${fmtShort(S.vocals.duration)} e ${fmtShort(S.instrumental.duration)}). Elas precisam começar e terminar juntas.`;
   }
+  return null;
+}
+function backgroundError() {
   if (Object.keys(S.uploading).length) return 'Espere o envio dos arquivos terminar.';
   if (S.o.background_type === 'image' && !S.bgImage) return 'Escolha a imagem de fundo (aba Fundo) ou outro tipo de fundo.';
   if (S.o.background_type === 'video' && !S.bgVideo) return 'Escolha o vídeo de fundo (aba Fundo) ou outro tipo de fundo.';
-  if (S.o.background_type === 'cover' && !coverUrl()) return 'Esta música não tem capa embutida. Escolha outro tipo de fundo.';
   return null;
 }
-async function startJob(origin, extra = {}) {
-  if (S.job && ['queued', 'running'].includes(S.job.state)) { toast('Já tem uma geração em andamento. Ela precisa terminar antes da próxima.', 'warn'); return; }
-  const err = validateSource();
-  if (err) { toast(esc(err), 'error'); return; }
+// Começa a geração com tudo o que foi escolhido nas etapas. Devolve true se o servidor aceitou.
+async function startJob() {
+  if (S.job && ['queued', 'running'].includes(S.job.state)) { toast('Já tem uma geração em andamento. Ela precisa terminar antes da próxima.', 'warn'); return false; }
+  for (const s of steps()) {
+    if (s === 'video') break;
+    const err = stepError(s);
+    if (err) { toast(esc(err), 'error'); go(s); return false; }
+  }
+  const assisted = S.syncMode === 'assistida', extra = {};
+  if (assisted) {
+    const rows = sync.lines.map((l, i) => [i + 1, i in sync.marks ? fmtTime(sync.marks[i]) : '', i in sync.ends ? fmtTime(sync.ends[i]) : '', l]);
+    extra.sync = { rows, lines: sync.lines, source_key: sync.sourceKey };
+  }
   try {
     const job = await api('/api/jobs', { method: 'POST', body: { ...sourcePayload(), lyrics: S.lyrics, options: optionsPayload(), ...extra } });
-    S.job = { ...job, origin, startedAt: Date.now() };
-    store.set('ak-job-origin', origin);
+    S.job = { ...job, origin: assisted ? 'sync' : 'gerar', startedAt: Date.now() };
+    renderedJobKey = '';
     renderJob(); pollJob();
-  } catch (e) { toast(esc(e.message), 'error'); }
+    return true;
+  } catch (e) { toast(esc(e.message), 'error'); return false; }
 }
 function pollJob() {
   clearTimeout(S.poll);
@@ -944,72 +1154,158 @@ function pollJob() {
       }
       if (job.state === 'error' && was !== 'error') toast(esc(job.error), 'error');
       renderJob();
+      if (job.state !== was) renderStepper();
     } catch (e) { /* servidor ocupado: tenta de novo */ }
     pollJob();
   }, 700);
 }
 const STAGES = [['Separando a voz', 0, 0.55], ['Sincronizando a letra', 0.55, 0.75], ['Gerando a legenda', 0.75, 0.78], ['Gerando o vídeo', 0.78, 1]];
-function jobCardHTML() {
+const jobRunning = () => !!S.job && ['queued', 'running'].includes(S.job.state);
+function jobHeader() {
   const j = S.job;
-  if (!j) return `<div class="ch"><div class="grow"><h2 class="ct">${ic('film')}Resultado</h2></div></div>
-    <div class="empty">${ic('film')}<div>O vídeo aparece aqui quando a geração terminar.<br>Na primeira vez a separação da voz leva cerca de 1 minuto.</div></div>`;
-  if (j.state === 'queued' || j.state === 'running') {
-    const pct = Math.round((j.progress || 0) * 100);
-    const elapsed = Math.round((Date.now() - (j.started ? j.started * 1000 : j.startedAt || Date.now())) / 1000);
-    const steps = STAGES.map(([label, from, to], i) => {
-      const name = i === 0 && S.mode === 'stems' ? 'Preparando as faixas' : label;
-      const cls = j.state === 'queued' ? '' : (j.progress >= to ? 'done' : j.progress >= from ? 'now' : '');
-      return `<div class="step ${cls}"><span class="dot">${cls === 'done' ? ic('check') : ''}</span>${name}</div>`;
-    }).join('');
-    const sub = j.state === 'queued' ? (j.queue_position ? `Na fila: ${j.queue_position} na frente` : 'Começando…') : `${pct}% · ${esc(j.label)} · ${fmtShort(elapsed)}`;
-    return `<div class="ch"><div class="grow"><h2 class="ct">${ic('film')}Gerando o karaokê</h2><p class="cs num">${sub}</p></div>
-      <span class="badge b-info">${j.origin === 'sync' ? 'Com marcações' : 'Automático'}</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div><div class="steps">${steps}</div>
-      <p class="hint">Pode trocar de tela: a geração continua e o andamento fica no menu.</p>`;
-  }
-  if (j.state === 'error') {
-    return `<div class="ch"><div class="grow"><h2 class="ct">${ic('alert')}A geração não terminou</h2></div><span class="badge b-danger">Erro</span></div>
-      <div class="callout danger">${ic('alert')}<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(j.error)}</div></div>
-      <button class="btn" id="job-dismiss">Fechar</button>`;
-  }
+  if (!j) return ['Vídeo', 'Nenhum vídeo gerado ainda.'];
+  if (j.state === 'error') return ['A geração não terminou', 'Veja o motivo abaixo. Dá para ajustar e tentar de novo.'];
+  if (j.state !== 'done') return ['Gerando o karaokê', 'Pode deixar esta tela aberta. Se sair dela, a geração continua e o andamento fica no topo.'];
   const r = j.result;
   let source = r.mode === 'alignment' ? 'letra colada, sincronizada com a voz' :
     `transcrição automática (${esc(r.language_name || r.language || '?')}${r.language_prob != null ? `, ${Math.round(r.language_prob * 100)}% de certeza` : ''})`;
   if (r.anchors) source += ` a partir de ${r.anchors} marcações` + (r.ends ? ` (${r.ends} com fim)` : '');
-  return `<div class="ch"><div class="grow"><h2 class="ct">${ic('check')}Pronto em ${r.seconds} s</h2>
-      <p class="cs">${r.lines} linhas · ${source}${r.provided_stems ? ' · faixas separadas enviadas por você' : ''}</p></div>
-      <span class="badge b-positive">${ic('check')}Concluído</span></div>
-    <video class="player" controls preload="metadata" src="${r.video.url}"></video>
-    ${r.warning ? `<div class="callout warning">${ic('alert')}<div>${esc(r.warning)} <button class="link" data-go="sync">Abrir sincronização assistida</button></div></div>` : ''}
+  return ['Pronto para cantar', `${r.lines} linhas · ${source}${r.provided_stems ? ' · faixas separadas enviadas por você' : ''} · gerado em ${r.seconds} s`];
+}
+function jobCardHTML() {
+  const j = S.job;
+  if (!j) return `<div class="empty">${ic('film')}<div>O vídeo aparece aqui depois que você clicar em <b>Gerar karaokê</b>.</div><button class="btn" data-go="visual">Ir para o visual</button></div>`;
+  if (j.state === 'queued' || j.state === 'running') {
+    const pct = Math.round((j.progress || 0) * 100);
+    const elapsed = Math.round((Date.now() - (j.started ? j.started * 1000 : j.startedAt || Date.now())) / 1000);
+    const list = STAGES.map(([label, from, to], i) => {
+      const name = i === 0 && S.mode === 'stems' ? 'Preparando as faixas' : label;
+      const cls = j.state === 'queued' ? '' : (j.progress >= to ? 'done' : j.progress >= from ? 'now' : '');
+      return `<div class="step ${cls}"><span class="dot">${cls === 'done' ? ic('check') : ''}</span>${name}</div>`;
+    }).join('');
+    const sub = j.state === 'queued' ? (j.queue_position ? `Na fila: ${j.queue_position} na frente` : 'Começando…') : `${esc(j.label)} · ${fmtShort(elapsed)}`;
+    return `<div class="big-progress">
+        <div class="ch"><div class="grow"><span class="pct">${pct}%</span><p class="cs num">${sub}</p></div>
+          <span class="badge b-info">${j.origin === 'sync' ? 'Com marcações' : 'Automático'}</span></div>
+        <div class="bar"><i style="width:${pct}%"></i></div><div class="steps">${list}</div></div>
+      <div class="result-actions"><button class="btn" data-go="visual">${ic('left')}Voltar ao visual</button></div>`;
+  }
+  if (j.state === 'error') {
+    return `<div class="callout danger">${ic('alert')}<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(j.error)}</div></div>
+      <div class="result-actions"><button class="btn" data-go="visual">${ic('left')}Voltar ao visual</button><button class="btn primary" id="job-retry">${ic('refresh')}Tentar de novo</button></div>`;
+  }
+  const r = j.result;
+  return `${playerHTML(r.video)}
+    ${r.warning ? `<div class="callout warning">${ic('alert')}<div>${esc(r.warning)} <button class="link" id="try-assisted">Refazer com a sincronização assistida</button></div></div>` : ''}
     <div class="files">
       <div class="file">${ic('film')}<span class="nm">${esc(r.video.name)}</span><span class="sz">${fmtBytes(r.video.size)}</span><a class="btn sm" href="${r.video.download_url}" download>${ic('download')}Baixar</a></div>
       <div class="file">${ic('text')}<span class="nm">${esc(r.subtitles.name)}</span><span class="sz">${fmtBytes(r.subtitles.size)}</span><a class="btn sm" href="${r.subtitles.download_url}" download>${ic('download')}Baixar</a></div>
     </div>
-    <p class="hint">Os arquivos ficam na pasta <span class="mono">output/</span>. O .ass é a legenda, para ajustes finos num editor como o Aegisub.</p>`;
+    <p class="hint">Os arquivos ficam na pasta <span class="mono">output/</span>. O .ass é a legenda, para ajustes finos num editor como o Aegisub.</p>
+    <div class="result-actions"><button class="btn lg" data-go="visual">${ic('palette')}Ajustar o visual e gerar de novo</button>
+      <button class="btn lg primary" id="new-song">${ic('mic')}Karaokêtizar outra música</button></div>`;
 }
+// ======================================================================
+// Player do vídeo pronto (controles próprios) e tela cheia
+// ======================================================================
+const playerHTML = v => `<div class="vp" id="vp" tabindex="0" aria-label="Vídeo do karaokê. Espaço toca ou pausa, F abre em tela cheia.">
+    <video class="vp-v" preload="metadata" playsinline src="${v.url}"${v.poster ? ` poster="${v.poster}"` : ''}></video>
+    <button class="vp-big" data-vp="toggle" aria-label="Tocar">${ic('play')}</button>
+    <div class="vp-bar">
+      <button class="vp-b pp" data-vp="toggle" aria-label="Tocar" data-tip="Tocar / pausar" data-key="Espaço">${ic('play')}</button>
+      <span class="vp-t"><span class="vp-cur">0:00</span> / <span class="vp-dur">0:00</span></span>
+      <input type="range" class="vp-seek" min="0" max="1000" step="1" value="0" aria-label="Posição no vídeo" style="--p:0%">
+      <button class="vp-b" data-vp="mute" aria-label="Tirar o som" data-tip="Som" data-key="M">${ic('volume')}</button>
+      <input type="range" class="vp-vol" min="0" max="1" step="0.05" value="1" aria-label="Volume" style="--p:100%">
+      <button class="vp-b" data-vp="fs" aria-label="Tela cheia" data-tip="Tela cheia" data-key="F">${ic('expand')}</button>
+    </div></div>`;
+function bindPlayer(root) {
+  const v = root.querySelector('video'), seek = root.querySelector('.vp-seek'), vol = root.querySelector('.vp-vol');
+  let idle = 0;
+  const wake = () => { root.classList.remove('idle'); clearTimeout(idle); if (!v.paused) idle = setTimeout(() => root.classList.add('idle'), 2200); };
+  const paint = () => {
+    const p = v.duration ? v.currentTime / v.duration : 0;
+    seek.value = Math.round(p * 1000); seek.style.setProperty('--p', (p * 100).toFixed(2) + '%');
+    root.querySelector('.vp-cur').textContent = fmtShort(v.currentTime);
+    root.querySelector('.vp-dur').textContent = fmtShort(v.duration || 0);
+  };
+  const sync = () => {
+    const playing = !v.paused;
+    root.classList.toggle('playing', playing);
+    root.querySelectorAll('[data-vp="toggle"]').forEach(b => { b.innerHTML = ic(playing ? 'pause' : 'play'); b.setAttribute('aria-label', playing ? 'Pausar' : 'Tocar'); });
+    const muted = v.muted || v.volume === 0, mb = root.querySelector('[data-vp="mute"]');
+    mb.innerHTML = ic(muted ? 'mute' : 'volume'); mb.setAttribute('aria-label', muted ? 'Ligar o som' : 'Tirar o som');
+    vol.value = v.muted ? 0 : v.volume; vol.style.setProperty('--p', (vol.value * 100) + '%');
+    wake();
+  };
+  const toggle = () => { if (v.paused) v.play().catch(() => toast('Não consegui tocar o vídeo.', 'error')); else v.pause(); };
+  ['play', 'pause', 'volumechange'].forEach(t => v.addEventListener(t, sync));
+  ['timeupdate', 'loadedmetadata', 'seeked'].forEach(t => v.addEventListener(t, paint));
+  v.addEventListener('ended', () => { root.classList.remove('idle'); sync(); });
+  v.addEventListener('click', toggle);
+  v.addEventListener('dblclick', () => toggleFullscreen(root));
+  seek.addEventListener('input', () => { if (v.duration) v.currentTime = seek.value / 1000 * v.duration; paint(); });
+  vol.addEventListener('input', () => { v.volume = +vol.value; v.muted = v.volume === 0; });
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-vp]'); if (!b) return;
+    if (b.dataset.vp === 'toggle') toggle();
+    if (b.dataset.vp === 'mute') { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = 1; }
+    if (b.dataset.vp === 'fs') toggleFullscreen(root);
+  });
+  root.addEventListener('pointermove', wake);
+  root.addEventListener('keydown', e => {
+    if (e.target.matches('input')) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'k') toggle();
+    else if (k === 'f') toggleFullscreen(root);
+    else if (k === 'm') v.muted = !v.muted;
+    else if (k === 'arrowleft') v.currentTime = Math.max(0, v.currentTime - 5);
+    else if (k === 'arrowright') v.currentTime = Math.min(v.duration || 0, v.currentTime + 5);
+    else return;
+    e.preventDefault(); wake();
+  });
+  sync(); paint();
+}
+// Tela cheia do player ou da prévia. O navegador pode recusar (ex.: dentro de um iframe sem permissão).
+function toggleFullscreen(el) {
+  if (document.fullscreenElement) { document.exitFullscreen?.(); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { toast('Este navegador não abre a tela cheia aqui.', 'info'); return; }
+  Promise.resolve(req.call(el)).catch(() => toast('Este navegador não abre a tela cheia aqui.', 'info'));
+}
+document.addEventListener('fullscreenchange', () => {
+  const fs = document.fullscreenElement;
+  $$('[data-vp="fs"], #stage-fs-btn').forEach(b => {
+    const on = !!fs && fs.contains(b);
+    b.innerHTML = ic(on ? 'shrink' : 'expand'); b.setAttribute('aria-label', on ? 'Sair da tela cheia' : 'Tela cheia');
+  });
+  if (S.view === 'visual') renderStage();   // a letra da prévia é medida de novo no tamanho novo
+});
 let renderedJobKey = '';
 function renderJob() {
-  const j = S.job, running = j && ['queued', 'running'].includes(j.state);
+  const j = S.job, running = jobRunning(), pct = Math.round(((j && j.progress) || 0) * 100);
   // O cartão com o vídeo pronto só é redesenhado quando muda (para não reiniciar o player).
-  const key = j ? `${j.id}|${j.state}|${running ? Math.round((j.progress || 0) * 100) + j.label + j.queue_position + Math.floor(Date.now() / 1000) : ''}` : 'none';
+  const key = j ? `${j.id}|${j.state}|${running ? pct + j.label + j.queue_position + Math.floor(Date.now() / 1000) : ''}` : 'none';
   if (key !== renderedJobKey) {
     renderedJobKey = key;
-    const html = jobCardHTML();
-    const forGerar = !j || j.origin !== 'sync', forSync = j && j.origin === 'sync';
-    $('#result-gerar').innerHTML = forGerar ? html : emptyResult();
-    $('#result-sync').innerHTML = forSync ? html : '';
-    $('#result-sync').hidden = !forSync;
+    $('#result').innerHTML = jobCardHTML();
+    if ($('#vp')) bindPlayer($('#vp'));
+    const [h, p] = jobHeader();
+    $('#video-h').textContent = h; $('#video-p').innerHTML = p;
   }
-  ['#go', '#go-sync'].forEach(s => { $(s).disabled = !!running; });
-  $('#go').innerHTML = running ? `${ic('refresh', 'ic spin')}Gerando… ${Math.round((j.progress || 0) * 100)}%` : `${ic('wand')}Gerar karaokê`;
-  const mini = $('#job-mini');
-  mini.hidden = !j;
-  if (running) mini.innerHTML = `<div class="r">${ic('refresh', 'ic spin')}<span class="fade">Gerando · ${Math.round((j.progress || 0) * 100)}%</span></div><div class="bar"><i style="width:${((j.progress || 0) * 100).toFixed(1)}%"></i></div>`;
-  else if (j && j.state === 'done') mini.innerHTML = `<div class="r" style="color:var(--positive-ink)">${ic('check')}<span class="fade">Vídeo pronto</span></div>`;
-  else if (j && j.state === 'error') mini.innerHTML = `<div class="r" style="color:var(--danger-ink)">${ic('alert')}<span class="fade">A geração falhou</span></div>`;
+  // Andamento no topo, para quem saiu da tela do vídeo.
+  const chip = $('#job-chip');
+  chip.hidden = !j || S.view === 'video';
+  chip.className = 'job-chip' + (j && j.state === 'done' ? ' done' : j && j.state === 'error' ? ' error' : '');
+  if (running) chip.innerHTML = `<span class="fill" style="width:${pct}%"></span>${ic('refresh', 'ic spin')}<span><span class="lbl-long">Gerando · </span>${pct}%</span>`;
+  else if (j && j.state === 'done') chip.innerHTML = `${ic('check')}<span>Vídeo pronto</span>`;
+  else if (j && j.state === 'error') chip.innerHTML = `${ic('alert')}<span>A geração falhou</span>`;
+  // Tela inicial: atalho para o último vídeo.
+  $('#home-last').innerHTML = !j ? '' : running
+    ? `<div class="last">${ic('refresh', 'ic spin')}<span class="nm">Gerando um karaokê · ${pct}%</span><button class="btn sm" data-go="video">Acompanhar</button></div>`
+    : j.state === 'done' ? `<div class="last">${ic('film')}<span class="nm">Último vídeo: ${esc(j.result.video.name)}</span><button class="btn sm" data-go="video">Ver</button></div>` : '';
+  if (S.view === 'visual') renderStepNav();
 }
-const emptyResult = () => `<div class="ch"><div class="grow"><h2 class="ct">${ic('film')}Resultado</h2></div></div>
-  <div class="empty">${ic('film')}<div>O vídeo aparece aqui quando a geração terminar.</div></div>`;
 
 // ======================================================================
 // SINCRONIZAÇÃO ASSISTIDA
@@ -1041,13 +1337,12 @@ function tick() {
   syncRaf = requestAnimationFrame(loop);
 }
 const sourceIds = () => S.mode === 'mix' ? 'mix:' + (S.audio?.id || '') : 'stems:' + (S.vocals?.id || '') + '|' + (S.instrumental?.id || '');
-function markSyncStale() { if (S.view === 'sync') renderSync(); }
+function markSyncStale() { if (S.view === 'marcar') renderSync(); }
 const syncIsStale = () => sync.loaded && (sync.ids !== sourceIds() || sync.lyricsKey !== cleanLyrics(S.lyrics).join('\n'));
 
 async function loadSync() {
-  const err = S.mode === 'mix' ? (!S.audio && 'Envie a música na tela Gerar primeiro.') : ((!S.vocals || !S.instrumental) && 'Envie o vocal e o instrumental na tela Gerar primeiro.');
-  if (err) { toast(err, 'error'); return; }
-  if (!cleanLyrics(S.lyrics).length) { toast('Cole a letra na tela Gerar: a sincronização assistida precisa dela.', 'error'); return; }
+  const err = stepError('musica');
+  if (err) { toast(esc(err), 'error'); return; }
   player.pause();
   sync.loading = true; renderSync();
   try {
@@ -1055,24 +1350,32 @@ async function loadSync() {
     Object.assign(sync, { loaded: true, sourceKey: data.source_key, ids: sourceIds(), lyricsKey: cleanLyrics(S.lyrics).join('\n'),
       lines: data.lines, marks: {}, ends: {}, current: 0, hold: null, errors: {} });
     player.bind(data.audio_url);
-    toast(`${data.lines.length} linhas carregadas. Clique na lista e aperte Enter para começar.`, 'info');
+    toast(`${data.lines.length} linhas carregadas. Aperte Enter para tocar e Enter de novo no começo de cada linha.`, 'info');
   } catch (e) { toast(esc(e.message), 'error'); }
   sync.loading = false;
-  renderSync();
+  renderSync(); renderStepNav();
+  $('#lines')?.focus({ preventScroll: true });
+}
+// O que falta para sair da etapa de marcação.
+function syncReadyError() {
+  if (sync.loading) return 'Espere o áudio carregar.';
+  if (!sync.loaded) return 'Carregue a letra e a música para marcar as linhas.';
+  if (syncIsStale()) return 'A música ou a letra mudou depois de carregar. Carregue de novo para marcar a versão atual.';
+  const errs = validateMarks();
+  if (errs.length) return errs[0];
+  if (!Object.keys(sync.marks).length) return 'Marque o início de pelo menos uma linha (de preferência de todas).';
+  return null;
 }
 function renderSync() {
-  const name = S.mode === 'mix' ? S.audio?.name : S.instrumental?.name;
-  $('#sync-pill').innerHTML = sync.loaded ? `${ic('music')}${esc(name || 'Música carregada')}` : `${ic('alert')}Nada carregado`;
-  $('#sync-reload').disabled = sync.loading;
   $('#sync-stale').innerHTML = syncIsStale()
-    ? `<div class="callout warning">${ic('alert')}<div>A música ou a letra mudou depois de carregar. <button class="link" id="stale-reload">Carregar de novo</button> para marcar a versão atual.</div></div>` : '';
+    ? `<div class="callout warning">${ic('alert')}<div>A música ou a letra mudou depois de carregar. <button class="link" id="stale-reload">Carregar de novo</button> para marcar a versão atual (as marcações atuais são apagadas).</div></div>` : '';
   if (sync.loading) {
     $('#sync-player').innerHTML = `<div class="empty">${ic('refresh', 'ic spin')}<div>Preparando o áudio…</div></div>`;
     return;
   }
   if (!sync.loaded) {
-    $('#sync-player').innerHTML = `<div class="empty">${ic('keyboard')}<div>Envie a música e cole a letra na tela <b>Gerar</b>,<br>depois clique em <b>Carregar letra e música</b>.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" data-go="gerar">Ir para Gerar</button><button class="btn primary" id="sync-load-empty">Carregar letra e música</button></div></div>`;
+    $('#sync-player').innerHTML = `<div class="empty">${ic('keyboard')}<div>Não consegui carregar a música e a letra.</div>
+      <button class="btn primary" id="sync-load-empty">${ic('refresh')}Tentar de novo</button></div>`;
     $('#marks-body').innerHTML = ''; $('#marks-err').innerHTML = '';
     return;
   }
@@ -1114,7 +1417,7 @@ function drawWave() {
   }
 }
 function refreshSync(scroll) {
-  if (S.view !== 'sync' || !sync.loaded || !$('#lines')) return;
+  if (S.view !== 'marcar' || !sync.loaded || !$('#lines')) return;
   const t = player.now(), dur = player.dur;
   $('#clock-now').textContent = fmtTime(t);
   $('#clock-dur').textContent = '/ ' + fmtShort(dur);
@@ -1137,7 +1440,7 @@ function refreshSync(scroll) {
   $('#sync-bar').style.width = (n / total * 100) + '%';
   if (scroll !== false) { const cur = document.querySelector(`.ln[data-i="${sync.current}"]`); if (cur) cur.scrollIntoView({ block: 'nearest' }); }
 }
-function syncChanged() { renderMarksTable(); refreshSync(); drawWave(); }
+function syncChanged() { renderMarksTable(); refreshSync(); drawWave(); renderStepNav(); }
 function mark() {
   if (sync.current >= sync.lines.length) return -1;
   const t = Math.round(player.now() * 100) / 100, cur = sync.current;
@@ -1161,7 +1464,7 @@ function undo() {
   syncChanged();
 }
 function onSyncKey(ev) {
-  if (S.view !== 'sync' || !sync.loaded || $('#overlay').children.length || pop) return;
+  if (S.view !== 'marcar' || !sync.loaded || $('#overlay').children.length || pop) return;
   const tag = (ev.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
   const handled = ['Enter', 'NumpadEnter', 'Space', 'Backspace', 'Escape', 'ArrowLeft', 'ArrowRight'];
@@ -1213,16 +1516,6 @@ function validateMarks() {
   $('#marks-err').innerHTML = errs.length ? `<div class="callout danger">${ic('alert')}<div>${esc(errs[0])}${errs.length > 1 ? ` (+${errs.length - 1})` : ''}</div></div>` : '';
   return errs;
 }
-function generateSynced() {
-  if (!sync.loaded) { toast('Clique em “Carregar letra e música” e marque as linhas primeiro.', 'error'); return; }
-  if (syncIsStale()) { toast('A música ou a letra mudou depois de carregar. Clique em “Carregar letra e música” de novo.', 'error'); return; }
-  const errs = validateMarks();
-  if (errs.length) { toast(esc(errs[0]), 'error'); return; }
-  if (!Object.keys(sync.marks).length) { toast('Marque o início de pelo menos uma linha (de preferência de todas).', 'error'); return; }
-  const rows = sync.lines.map((l, i) => [i + 1, i in sync.marks ? fmtTime(sync.marks[i]) : '', i in sync.ends ? fmtTime(sync.ends[i]) : '', l]);
-  player.pause();
-  startJob('sync', { sync: { rows, lines: sync.lines, source_key: sync.sourceKey } });
-}
 
 // ======================================================================
 // ARMAZENAMENTO
@@ -1234,7 +1527,7 @@ async function loadStorage() {
 function renderStorage() {
   const st = S.storage; if (!st) return;
   const cache = st.cache, output = st.output, models = st.models.bytes, total = cache.bytes + output.bytes + models;
-  if (S.view !== 'storage') return;
+  if (S.view !== 'armazenamento') return;
   $('#st-pill').innerHTML = `${ic('folder')}${fmtBytes(cache.bytes + output.bytes)} podem ser liberados`;
   $('#st-total').textContent = `${fmtBytes(total)} no total, contando os modelos de IA`;
   const pct = b => total ? (b / total * 100).toFixed(2) + '%' : '0%';
@@ -1286,22 +1579,27 @@ document.addEventListener('click', e => {
     return;
   }
   if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.step) return go(t.dataset.step);
+  if (t.dataset.syncmode) return setSyncMode(t.dataset.syncmode);
   if (t.dataset.themeSet) { S.theme = t.dataset.themeSet; applyTheme(); drawWave(); return; }
-  if (t.dataset.mode) { S.mode = t.dataset.mode; renderSource(); renderPanel('fundo'); renderStage(); markSyncStale(); return; }
-  if (t.dataset.remove) { S[t.dataset.remove] = null; rerenderDrop(t.dataset.remove); renderStage(); markSyncStale(); return; }
-  if (t.dataset.pv) { S.pv = t.dataset.pv; clearExact(); renderStage(); return; }
-  if (t.dataset.vtab) { S.vtab = t.dataset.vtab; store.set('ak-vtab', S.vtab); renderVTabs(); return; }
+  if (t.dataset.mode) { S.mode = t.dataset.mode; renderSource(); renderPanel('fundo'); renderStage(); markSyncStale(); renderStepNav(); return; }
+  if (t.dataset.remove) { S[t.dataset.remove] = null; rerenderDrop(t.dataset.remove); renderStage(); markSyncStale(); renderStepNav(); return; }
+  if (t.dataset.pv) { S.pv = t.dataset.pv; renderStage(); return; }
+  if (t.dataset.vtab) { const prev = S.vtab; S.vtab = t.dataset.vtab; store.set('ak-vtab', S.vtab); renderVTabs(prev); return; }
   if (t.dataset.clear) return askClear(t.dataset.clear);
   if (t.dataset.cpick) return openColor(t, t.dataset.cpick, t.dataset.label || 'Cor');
   if (t.dataset.toggle) {
     S.o[t.dataset.toggle] = !S.o[t.dataset.toggle];
     t.setAttribute('aria-checked', S.o[t.dataset.toggle]);
+    if (t.dataset.toggle === 'outro') { S.pv = S.o.outro ? 'final' : 'letra'; renderPanel('abertura'); }
     optionsChanged();
     return;
   }
   if (t.dataset.val && t.closest('[data-seg]')) {
     const name = t.closest('[data-seg]').dataset.seg;
     S.o[name] = t.dataset.val;
+    if (/^title_/.test(name)) { S.pv = 'abertura'; pvJump = true; }
+    if (/^outro_/.test(name)) S.pv = 'final';
     optionsChanged();
     renderPanel(S.vtab);
     return;
@@ -1316,24 +1614,27 @@ document.addEventListener('click', e => {
     return;
   }
   switch (t.id) {
-    case 'collapse': S.mini = !S.mini; $('#side').classList.toggle('mini', S.mini); store.set('ak-mini', S.mini ? '1' : '0'); setTimeout(() => { drawWave(); renderStage(); }, 300); break;
-    case 'burger': $('#side').classList.add('open'); $('#navscrim').hidden = false; break;
-    case 'job-mini': go(S.job?.origin === 'sync' ? 'sync' : 'gerar'); break;
-    case 'go': startJob('gerar'); break;
-    case 'go-sync': generateSynced(); break;
-    case 'job-dismiss': S.job = null; renderJob(); break;
-    case 'sync-reload': case 'stale-reload': case 'sync-load-empty': loadSync(); break;
+    case 'start': go('musica'); break;
+    case 'nav-next': goNext(); break;
+    case 'stage-fs-btn': toggleFullscreen($('#stage-fs')); break;
+    case 'nav-back': goBack(); break;
+    case 'job-chip': go('video'); break;
+    case 'st-back': go(S.prevView || 'inicio'); break;
+    case 'new-song': newSong(); break;
+    case 'job-retry': startJob(); break;
+    case 'try-assisted':
+      setSyncMode('assistida');
+      go(cleanLyrics(S.lyrics).length ? 'marcar' : 'musica');
+      break;
+    case 'stale-reload': case 'sync-load-empty': loadSync(); break;
     case 'play': player.toggle(); $('#lines')?.focus({ preventScroll: true }); break;
     case 'rw': player.seek(player.now() - 3); break;
     case 'ff': player.seek(player.now() + 3); break;
     case 'undo': undo(); break;
-    case 'lyr-clear': S.lyrics = ''; $('#lyrics').value = ''; store.set('ak-lyrics', ''); renderLyricsSummary(); renderStage(); markSyncStale(); break;
-    case 'reset-look': applyTheme_(PRESET_THEMES[0]); toast('Visual padrão restaurado.', 'ok'); break;
+    case 'lyr-clear': S.lyrics = ''; $('#lyrics').value = ''; store.set('ak-lyrics', ''); renderLyricsSummary(); renderStage(); markSyncStale(); renderStepNav(); break;
     case 'lang': openLang(t); break;
     case 'font-btn': openFontMenu(t); break;
     case 'grad-add': S.o.gradient_colors.push(PRESETS[(S.o.gradient_colors.length * 5 + 6) % PRESETS.length]); optionsChanged(); renderPanel('fundo'); break;
-    case 'exact-btn': exactPreview(); break;
-    case 'exact-close': clearExact(); $('#pv-res').textContent = ''; break;
     case 'st-refresh': loadStorage(); break;
     case 'theme-save': {
       const name = ($('#theme-name').value || '').trim();
@@ -1351,7 +1652,6 @@ document.addEventListener('keydown', e => {
   const del = e.target.closest && e.target.closest('[data-theme-del]');
   if (del && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); del.click(); }
 });
-$('#navscrim').addEventListener('click', closeNav);
 document.addEventListener('click', e => {
   const ln = e.target.closest('.ln'); if (!ln) return;
   sync.current = +ln.dataset.i;
@@ -1381,12 +1681,11 @@ document.addEventListener('input', e => {
   switch (t.id) {
     case 'title': case 'artist':
       S.o[t.id] = t.value;
-      if (S.pv !== 'abertura' && t.value) S.pv = 'abertura';
       optionsChanged();
-      { const btn = document.querySelector('[data-toggle="outro"]'); const has = !!((S.o.title || '').trim() || (S.o.artist || '').trim()); if (btn && btn.disabled === has) renderPanel('abertura'); }
+      renderPanel('abertura');
       break;
     case 'lyrics':
-      S.lyrics = t.value; renderLyricsSummary(); renderStage();
+      S.lyrics = t.value; renderLyricsSummary(); renderStage(); renderStepNav();
       clearTimeout(lyricsTimer); lyricsTimer = setTimeout(() => { store.set('ak-lyrics', S.lyrics); markSyncStale(); }, 400);
       break;
   }
@@ -1419,20 +1718,19 @@ document.addEventListener('keydown', onSyncKey, true);
 document.addEventListener('keyup', onSyncKeyUp, true);
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 let resizeTimer = 0;
-addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawWave(); renderStage(); }, 120); });
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawWave(); renderStage(); equalizeSteps(); moveTabInk(false); }, 120); });
 
 // ======================================================================
 // Início
 // ======================================================================
 async function init() {
   hydrateIcons(document);
-  $('#collapse').innerHTML = ic('left');
-  $('#side').classList.toggle('mini', S.mini);
   applyTheme();
+  document.fonts?.ready.then(equalizeSteps);
   try {
     S.cfg = await api('/api/config');
   } catch (e) {
-    document.querySelector('.main').insertAdjacentHTML('afterbegin', `<div class="page"><div class="callout danger">${ic('alert')}<div>Não consegui falar com o servidor do AutoKaraoke. Ele está aberto? Rode <span class="mono">.venv/bin/python server.py</span> e recarregue a página.</div></div></div>`);
+    document.querySelector('.views').insertAdjacentHTML('afterbegin', `<div class="pane"><div class="step-h"><div class="callout danger">${ic('alert')}<div>Não consegui falar com o servidor do One More Song. Ele está aberto? Rode <span class="mono">.venv/bin/python server.py</span> e recarregue a página.</div></div></div></div>`);
     return;
   }
   S.defaults = { ...S.cfg.defaults, gradient_colors: [...S.cfg.defaults.gradient_colors], language: 'auto' };
@@ -1440,16 +1738,15 @@ async function init() {
   S.o = { ...S.defaults, ...Object.fromEntries(Object.entries(saved).filter(([k]) => k in S.defaults)), title: '', artist: '' };
   S.o.gradient_colors = [...(S.o.gradient_colors || S.defaults.gradient_colors)];
   if (!S.cfg.fonts.some(f => f.id === S.o.font)) S.o.font = S.defaults.font;
-  if (['image', 'video'].includes(S.o.background_type)) S.o.background_type = S.defaults.background_type;  // o arquivo não fica guardado
+  if (['image', 'video', 'cover'].includes(S.o.background_type)) S.o.background_type = S.defaults.background_type;  // o arquivo não fica guardado (e a capa do álbum deixou de existir)
   S.lyrics = store.get('ak-lyrics') || '';
   $('#lyrics').value = S.lyrics;
-  renderSource(); renderLyricsSummary(); renderLang(); renderVTabs(); renderStage(); renderContrast(); renderJob();
-  loadStorage();
+  renderSource(); renderSyncMode(); renderLang(); renderJob();
   try {   // retoma uma geração que já estava rodando (ex.: a página foi recarregada)
     const { job } = await api('/api/jobs/active');
-    if (job) { S.job = { ...job, origin: store.get('ak-job-origin') || 'gerar' }; renderJob(); pollJob(); }
+    if (job) { S.job = { ...job, origin: S.syncMode === 'assistida' ? 'sync' : 'gerar' }; renderJob(); pollJob(); }
   } catch (e) { /* sem geração em andamento */ }
-  go(location.hash.slice(1) || 'gerar');
+  go(location.hash.slice(1) || 'inicio', { silent: true });
 }
 init();
 })();

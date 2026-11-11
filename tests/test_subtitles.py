@@ -6,9 +6,9 @@ import numpy as np
 import pysubs2
 import pytest
 
-from autokaraoke.config import KaraokeOptions
-from autokaraoke.render import escape_filter_value
-from autokaraoke.subtitles import (
+from onemoresong.config import KaraokeOptions
+from onemoresong.render import escape_filter_value
+from onemoresong.subtitles import (
     COUNTDOWN_STYLE,
     FONT_DIR,
     LEAD_IN_MAX,
@@ -18,7 +18,7 @@ from autokaraoke.subtitles import (
     layout_events,
     text_width,
 )
-from autokaraoke.timing import Line, Word
+from onemoresong.timing import Line, Word
 
 K_TAG = re.compile(r"\\kf?(\d+)")
 
@@ -189,7 +189,7 @@ def test_bigger_font_spreads_the_two_lines(tmp_path):
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg com libass")
 def test_font_size_changes_rendered_text_height(tmp_path):
-    from autokaraoke.render import render_preview
+    from onemoresong.render import render_preview
     from PIL import Image
 
     def text_height(size):

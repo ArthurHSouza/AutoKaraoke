@@ -1,4 +1,4 @@
-"""Interface web local do AutoKaraoke (Gradio). Rode com: .venv/bin/python app.py"""
+"""Interface web local do One More Song (Gradio). Rode com: .venv/bin/python app.py"""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")  # nada é enviado pa
 
 import gradio as gr
 
-from autokaraoke import cache as storage
-from autokaraoke import pipeline, sync_ui
-from autokaraoke.config import (
+from onemoresong import cache as storage
+from onemoresong import pipeline, sync_ui
+from onemoresong.config import (
     FONT_SIZE_MAX, FONT_SIZE_MIN, OUTLINE_MAX, OUTLINE_MIN, RESOLUTIONS, KaraokeOptions,
 )
-from autokaraoke.lyrics import clean_lyrics
-from autokaraoke.render import render_preview
+from onemoresong.lyrics import clean_lyrics
+from onemoresong.render import render_preview
 
 LANGUAGES = [
     ("Automático", "auto"), ("Inglês", "en"), ("Português", "pt"), ("Espanhol", "es"),
@@ -25,7 +25,7 @@ LANGUAGES = [
 ]
 LANGUAGE_NAMES = {code: name for name, code in LANGUAGES}
 DEFAULTS = KaraokeOptions()
-PREVIEW_DIR = Path(tempfile.mkdtemp(prefix="autokaraoke-preview-"))
+PREVIEW_DIR = Path(tempfile.mkdtemp(prefix="onemoresong-preview-"))
 
 
 def make_options(bg, text, highlight, outline_color, outline_width, font_size, lyrics, language, resolution,
@@ -188,8 +188,8 @@ def cancel_clear():
 
 
 # Arquivos temporários do Gradio (cópias de uploads e vídeos): verifica a cada hora e apaga os com mais de 1 dia.
-with gr.Blocks(title="AutoKaraoke", analytics_enabled=False, delete_cache=(3600, 86400)) as demo:
-    gr.Markdown("# 🎤 AutoKaraoke\nEnvie uma música, escolha as cores e gere o vídeo de karaokê sem a voz original.")
+with gr.Blocks(title="One More Song", analytics_enabled=False, delete_cache=(3600, 86400)) as demo:
+    gr.Markdown("# 🎤 One More Song\nEnvie uma música, escolha as cores e gere o vídeo de karaokê sem a voz original.")
     loaded = gr.State({})
     with gr.Row():
         with gr.Column(scale=1):

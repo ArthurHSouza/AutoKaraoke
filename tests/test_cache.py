@@ -1,6 +1,6 @@
 import pytest
 
-from autokaraoke import cache
+from onemoresong import cache
 
 HASH_A = "a" * 64
 HASH_B = "0123456789abcdef" * 4

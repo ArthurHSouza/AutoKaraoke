@@ -3,168 +3,205 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AutoKaraoke</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230030cc'/%3E%3Cpath d='M16 7a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0v-6a3 3 0 0 0-3-3Zm6 9a6 6 0 0 1-12 0m6 6v3' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>One More Song</title>
+<link rel="icon" href="marca/favicon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="marca/favicon-32.png?v=2" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="marca/favicon-180.png?v=2">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="flow.css">
 </head>
 <body>
-<div class="app">
-  <aside class="side" id="side">
-    <button class="collapse-btn" id="collapse" aria-label="Recolher menu"></button>
-    <div class="side-head">
-      <span class="mark" data-ic="mic"></span>
-      <span class="wm fade">AutoKaraoke</span>
+<header class="top" id="top">
+  <button class="brand" data-go="inicio" aria-label="One More Song: voltar ao início">
+    <span class="logo-ic" aria-hidden="true"></span><span class="wm">One More Song</span>
+  </button>
+  <nav class="stepper" id="stepper" aria-label="Etapas" hidden></nav>
+  <div class="top-r">
+    <button class="job-chip" id="job-chip" hidden></button>
+    <button class="btn icon ghost" data-go="armazenamento" data-tip="Armazenamento" aria-label="Armazenamento"><span data-ic="drive"></span></button>
+    <div class="themes" role="group" aria-label="Tema da interface">
+      <button data-theme-set="light" data-tip="Claro" aria-label="Tema claro"><span data-ic="sun"></span></button>
+      <button data-theme-set="dark" data-tip="Escuro" aria-label="Tema escuro"><span data-ic="moon"></span></button>
+      <button data-theme-set="system" data-tip="Igual ao sistema" aria-label="Tema igual ao sistema"><span data-ic="monitor"></span></button>
     </div>
-    <nav class="navs" aria-label="Seções">
-      <div class="nav-lbl fade">Criar</div>
-      <button class="ri" data-go="gerar" data-tip="Gerar"><span data-ic="wand"></span><span class="lb fade">Gerar</span></button>
-      <button class="ri" data-go="sync" data-tip="Sincronização assistida"><span data-ic="keyboard"></span><span class="lb fade">Sincronização assistida</span></button>
-      <div class="nav-lbl fade" style="margin-top:16px">Sistema</div>
-      <button class="ri" data-go="storage" data-tip="Armazenamento"><span data-ic="drive"></span><span class="lb fade">Armazenamento</span></button>
-    </nav>
-    <div class="side-foot">
-      <button class="job-mini" id="job-mini" hidden></button>
-      <div class="themes" role="group" aria-label="Tema da interface">
-        <button data-theme-set="light"><span data-ic="sun"></span><span class="fade">Claro</span></button>
-        <button data-theme-set="dark"><span data-ic="moon"></span><span class="fade">Escuro</span></button>
-        <button data-theme-set="system"><span data-ic="monitor"></span><span class="fade">Sistema</span></button>
+  </div>
+</header>
+
+<main class="views" id="views">
+  <!-- ===================== INÍCIO ===================== -->
+  <section class="view home" id="view-inicio">
+    <span class="start-bg" aria-hidden="true"></span>
+    <span class="start-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <button class="start" id="start" aria-describedby="start-sub">
+      <span class="logo-ic start-logo" aria-hidden="true"></span>
+      <span class="start-t" aria-label="Karaokêtizar música">
+        <span class="kw"><span class="b">Karaokêtizar</span><span class="f" aria-hidden="true">Karaokêtizar</span></span>
+        <span class="kw"><span class="b">música</span><span class="f" aria-hidden="true">música</span></span>
+      </span>
+      <span class="start-sub" id="start-sub">Envie um MP3 e saia com o vídeo pronto para cantar</span>
+      <span class="start-go">Começar<span data-ic="arrow"></span></span>
+    </button>
+    <div class="home-foot">
+      <span class="local"><i></i>Roda neste computador. Nada sai daqui.</span>
+      <div id="home-last"></div>
+    </div>
+  </section>
+
+  <!-- ===================== ETAPA: MÚSICA E LETRA ===================== -->
+  <section class="view pane" id="view-musica" hidden>
+    <header class="step-h">
+      <h1>Música e letra</h1>
+      <p>Envie o áudio, diga o nome da música e escolha como a letra vai ser sincronizada.</p>
+    </header>
+    <div class="step-body narrow">
+      <div class="card" id="card-audio">
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="music"></span>Áudio</h2><p class="cs">MP3, WAV ou FLAC.</p></div></div>
+        <div class="seg wide" id="mode-seg" role="radiogroup" aria-label="Tipo de áudio">
+          <button data-mode="mix" role="radio">Música completa</button>
+          <button data-mode="stems" role="radio">Vocal e instrumental separados</button>
+        </div>
+        <div id="src-mix"></div>
+        <div id="src-stems" class="stack" style="gap:10px"></div>
+        <p class="hint" id="mode-hint"></p>
       </div>
-      <div class="local"><i></i><span class="fade">Rodando neste computador</span></div>
-    </div>
-  </aside>
-  <div class="navscrim" id="navscrim" hidden></div>
 
-  <main class="main">
-    <div class="topbar">
-      <button class="btn icon ghost" id="burger" aria-label="Abrir menu"><span data-ic="menu"></span></button>
-      <span class="mark" data-ic="mic" style="width:28px;height:28px"></span>
-      <b class="wm" style="font-size:17px">AutoKaraoke</b>
-    </div>
+      <div class="card">
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="film"></span>Sobre a música</h2><p class="cs">Opcional. Com título ou artista, o vídeo abre com eles na tela.</p></div></div>
+        <div class="grid g2">
+          <div class="field"><label class="lbl" for="title">Título</label><input class="input" id="title" placeholder="ex.: Luz da Cidade" maxlength="80" autocomplete="off"></div>
+          <div class="field"><label class="lbl" for="artist">Artista ou banda</label><input class="input" id="artist" placeholder="ex.: Banda Exemplo" maxlength="80" autocomplete="off"></div>
+        </div>
+      </div>
 
-    <!-- ===================== GERAR ===================== -->
-    <section class="view" id="view-gerar">
-      <header class="hero">
-        <div class="hero-t"><span data-ic="wand"></span><h1>Gerar karaokê</h1></div>
-        <span class="pill"><span data-ic="cpu"></span>Uma geração por vez</span>
-        <span class="pill"><i class="dot"></i>Nada sai do seu computador</span>
-      </header>
-      <div class="page split">
-        <div class="stack">
-          <!-- Áudio -->
-          <div class="card">
-            <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="music"></span>Áudio</h2><p class="cs">MP3, WAV ou FLAC.</p></div></div>
-            <div class="seg wide" id="mode-seg" role="radiogroup" aria-label="Tipo de áudio">
-              <button data-mode="mix" role="radio">Música completa</button>
-              <button data-mode="stems" role="radio">Vocal e instrumental separados</button>
-            </div>
-            <div id="src-mix"></div>
-            <div id="src-stems" class="stack" style="gap:10px"></div>
-            <p class="hint" id="mode-hint"></p>
+      <div class="card">
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="clock"></span>Sincronização da letra</h2><p class="cs">Dá para trocar depois, voltando a esta etapa.</p></div></div>
+        <div class="choices" role="radiogroup" aria-label="Como sincronizar a letra">
+          <button class="choice" role="radio" data-syncmode="auto">
+            <span class="ck" data-ic="check"></span>
+            <span class="ci" data-ic="wand"></span>
+            <b>Automática</b>
+            <span>O programa encaixa cada palavra na voz. Sem letra colada, ela é transcrita.</span>
+          </button>
+          <button class="choice" role="radio" data-syncmode="assistida">
+            <span class="ck" data-ic="check"></span>
+            <span class="ci" data-ic="keyboard"></span>
+            <b>Assistida</b>
+            <span>Você ouve a música e aperta <span class="kbd">Enter</span> no começo de cada linha. Para quando a automática erra.</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card" id="card-lyrics">
+        <div class="ch">
+          <div class="grow"><h2 class="ct"><span data-ic="text"></span>Letra <span class="badge" id="lyr-need"></span></h2><p class="cs" id="lyr-sum"></p></div>
+          <button class="btn sm ghost" id="lyr-clear">Limpar</button>
+        </div>
+        <textarea class="textarea" id="lyrics" spellcheck="false"></textarea>
+        <p class="hint lyr-hint" id="lyr-hint"></p>
+        <div class="grid g2">
+          <div class="field">
+            <span class="lbl" id="lang-l">Idioma da letra</span>
+            <button class="fsel" id="lang" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lang-l lang-v"><span class="v" id="lang-v"></span><span class="code" id="lang-c"></span><span data-ic="chev"></span></button>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-          <!-- Letra -->
-          <div class="card">
-            <div class="ch">
-              <div class="grow"><h2 class="ct"><span data-ic="text"></span>Letra</h2><p class="cs" id="lyr-sum"></p></div>
-              <button class="btn sm ghost" id="lyr-clear">Limpar</button>
-            </div>
-            <textarea class="textarea" id="lyrics" spellcheck="false" placeholder="Cole a letra aqui para sincronizá-la com a música.&#10;Deixe vazio para transcrever automaticamente."></textarea>
-            <div class="grid g2">
-              <div class="field">
-                <span class="lbl" id="lang-l">Idioma da letra</span>
-                <button class="fsel" id="lang" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lang-l lang-v"><span class="v" id="lang-v"></span><span class="code" id="lang-c"></span><span data-ic="chev"></span></button>
-              </div>
-              <p class="hint" style="align-self:end">Com a letra, cada palavra é encaixada na voz. Sem ela, a letra é transcrita automaticamente (bom para testar, menos preciso).</p>
-            </div>
-          </div>
+  <!-- ===================== ETAPA: MARCAR AS LINHAS ===================== -->
+  <section class="view pane" id="view-marcar" hidden>
+    <header class="step-h">
+      <h1>Marcar as linhas</h1>
+      <p>Aperte <span class="kbd">Enter</span> no <b>início de cada linha</b>. Segure o <span class="kbd">Enter</span> até a linha acabar para marcar também o <b>fim</b>. Pode marcar só algumas, mas quanto mais, melhor.</p>
+    </header>
+    <div class="step-body narrow">
+      <div id="sync-stale"></div>
+      <div class="card" id="sync-player"></div>
+      <div class="card">
+        <div class="ch"><div class="grow"><h2 class="ct"><span data-ic="clock"></span>Marcações</h2><p class="cs">Ajuste os tempos se precisar: 83.5 ou 1:23.5</p></div></div>
+        <div id="marks-err"></div>
+        <div class="tw"><table class="t"><thead><tr><th>#</th><th>Início</th><th>Fim</th><th>Letra</th></tr></thead><tbody id="marks-body"></tbody></table></div>
+      </div>
+    </div>
+  </section>
 
-          <!-- Visual do vídeo -->
-          <div class="card" id="visual-card">
-            <div class="ch">
-              <div class="grow"><h2 class="ct"><span data-ic="palette"></span>Visual do vídeo</h2><p class="cs">Tamanhos em pixels numa tela 1080p.</p></div>
-              <button class="btn sm ghost" id="reset-look" data-tip="Volta tudo ao visual padrão"><span data-ic="undo"></span>Restaurar padrão</button>
-            </div>
-            <div class="tabs" role="tablist" id="vtabs">
+  <!-- ===================== ETAPA: VISUAL ===================== -->
+  <section class="view pane" id="view-visual" hidden>
+    <header class="step-h">
+      <h1>Visual do vídeo</h1>
+      <p>Comece por um tema e ajuste o que quiser. A prévia à direita mostra o resultado na hora.</p>
+    </header>
+    <div class="step-body visual-grid">
+      <div class="stack">
+        <div class="card" id="visual-card">
+          <div class="ch">
+            <div class="tabs grow" role="tablist" id="vtabs">
               <button class="tab" role="tab" data-vtab="temas"><span data-ic="sparkle"></span>Temas</button>
-              <button class="tab" role="tab" data-vtab="fundo"><span data-ic="image"></span>Fundo</button>
               <button class="tab" role="tab" data-vtab="texto"><span data-ic="type"></span>Letra</button>
+              <button class="tab" role="tab" data-vtab="fundo"><span data-ic="image"></span>Fundo</button>
               <button class="tab" role="tab" data-vtab="anim"><span data-ic="zap"></span>Animação</button>
               <button class="tab" role="tab" data-vtab="abertura"><span data-ic="film"></span>Abertura e final</button>
             </div>
-            <div class="panel" data-panel="temas" id="panel-temas"></div>
-            <div class="panel" data-panel="fundo" id="panel-fundo" hidden></div>
-            <div class="panel" data-panel="texto" id="panel-texto" hidden></div>
-            <div class="panel" data-panel="anim" id="panel-anim" hidden></div>
-            <div class="panel" data-panel="abertura" id="panel-abertura" hidden></div>
           </div>
-        </div>
-
-        <div class="stack sticky">
-          <div class="card">
-            <div class="ch">
-              <div class="grow"><h2 class="ct"><span data-ic="film"></span>Prévia</h2><p class="cs" id="pv-note">Ao vivo, aproximada. Use a prévia exata para conferir.</p></div>
-              <div class="seg" id="pv-seg"><button data-pv="letra">Letra</button><button data-pv="abertura">Abertura</button></div>
-            </div>
-            <div class="stage" id="stage" aria-label="Prévia do vídeo"></div>
-            <div id="contrast"></div>
-            <div class="pv-actions">
-              <button class="btn" id="exact-btn" data-tip="Desenha um quadro com o mesmo programa que gera o vídeo"><span data-ic="eye"></span>Prévia exata</button>
-              <span class="hint" id="pv-res"></span>
-            </div>
-            <button class="btn primary lg" id="go"><span data-ic="wand"></span>Gerar karaokê</button>
-          </div>
-          <div class="card" id="result-gerar"></div>
+          <div class="panel" data-panel="temas" id="panel-temas"></div>
+          <div class="panel" data-panel="fundo" id="panel-fundo" hidden></div>
+          <div class="panel" data-panel="texto" id="panel-texto" hidden></div>
+          <div class="panel" data-panel="anim" id="panel-anim" hidden></div>
+          <div class="panel" data-panel="abertura" id="panel-abertura" hidden></div>
         </div>
       </div>
-    </section>
+      <aside class="pv-side" aria-label="Prévia do vídeo">
+        <div class="pv-head">
+          <b class="pv-title"><span data-ic="eye"></span>Prévia</b>
+          <div class="seg" id="pv-seg"><button data-pv="abertura">Abertura</button><button data-pv="letra">Letra</button><button data-pv="final">Final</button></div>
+        </div>
+        <div class="stage-fs" id="stage-fs"><div class="stage" id="stage"></div><button class="fs-btn" id="stage-fs-btn" data-tip="Tela cheia" aria-label="Ver a prévia em tela cheia"><span data-ic="expand"></span></button></div>
+        <div id="contrast"></div>
+        <p class="pv-note">Ao vivo e aproximada: o vídeo final pode variar um pouco.</p>
+      </aside>
+    </div>
+  </section>
 
-    <!-- ===================== SINCRONIZAÇÃO ===================== -->
-    <section class="view" id="view-sync" hidden>
-      <header class="hero">
-        <div class="hero-t"><span data-ic="keyboard"></span><h1>Sincronização assistida</h1></div>
-        <span class="pill" id="sync-pill"></span>
-        <button class="btn" id="sync-reload"><span data-ic="refresh"></span>Carregar letra e música</button>
-      </header>
-      <div class="page split">
-        <div class="stack">
-          <div class="callout info"><span data-ic="info"></span><div>Para músicas em que a sincronização automática erra. Ouça a música e aperte <span class="kbd">Enter</span> no <b>início de cada linha</b>. Segure o <span class="kbd">Enter</span> até a linha acabar para marcar também o <b>fim</b>, o que ajuda em vogais arrastadas e antes de pausas. O programa encaixa as palavras dentro de cada linha. Pode marcar só algumas linhas, mas quanto mais, melhor.</div></div>
-          <div id="sync-stale"></div>
-          <div class="card" id="sync-player"></div>
-        </div>
-        <div class="stack sticky">
-          <div class="card">
-            <div class="ch">
-              <div class="grow"><h2 class="ct"><span data-ic="clock"></span>Marcações</h2><p class="cs">Ajuste os tempos se precisar: 83.5 ou 1:23.5</p></div>
-            </div>
-            <div id="marks-err"></div>
-            <div class="tw"><table class="t"><thead><tr><th>#</th><th>Início</th><th>Fim</th><th>Letra</th></tr></thead><tbody id="marks-body"></tbody></table></div>
-            <button class="btn primary lg" id="go-sync"><span data-ic="wand"></span>Gerar karaokê com as marcações</button>
-          </div>
-          <div class="card" id="result-sync" hidden></div>
-        </div>
-      </div>
-    </section>
+  <!-- ===================== ETAPA: VÍDEO ===================== -->
+  <section class="view pane" id="view-video" hidden>
+    <header class="step-h">
+      <h1 id="video-h">Gerando o karaokê</h1>
+      <p id="video-p">Pode deixar esta tela aberta. Se sair, a geração continua e o andamento fica no topo.</p>
+    </header>
+    <div class="step-body narrow">
+      <div class="card" id="result"></div>
+    </div>
+  </section>
 
-    <!-- ===================== ARMAZENAMENTO ===================== -->
-    <section class="view" id="view-storage" hidden>
-      <header class="hero">
-        <div class="hero-t"><span data-ic="drive"></span><h1>Armazenamento</h1></div>
-        <span class="pill" id="st-pill"></span>
-        <button class="btn" id="st-refresh"><span data-ic="refresh"></span>Atualizar</button>
-      </header>
-      <div class="page stack">
-        <div class="card">
-          <div class="ch"><div class="grow"><h2 class="ct">Espaço usado pelo AutoKaraoke</h2><p class="cs" id="st-total"></p></div></div>
-          <div class="share" id="st-share"></div>
-          <div class="keys" id="st-legend"></div>
-        </div>
-        <div class="kpis" id="kpis"></div>
-        <div class="callout info"><span data-ic="info"></span><div>Apagar aqui nunca toca nas suas músicas originais nem nos modelos de IA. Se uma geração estiver rodando, a limpeza espera ela terminar.</div></div>
+  <!-- ===================== ARMAZENAMENTO ===================== -->
+  <section class="view pane" id="view-armazenamento" hidden>
+    <header class="step-h">
+      <button class="btn sm ghost back-link" id="st-back"><span data-ic="left"></span>Voltar</button>
+      <h1>Armazenamento</h1>
+      <p id="st-total"></p>
+    </header>
+    <div class="step-body stack">
+      <div class="card">
+        <div class="ch"><div class="grow"><h2 class="ct">Espaço usado pelo One More Song</h2><p class="cs" id="st-pill"></p></div>
+          <button class="btn sm" id="st-refresh"><span data-ic="refresh"></span>Atualizar</button></div>
+        <div class="share" id="st-share"></div>
+        <div class="keys" id="st-legend"></div>
       </div>
-    </section>
-  </main>
-</div>
+      <div class="kpis" id="kpis"></div>
+      <div class="callout info"><span data-ic="info"></span><div>Apagar aqui nunca toca nas suas músicas originais nem nos modelos de IA. Se uma geração estiver rodando, a limpeza espera ela terminar.</div></div>
+    </div>
+  </section>
+</main>
+
+<footer class="stepnav" id="stepnav" hidden>
+  <div class="stepnav-in">
+    <button class="btn lg ghost" id="nav-back"><span data-ic="left"></span><span id="nav-back-t">Voltar</span></button>
+    <span class="nav-gap"></span>
+    <button class="btn lg primary" id="nav-next"></button>
+  </div>
+</footer>
+
 <div id="overlay"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="app.js"></script>

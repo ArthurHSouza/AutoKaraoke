@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import torch
 
-from autokaraoke.alignment import (
+from onemoresong.alignment import (
     FRAME_SEC,
     MAX_HOLD_SEC,
     SAMPLE_RATE,
@@ -18,7 +18,7 @@ from autokaraoke.alignment import (
     ctc_viterbi,
     normalize_word,
 )
-from autokaraoke.timing import Line, Word
+from onemoresong.timing import Line, Word
 
 # Dicionário pequeno no formato do MMS_FA: branco = 0, curinga "*".
 DICT = {"-": 0, "a": 1, "b": 2, "c": 3, "*": 4}

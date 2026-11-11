@@ -28,7 +28,8 @@ GRADIENT_SPEED_UNIT = 0.006   # velocidade 1 da interface = 0,006 do filtro grad
 MOTION_PERIOD = 24            # s: um ciclo completo do zoom lento (aproxima e afasta)
 MOTION_ZOOM = (1.06, 0.05)    # zoom = 1,06 ± 0,05
 MOTION_SUPERSAMPLE = 1.5      # o zoompan trabalha numa imagem 1,5x maior: o movimento fica sem tremer
-VISUALIZER_HEIGHT = 0.18      # fração da altura do vídeo
+VISUALIZER_HEIGHT = 0.18      # fração da altura do vídeo (embaixo ou no alto)
+VISUALIZER_WIDTH = 0.12       # fração da largura do vídeo (nas laterais)
 VISUALIZER_ALPHA = 0.55
 BARS = 64                     # colunas do visualizador de barras
 GRAIN_STRENGTH = 9
@@ -56,19 +57,6 @@ def probe_duration(path: str | Path) -> float:
     return float(out)
 
 
-def extract_cover(audio: str | Path, out_png: str | Path) -> Path | None:
-    """Extrai a capa embutida no MP3 (ou FLAC/M4A). Devolve None se o arquivo não tiver capa."""
-    out_png = Path(out_png)
-    result = subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(audio), "-an", "-map", "0:v:0", "-frames:v", "1", str(out_png)],
-        capture_output=True,
-    )
-    if result.returncode != 0 or not out_png.is_file() or out_png.stat().st_size == 0:
-        out_png.unlink(missing_ok=True)
-        return None
-    return out_png
-
-
 # ---------- Fundo ----------
 
 def background_input(opts: KaraokeOptions) -> list[str]:
@@ -81,7 +69,7 @@ def background_input(opts: KaraokeOptions) -> list[str]:
         source = (f"gradients=s={width}x{height}:r={FPS}:n={len(opts.gradient_colors)}:{colors}"
                   f":x0=0:y0=0:x1={width}:y1={height}:speed={speed:g}:type={opts.gradient_type}")
         return ["-f", "lavfi", "-i", source]
-    if kind in ("image", "cover"):
+    if kind == "image":
         return ["-loop", "1", "-framerate", str(FPS), "-i", str(opts.background_image)]
     if kind == "video":
         return ["-stream_loop", "-1", "-i", str(opts.background_video)]
@@ -94,7 +82,7 @@ def background_filters(opts: KaraokeOptions) -> list[str]:
     scale = height / REFERENCE_HEIGHT
     kind = opts.background_type
     filters: list[str] = []
-    if kind in ("image", "cover", "video"):
+    if kind in ("image", "video"):
         if kind == "video":
             filters.append(f"fps={FPS}")
         if opts.background_motion and kind != "video":
@@ -120,27 +108,50 @@ def background_filters(opts: KaraokeOptions) -> list[str]:
     return filters
 
 
-def visualizer_filters(opts: KaraokeOptions, audio_label: str, out_label: str) -> list[str]:
-    """Visualizador que reage ao áudio: ondas (showwaves) ou barras (showcqt em colunas)."""
+def visualizer_side(opts: KaraokeOptions) -> str:
+    """Lado do visualizador; "auto" fica embaixo, ou no alto quando a letra está embaixo."""
+    if opts.visualizer_position != "auto":
+        return opts.visualizer_position
+    return "top" if opts.position == "bottom" else "bottom"
+
+
+def visualizer_box(opts: KaraokeOptions) -> tuple[int, int, int, int]:
+    """(x, y, largura, altura) do visualizador no quadro."""
     width, height = opts.size
-    vis_h = round(height * VISUALIZER_HEIGHT) // 2 * 2
+    side = visualizer_side(opts)
+    if side in ("left", "right"):
+        thick = round(width * VISUALIZER_WIDTH) // 2 * 2
+        return (0 if side == "left" else width - thick), 0, thick, height
+    thick = round(height * VISUALIZER_HEIGHT) // 2 * 2
+    return 0, (0 if side == "top" else height - thick), width, thick
+
+
+def visualizer_filters(opts: KaraokeOptions, audio_label: str, out_label: str) -> list[str]:
+    """Visualizador que reage ao áudio: ondas (showwaves) ou barras (showcqt em colunas).
+
+    É desenhado como uma faixa horizontal com as barras saindo da borda de baixo; no alto ela é
+    espelhada (as barras descem do topo) e nas laterais é girada 90°, saindo da borda da tela.
+    """
+    side = visualizer_side(opts)
+    _, _, box_w, box_h = visualizer_box(opts)
+    length, thick = (box_h, box_w) if side in ("left", "right") else (box_w, box_h)
     color = hex_to_ffmpeg(opts.visualizer_color)
+    turn = {"top": ",vflip", "left": ",transpose=clock", "right": ",transpose=cclock"}.get(side, "")
     if opts.visualizer == "waves":
-        return [f"[{audio_label}]showwaves=s={width}x{vis_h}:mode=cline:draw=full:rate={FPS}:colors={color}"
-                f":scale=sqrt,format=rgba,colorchannelmixer=aa={VISUALIZER_ALPHA}[{out_label}]"]
+        return [f"[{audio_label}]showwaves=s={length}x{thick}:mode=cline:draw=full:rate={FPS}:colors={color}"
+                f":scale=sqrt,format=rgba,colorchannelmixer=aa={VISUALIZER_ALPHA}{turn}[{out_label}]"]
     # Barras: o espectro (showcqt) vira uma máscara de colunas com um vão entre elas, pintada na cor
-    # escolhida. É espelhado (graves no meio, agudos nas bordas) para ocupar a largura toda.
-    flip = ",vflip" if opts.position == "bottom" else ""   # no alto da tela, as barras descem do topo
+    # escolhida. É espelhado (graves no meio, agudos nas pontas) para ocupar o comprimento todo.
     half = BARS // 2
     return [
-        f"[{audio_label}]showcqt=s=960x{vis_h}:fps={FPS}:sono_h=0:axis=0:bar_g=1.5:bar_v=12:count=1,format=gray,"
-        f"scale={half}:{vis_h}:flags=area,lut=c0='if(gt(val,40),255,0)',split[vright][vleft0]",
+        f"[{audio_label}]showcqt=s=960x{thick}:fps={FPS}:sono_h=0:axis=0:bar_g=1.5:bar_v=12:count=1,format=gray,"
+        f"scale={half}:{thick}:flags=area,lut=c0='if(gt(val,40),255,0)',split[vright][vleft0]",
         "[vleft0]hflip[vleft]",
         f"[vleft][vright]hstack,"
-        f"scale={BARS * 4}:{vis_h}:flags=neighbor,geq=lum='if(eq(mod(X,4),3),0,lum(X,Y))',"
-        f"scale={width}:{vis_h}:flags=neighbor{flip}[vmask]",
-        f"color=c={color}:s={width}x{vis_h}:r={FPS}[vcolor]",
-        f"[vcolor][vmask]alphamerge,colorchannelmixer=aa={VISUALIZER_ALPHA}[{out_label}]",
+        f"scale={BARS * 4}:{thick}:flags=neighbor,geq=lum='if(eq(mod(X,4),3),0,lum(X,Y))',"
+        f"scale={length}:{thick}:flags=neighbor[vmask]",
+        f"color=c={color}:s={length}x{thick}:r={FPS}[vcolor]",
+        f"[vcolor][vmask]alphamerge,colorchannelmixer=aa={VISUALIZER_ALPHA}{turn}[{out_label}]",
     ]
 
 
@@ -175,9 +186,8 @@ def filter_graph(opts: KaraokeOptions, ass_path: Path | None, audio_input: str |
     video = "bg"
     if opts.visualizer != "none" and audio_input is not None:
         chains += visualizer_filters(opts, "aviz", "vis")
-        vis_h = round(height * VISUALIZER_HEIGHT) // 2 * 2
-        y = 0 if opts.position == "bottom" else height - vis_h
-        chains.append(f"[bg][vis]overlay=0:{y}:format=auto[bgv]")
+        x, y, _, _ = visualizer_box(opts)
+        chains.append(f"[bg][vis]overlay={x}:{y}:format=auto[bgv]")
         video = "bgv"
     if ass_path is not None:
         chains.append(f"[{video}]ass={escape_filter_value(str(ass_path))}:fontsdir={escape_filter_value(str(FONT_DIR))}[v]")
@@ -241,7 +251,7 @@ def render_preview(opts: KaraokeOptions, out_png: str | Path, screen: str = "lyr
         words = [Word(text, i * 0.5, (i + 1) * 0.5) for i, text in enumerate(PREVIEW_TEXT)]
         at = PREVIEW_AT
     preview_opts = opts if screen == "title" else _without_title(opts)
-    ass = build_ass([Line(words)], preview_opts, out_png.with_suffix(".ass"))
+    ass = build_ass([Line(words)], preview_opts, out_png.with_suffix(".ass"), brand=False)
     audio = ["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.35"] if opts.visualizer != "none" else []
     graph, _ = filter_graph(opts, ass, "1:a" if audio else None, audio_output=False)
     subprocess.run([

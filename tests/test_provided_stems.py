@@ -5,12 +5,12 @@ import subprocess
 import pytest
 import soundfile as sf
 
-from autokaraoke import cache, pipeline, render
-from autokaraoke.config import KaraokeOptions
-from autokaraoke.lyrics import TimedLyrics
-from autokaraoke.render import probe_duration
-from autokaraoke.separation import mix_stems, use_provided_stems
-from autokaraoke.timing import Line, Word
+from onemoresong import cache, pipeline, render
+from onemoresong.config import KaraokeOptions
+from onemoresong.lyrics import TimedLyrics
+from onemoresong.render import probe_duration
+from onemoresong.separation import mix_stems, use_provided_stems
+from onemoresong.timing import Line, Word
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
 
@@ -45,7 +45,7 @@ def test_provided_stems_are_converted_to_wav(stems, tmp_path):
 def test_provided_stems_reuse_cache(stems, tmp_path, monkeypatch):
     vocals, instrumental = stems
     use_provided_stems(vocals, instrumental, tmp_path / "cache")
-    monkeypatch.setattr("autokaraoke.separation._to_wav", lambda *a: pytest.fail("não deveria converter de novo"))
+    monkeypatch.setattr("onemoresong.separation._to_wav", lambda *a: pytest.fail("não deveria converter de novo"))
     use_provided_stems(vocals, instrumental, tmp_path / "cache")
 
 
@@ -125,7 +125,10 @@ def test_run_with_provided_stems(stems, tmp_path, monkeypatch):
     assert seen["vocals"] == tmp_path / "cache" / "vocals.wav"            # sincroniza pelo vocal enviado
     assert result.video.name == "Minha Música (instrumental) - karaoke.mp4"
     assert labels[0] == pipeline.PROVIDED_STEMS_LABEL
-    assert probe_duration(result.video) == pytest.approx(2.0, abs=0.15)  # áudio = instrumental enviado
+    # áudio = instrumental enviado, depois da abertura com a marca (a letra começa logo, então ela soma tempo)
+    from onemoresong.subtitles import audio_offset
+    offset = audio_offset(result.lyrics.lines, KaraokeOptions(lyrics="Olá", resolution="1280x720"))
+    assert probe_duration(result.video) == pytest.approx(2.0 + offset, abs=0.15)
 
 
 @needs_ffmpeg

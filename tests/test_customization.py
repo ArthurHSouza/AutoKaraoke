@@ -7,16 +7,16 @@ import numpy as np
 import pysubs2
 import pytest
 
-from autokaraoke import pipeline, render
-from autokaraoke.config import KaraokeOptions
-from autokaraoke.fonts import FONTS
-from autokaraoke.pipeline import AudioSource
-from autokaraoke.render import extract_cover, filter_graph, probe_duration, render_preview, render_video
-from autokaraoke.subtitles import (
-    BOX_STYLE, COUNTDOWN_STYLE, OUTRO_MAX, OUTRO_SHOW, POP_STYLE, STYLE, TITLE_STYLE, audio_padding, build_ass,
-    plan_outro, slot_positions, text_width,
+from onemoresong import pipeline, render
+from onemoresong.config import KaraokeOptions
+from onemoresong.fonts import FONTS
+from onemoresong.pipeline import AudioSource
+from onemoresong.render import filter_graph, probe_duration, render_preview, render_video
+from onemoresong.subtitles import (
+    BOX_STYLE, COUNTDOWN_STYLE, OUTRO_MAX, OUTRO_SHOW, POP_STYLE, STYLE, TITLE_STYLE, audio_offset, audio_padding,
+    build_ass, plan_outro, slot_positions, text_width,
 )
-from autokaraoke.timing import Line, Word
+from onemoresong.timing import Line, Word
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
 LIBX264 = [e for e in render.ENCODERS if e[0] == "libx264"]
@@ -238,30 +238,35 @@ def test_countdown_bar_shrinks_for_three_seconds(tmp_path):
 TITLED = dict(title="Luz da Cidade", artist="Banda Exemplo", outro=True)
 
 
-def test_outro_needs_title_and_duration():
-    assert plan_outro(LINES, KaraokeOptions(outro=True), 30.0) is None
+def test_outro_needs_the_option_and_the_duration():
+    assert plan_outro(LINES, KaraokeOptions(outro=True), 30.0) is not None   # não precisa de título
     assert plan_outro(LINES, KaraokeOptions(**TITLED), None) is None
-    assert plan_outro(LINES, KaraokeOptions(title="x"), 30.0) is None   # opção desligada
+    assert plan_outro(LINES, KaraokeOptions(title="x"), 30.0) is None        # opção desligada
 
 
 def test_outro_adds_silence_when_the_song_ends_right_after_the_last_line():
     opts = KaraokeOptions(**TITLED)
+    offset = audio_offset(LINES, opts)   # a abertura (marca + título) desloca tudo
+    assert offset == 1.8
     plan = plan_outro(LINES, opts, 22.0)
-    # Última linha acaba em 21,0 + 0,5 (some) + 1,0 de respiro = 22,5; fica 4 s: até 26,5.
-    assert (plan.start, plan.end, plan.padding) == (22.5, 26.5, 4.5)
-    assert audio_padding(LINES, opts, 22.0) == 4.5
+    # Última linha acaba em 21,0 + 1,8 + 0,5 (some) + 1,0 de respiro = 24,3; fica 6 s: até 30,3.
+    assert (plan.start, plan.end) == (24.3, 30.3) and plan.padding == pytest.approx(6.5)
+    assert audio_padding(LINES, opts, 22.0) == pytest.approx(6.5)
 
 
 def test_outro_in_a_long_instrumental_ending_shows_only_at_the_end():
-    plan = plan_outro(LINES, KaraokeOptions(**TITLED), 80.0)
-    assert plan.padding == 0 and plan.end == 80.0 and plan.start == 80.0 - OUTRO_MAX
+    opts = KaraokeOptions(**TITLED)
+    media_end = 80.0 + audio_offset(LINES, opts)
+    plan = plan_outro(LINES, opts, 80.0)
+    assert plan.padding == 0 and plan.end == media_end and plan.start == pytest.approx(media_end - OUTRO_MAX)
     assert plan.end - plan.start >= OUTRO_SHOW
 
 
 def test_outro_events_in_the_subtitle(tmp_path):
     subs = load(tmp_path, KaraokeOptions(**TITLED), music_duration=22.0)
     titles = [(e.start, e.end) for e in subs.events if e.style == TITLE_STYLE]
-    assert titles[-1] == (22500, 26500)
+    assert titles[-1] == (24300, 30300)
+    assert any(e.plaintext == "Mais uma?" and e.start == 24300 for e in subs.events)
 
 
 # ---------- fundo (FFmpeg) ----------
@@ -351,37 +356,8 @@ def test_video_with_outro_padding_and_visualizer(tmp_path, tone, monkeypatch):
     opts = KaraokeOptions(title="Teste", outro=True, visualizer="bars", background_type="gradient",
                           resolution="1280x720")
     ass = build_ass(lines, opts, tmp_path / "o.ass", music_duration=2.5)
-    from autokaraoke.subtitles import audio_offset
+
     delay, padding = audio_offset(lines, opts), audio_padding(lines, opts, 2.5)
     assert padding > 0
     out = render_video(tone, ass, opts, tmp_path / "o.mp4", audio_delay=delay, audio_padding=padding)
     assert probe_duration(out) == pytest.approx(2.5 + delay + padding, abs=0.15)
-
-
-@needs_ffmpeg
-def test_extract_cover(tmp_path, tone):
-    cover = tmp_path / "capa.png"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1",
-                    str(cover)], check=True)
-    with_cover = tmp_path / "com capa.mp3"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tone), "-i", str(cover), "-map", "0:a", "-map", "1:v",
-                    "-c:v", "png", "-disposition:v", "attached_pic", str(with_cover)], check=True)
-    extracted = extract_cover(with_cover, tmp_path / "saida.png")
-    assert extracted is not None
-    assert np.abs(png_array(extracted)[10, 10] - [255, 0, 0]).max() <= 6   # vermelho (com a conversão de cor)
-    assert extract_cover(tone, tmp_path / "nada.png") is None
-    assert not (tmp_path / "nada.png").exists()
-
-
-def test_cover_background_needs_a_cover(tmp_path, monkeypatch):
-    song = tmp_path / "m.mp3"
-    song.write_bytes(b"x")
-    monkeypatch.setattr(pipeline, "extract_cover", lambda audio, out: None)
-    with pytest.raises(ValueError, match="capa"):
-        pipeline.with_cover(KaraokeOptions(background_type="cover"), AudioSource(mix=song), tmp_path)
-    found = tmp_path / "capa.png"
-    found.write_bytes(b"x")
-    monkeypatch.setattr(pipeline, "extract_cover", lambda audio, out: found)
-    opts = pipeline.with_cover(KaraokeOptions(background_type="cover"), AudioSource(mix=song), tmp_path)
-    assert opts.background_image == str(found)
-    assert pipeline.with_cover(KaraokeOptions(), AudioSource(mix=song), tmp_path).background_image is None

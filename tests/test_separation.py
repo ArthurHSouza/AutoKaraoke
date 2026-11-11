@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from autokaraoke import separation
-from autokaraoke.cache import cache_dir_for, sha256_file
+from onemoresong import separation
+from onemoresong.cache import cache_dir_for, sha256_file
 
 
 def test_sha256_and_cache_dir(tmp_path):

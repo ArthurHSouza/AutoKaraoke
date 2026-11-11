@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import re
-import tempfile
+
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 from .cache import OUTPUT_ROOT, cache_dir_for, cache_dir_for_stems
 from .config import KaraokeOptions
 from .lyrics import TimedLyrics, get_timed_lyrics
-from .render import extract_cover, probe_duration, render_video
+from .render import probe_duration, render_video
 from .separation import MIX_NAME, Stems, mix_stems, separate, use_provided_stems
 from .subtitles import audio_offset, audio_padding, build_ass
 
@@ -127,44 +127,22 @@ def run(source: AudioSource | str | Path, opts: KaraokeOptions, anchors: dict[in
             start, end = STAGES[stage]
             progress(start + (end - start) * fraction, label or STAGE_LABELS[stage])
 
-    with tempfile.TemporaryDirectory(prefix="autokaraoke-capa-") as tmp:
-        # Capa do álbum: confere antes de separar, para não esperar 1 minuto e descobrir que não tem capa.
-        opts = with_cover(opts, source, Path(tmp))
+    report("separation", label=PROVIDED_STEMS_LABEL if source.provided_stems else None)
+    cache_dir, stems = prepare_stems(source)
 
-        report("separation", label=PROVIDED_STEMS_LABEL if source.provided_stems else None)
-        cache_dir, stems = prepare_stems(source)
+    report("lyrics")
+    timed = get_timed_lyrics(stems.vocals, cache_dir, lyrics=opts.lyrics, language=opts.language,
+                             anchors=anchors, ends=ends)
 
-        report("lyrics")
-        timed = get_timed_lyrics(stems.vocals, cache_dir, lyrics=opts.lyrics, language=opts.language,
-                                 anchors=anchors, ends=ends)
+    report("subtitles")
+    stem = safe_stem(source.name_source)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    music_duration = probe_duration(stems.instrumental)   # marca d'água até o fim e tela final
+    ass_path = build_ass(timed.lines, opts, output_dir / f"{stem} - karaoke.ass", music_duration=music_duration)
 
-        report("subtitles")
-        stem = safe_stem(source.name_source)
-        output_dir.mkdir(parents=True, exist_ok=True)
-        music_duration = probe_duration(stems.instrumental) if opts.outro else None
-        ass_path = build_ass(timed.lines, opts, output_dir / f"{stem} - karaoke.ass", music_duration=music_duration)
-
-        report("render")
-        video = render_video(stems.instrumental, ass_path, opts, output_dir / f"{stem} - karaoke.mp4",
-                             progress=lambda f: report("render", f),
-                             audio_delay=audio_offset(timed.lines, opts),       # tela de título, se houver
-                             audio_padding=audio_padding(timed.lines, opts, music_duration))  # tela final
+    report("render")
+    video = render_video(stems.instrumental, ass_path, opts, output_dir / f"{stem} - karaoke.mp4",
+                         progress=lambda f: report("render", f),
+                         audio_delay=audio_offset(timed.lines, opts),       # tela de título, se houver
+                         audio_padding=audio_padding(timed.lines, opts, music_duration))  # tela final
     return KaraokeResult(video, ass_path, timed)
-
-
-NO_COVER = "Esta música não tem capa embutida no arquivo. Escolha outro tipo de fundo."
-
-
-def cover_source(source: AudioSource) -> Path:
-    """Arquivo de onde sai a capa: a música completa ou, no modo de faixas, o instrumental."""
-    return source.mix or source.instrumental
-
-
-def with_cover(opts: KaraokeOptions, source: AudioSource, folder: Path) -> KaraokeOptions:
-    """No fundo "capa do álbum", extrai a capa e a usa como imagem de fundo."""
-    if opts.background_type != "cover":
-        return opts
-    cover = extract_cover(cover_source(source), folder / "capa.png")
-    if cover is None:
-        raise ValueError(NO_COVER)
-    return replace(opts, background_image=str(cover))
