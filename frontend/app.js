@@ -230,7 +230,7 @@ const HELP = {
   idioma: ['Idioma da letra', `<p>No automático o idioma é detectado pelo áudio. Escolha manualmente quando a detecção errar (por exemplo, uma música em inglês cantada com sotaque).</p>
     <p>O encaixe da letra colada só entende o alfabeto latino. Para japonês, coreano e outros alfabetos, deixe a letra vazia e use a transcrição.</p>`],
   marcar: ['Marcar as linhas', `<p>Aperte <b>Enter</b> para tocar a música e <b>Enter</b> de novo no começo de cada linha. A linha fica na tela enquanto o Enter está apertado e passa para a próxima quando você solta; aparece "✓ Linha N" com o tempo.</p>
-    <ul><li><b>Segurar Enter</b> até a linha acabar marca também o fim: a frase fica com uma borda piscando enquanto você segura e, quando a borda fica firme e brilha, soltar marca o fim. Ajuda em vogais arrastadas ("oh yeeeah") e antes de pausas;</li>
+    <ul><li><b>Segurar Enter</b> até a linha acabar marca também o fim: a frase fica com uma borda piscando enquanto você segura e, quando a borda ganha brilho, soltar marca o fim. Ajuda em vogais arrastadas ("oh yeeeah") e antes de pausas;</li>
     <li><b>Espaço</b> toca ou pausa; <b>Backspace</b> desfaz; <b>←/→</b> voltam ou avançam 3 s;</li>
     <li>clicar numa linha (no Foco, na Lista ou na tabela) volta um pouco antes dela, mostra "3 2 1" e toca, para remarcar.</li></ul>
     <p><b>Foco</b> mostra a linha a marcar grande no meio, com a anterior e as próximas em volta; <b>Lista</b> mostra todas, para revisar. <b>0,75×</b> deixa a música mais lenta para trechos rápidos (os tempos continuam os da música).</p>
@@ -1537,7 +1537,7 @@ function renderSync() {
     <div class="sync-stage" id="sync-keys" tabindex="0" aria-label="Marcação. Enter marca, Espaço toca ou pausa.">
       <div class="focus" id="focus" ${sync.view === 'foco' ? '' : 'hidden'}></div>
       <div class="lines" id="lines" ${sync.view === 'lista' ? '' : 'hidden'}>
-        ${sync.lines.map((l, i) => `<div class="ln" data-i="${i}"><span class="n">${i + 1}</span><span class="tm"></span><span class="tx">${esc(l)}</span></div>`).join('')}
+        ${sync.lines.map((l, i) => `<div class="ln" data-i="${i}"><span class="n"><span class="ok" title="Linha marcada">${ic('check')}</span>${i + 1}</span><span class="tm"></span><span class="tx">${esc(l)}</span></div>`).join('')}
       </div>
       <div class="mark-flash" id="mark-flash" hidden></div>
       <div class="preroll" id="preroll" hidden></div>
