@@ -367,7 +367,7 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
     if style == "show":
         _add_bulbs(subs, frame, start, end, box_x, top_y, box_w, box_h, D, fade)
     if adorn == "sublinhado":
-        # traço que se desenha do centro para fora, embaixo do título, com uma bolinha em cada ponta
+        # traço que se desenha do centro para fora, embaixo do título
         thick = max(2.0, frame.cqw(0.3))
         length = main_w * 0.9
         gap_under = (round(0.25 * title_size) * 0.45) if sub else title_size * 0.06
@@ -376,15 +376,6 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
         bar = _round_rect(0, 0, length, thick, thick / 2)
         _add(subs, start, end, _draw(cx, y_line, bar, opts.highlight_color,
                                      extra=f"\\fscx0\\t({t1},{t2},\\fscx100){fade}"))
-        r = thick * 1.6
-        dot = _circle(r, r, r)
-        for side in (-1, 1):
-            x_end = cx + side * length / 2
-            # a bolinha acompanha a ponta do traço e dá um pulso quando chega
-            _add(subs, start, end, (
-                f"{{\\an5\\move({round(cx)},{round(y_line)},{round(x_end)},{round(y_line)},{t1},{t2})\\bord0\\shad0"
-                f"\\1c{_c(opts.highlight_color)}\\alpha&HFF&\\t({t1},{t1 + 150},\\alpha&H00&)"
-                f"\\t({t2},{t2 + 140},\\fscx170\\fscy170)\\t({t2 + 140},{t2 + 300},\\fscx100\\fscy100){fade}\\p3}}{dot}{{\\p0}}"))
     elif adorn == "moldura":
         inset, border, radius = frame.cqw(0.6), max(2.0, frame.cqw(0.3)), frame.cqw(1.2)
         x, y, w, h = box_x - inset, top_y - inset, box_w + 2 * inset, box_h + 2 * inset

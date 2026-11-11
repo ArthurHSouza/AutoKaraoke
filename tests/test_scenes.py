@@ -74,7 +74,7 @@ def test_show_style_draws_two_sets_of_bulbs(tmp_path):
 
 
 @pytest.mark.parametrize("adorn, check", [
-    ("sublinhado", lambda evs: sum("\\fscx0\\t(" in e.text for e in evs) == 1 and sum("\\fscx170" in e.text for e in evs) == 2),
+    ("sublinhado", lambda evs: sum("\\fscx0\\t(" in e.text for e in evs) == 1 and sum("\\fscx170" in e.text for e in evs) == 0),
     ("moldura", lambda evs: any("\\clip(" in e.text and "\\p3" in e.text for e in evs)),
     ("notas", lambda evs: len([e for e in evs if "\\frz10" in e.text]) >= 6),
     ("none", lambda evs: not any("\\clip(" in e.text or "\\frz10" in e.text for e in evs)),
