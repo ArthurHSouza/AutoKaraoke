@@ -1,8 +1,10 @@
-"""Interface web do One More Song. Rode com: .venv/bin/python server.py
+"""Interface web do One More Song.
 
-Abre em http://127.0.0.1:7860 (ONEMORESONG_PORT muda a porta). Só aceita conexões deste
-computador. Os atalhos "Abrir One More Song.bat" (Windows) e "abrir-one-more-song.sh" (Linux)
-rodam este arquivo com dois cliques. A interface antiga em Gradio continua em app.py.
+Rode com o Python do .venv (Windows: .venv\\Scripts\\python.exe server.py; Linux: .venv/bin/python server.py),
+ou com dois cliques em "Abrir One More Song.bat" (Windows) ou "abrir-one-more-song.sh" (Linux).
+Abre em http://127.0.0.1:7860 (ONEMORESONG_PORT muda a porta) e só aceita conexões deste computador.
+ONEMORESONG_NO_BROWSER=1 não abre o navegador; ONEMORESONG_DATA_DIR guarda modelos, cache e vídeos
+em outra pasta (ver onemoresong/paths.py).
 """
 
 from __future__ import annotations
@@ -39,7 +41,10 @@ def main() -> None:
                  "abra um terminal novo (no VS Code, reinicie o VS Code) e rode de novo.")
 
     import uvicorn
+    from onemoresong.log import setup_logging
     from onemoresong.web import create_app
+
+    setup_logging()
 
     if open_browser:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()

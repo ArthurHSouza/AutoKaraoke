@@ -1,8 +1,8 @@
-"""Thumbnail do YouTube (onemoresong/thumbnail.py): 4 estilos, 1280x720, JPG abaixo de 2 MB."""
+"""Thumbnail do YouTube (onemoresong/publish/thumbnail.py): 4 estilos, 1280x720, JPG abaixo de 2 MB."""
 import pytest
 from PIL import Image, ImageChops
 
-from onemoresong.thumbnail import THUMB_MAX_BYTES, THUMB_SIZE, THUMB_STYLES, render_thumbnail, square_cover
+from onemoresong.publish.thumbnail import THUMB_MAX_BYTES, THUMB_SIZE, THUMB_STYLES, render_thumbnail, square_cover
 
 SIDE = 24   # px de cada lado que o texto nunca pode ocupar
 

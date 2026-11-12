@@ -12,8 +12,10 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from . import paths
+from .ass.layout import REFERENCE_HEIGHT
 from .config import KaraokeOptions, hex_to_ffmpeg
-from .subtitles import FONT_DIR, REFERENCE_HEIGHT
+from .media import probe_duration
 
 FPS = 30
 AUDIO_BITRATE = "192k"
@@ -46,15 +48,6 @@ def escape_filter_value(value: str) -> str:
     """
     level1 = value.replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:")
     return "".join("\\" + c if c in "\\'[],;" else c for c in level1)
-
-
-def probe_duration(path: str | Path) -> float:
-    """Duração do arquivo de mídia em segundos (ffprobe)."""
-    out = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
-        capture_output=True, text=True, check=True,
-    ).stdout.strip()
-    return float(out)
 
 
 # ---------- Fundo ----------
@@ -190,7 +183,7 @@ def filter_graph(opts: KaraokeOptions, ass_path: Path | None, audio_input: str |
         chains.append(f"[bg][vis]overlay={x}:{y}:format=auto[bgv]")
         video = "bgv"
     if ass_path is not None:
-        chains.append(f"[{video}]ass={escape_filter_value(str(ass_path))}:fontsdir={escape_filter_value(str(FONT_DIR))}[v]")
+        chains.append(f"[{video}]ass={escape_filter_value(str(ass_path))}:fontsdir={escape_filter_value(str(paths.FONT_DIR))}[v]")
     else:
         chains.append(f"[{video}]null[v]")
     return ";".join(chains), audio_out
@@ -227,43 +220,6 @@ def _run(cmd: list[str], duration: float, progress: ProgressCallback | None) -> 
         code = proc.wait()
         err.seek(0)
         return code, err.read()[-2000:]
-
-
-PREVIEW_TEXT = ["Assim fica", "a sua", "legenda", "de karaokê"]
-PREVIEW_AT = 1.1     # s: a linha de exemplo está cantada pela metade
-
-
-def render_preview(opts: KaraokeOptions, out_png: str | Path, screen: str = "lyrics") -> Path:
-    """Desenha um quadro de exemplo com o visual escolhido.
-
-    screen="lyrics": linha cantada pela metade; screen="title": a tela de abertura (precisa de
-    título ou artista). O visualizador reage a um ruído rosa, só para mostrar onde ele fica.
-    """
-    from .subtitles import build_ass
-    from .timing import Line, Word
-
-    out_png = Path(out_png)
-    if screen == "title" and (opts.title or opts.artist):
-        # Letra começando bem depois: a abertura fica na tela no instante mostrado.
-        words = [Word(text, 20 + i * 0.5, 20 + (i + 1) * 0.5) for i, text in enumerate(PREVIEW_TEXT)]
-        at = 1.5
-    else:
-        words = [Word(text, i * 0.5, (i + 1) * 0.5) for i, text in enumerate(PREVIEW_TEXT)]
-        at = PREVIEW_AT
-    preview_opts = opts if screen == "title" else _without_title(opts)
-    ass = build_ass([Line(words)], preview_opts, out_png.with_suffix(".ass"), brand=False)
-    audio = ["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.35"] if opts.visualizer != "none" else []
-    graph, _ = filter_graph(opts, ass, "1:a" if audio else None, audio_output=False)
-    subprocess.run([
-        "ffmpeg", "-v", "error", "-y", *background_input(opts), *audio,
-        "-filter_complex", graph, "-map", "[v]", "-ss", str(at), "-frames:v", "1", str(out_png),
-    ], check=True, capture_output=True)
-    return out_png
-
-
-def _without_title(opts: KaraokeOptions) -> KaraokeOptions:
-    from dataclasses import replace
-    return replace(opts, title=None, artist=None, outro=False)
 
 
 def render_video(instrumental: str | Path, ass_path: str | Path, opts: KaraokeOptions,

@@ -20,8 +20,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-from .cache import PROJECT_ROOT
-from .fonts import FONT_DIR
+from .. import paths
+from ..config import BRAND_YELLOW
 
 THUMB_STYLES = ("palco", "capa", "neon", "faixa")
 THUMB_SIZE = (1280, 720)
@@ -29,8 +29,8 @@ THUMB_MAX_BYTES = 2 * 1024 * 1024           # limite do YouTube
 COVER_MAX = 1024                             # a capa guardada tem no máximo 1024x1024
 W, H = THUMB_SIZE
 U = W / 100                                  # 1 cqw do protótipo
-YELLOW = "#FFD400"                           # amarelo da marca
-ICON = PROJECT_ROOT / "assets" / "marca" / "1moresong-icone.png"
+YELLOW = BRAND_YELLOW
+ICON = paths.BRAND_DIR / "1moresong-icone.png"
 
 ANTON = "Anton-Regular.ttf"
 ARCHIVO = "ArchivoBlack-Regular.ttf"
@@ -50,7 +50,7 @@ class ThumbResult:
 
 @lru_cache(maxsize=256)
 def _font(file: str, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(FONT_DIR / file), max(1, int(size)))
+    return ImageFont.truetype(str(paths.FONT_DIR / file), max(1, int(size)))
 
 
 def _missing(file: str, text: str) -> bool:

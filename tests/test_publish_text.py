@@ -1,5 +1,5 @@
-"""Textos do YouTube (onemoresong/publish_text.py): título, descrição bilíngue, hashtags e tags."""
-from onemoresong.publish_text import build_description, build_tags, build_title, hashtag, title_error
+"""Textos do YouTube (onemoresong/publish/text.py): título, descrição bilíngue, hashtags e tags."""
+from onemoresong.publish.text import build_description, build_tags, build_title, hashtag, title_error
 
 
 def test_title():

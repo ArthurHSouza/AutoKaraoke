@@ -1,16 +1,15 @@
-"""Estado da etapa Publicar salvo ao lado do vídeo (onemoresong/publish.py)."""
-import shutil
+"""Estado da etapa Publicar salvo ao lado do vídeo (onemoresong/publish/state.py)."""
 import subprocess
 
 import pytest
 from PIL import Image
 
 from onemoresong import cache
-from onemoresong.publish import (
+from onemoresong.publish.state import (
     PublishState, cover_path, create_state, extract_cover, load_state, save_state, state_path, texts, thumb_path,
 )
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
+from helpers import needs_ffmpeg
 
 
 def _video(tmp_path):

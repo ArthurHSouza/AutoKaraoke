@@ -1,5 +1,4 @@
 """Modo "já tenho o vocal e o instrumental separados"."""
-import shutil
 import subprocess
 
 import pytest
@@ -8,11 +7,11 @@ import soundfile as sf
 from onemoresong import cache, pipeline, render
 from onemoresong.config import KaraokeOptions
 from onemoresong.lyrics import TimedLyrics
-from onemoresong.render import probe_duration
-from onemoresong.separation import mix_stems, use_provided_stems
+from onemoresong.audio.separation import mix_stems, use_provided_stems
+from onemoresong.media import probe_duration
 from onemoresong.timing import Line, Word
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
+from helpers import needs_ffmpeg
 
 
 def make_audio(path, seconds, source="sine=frequency=440", channels=1, rate=48000):
@@ -45,7 +44,7 @@ def test_provided_stems_are_converted_to_wav(stems, tmp_path):
 def test_provided_stems_reuse_cache(stems, tmp_path, monkeypatch):
     vocals, instrumental = stems
     use_provided_stems(vocals, instrumental, tmp_path / "cache")
-    monkeypatch.setattr("onemoresong.separation._to_wav", lambda *a: pytest.fail("não deveria converter de novo"))
+    monkeypatch.setattr("onemoresong.audio.separation._to_wav", lambda *a: pytest.fail("não deveria converter de novo"))
     use_provided_stems(vocals, instrumental, tmp_path / "cache")
 
 
@@ -126,7 +125,7 @@ def test_run_with_provided_stems(stems, tmp_path, monkeypatch):
     assert result.video.name == "Minha Música (instrumental) - karaoke.mp4"
     assert labels[0] == pipeline.PROVIDED_STEMS_LABEL
     # áudio = instrumental enviado, depois da abertura com a marca (a letra começa logo, então ela soma tempo)
-    from onemoresong.subtitles import audio_offset
+    from onemoresong.ass import audio_offset
     offset = audio_offset(result.lyrics.lines, KaraokeOptions(lyrics="Olá", resolution="1280x720"))
     assert probe_duration(result.video) == pytest.approx(2.0 + offset, abs=0.15)
 

@@ -1,24 +1,21 @@
 import re
-import shutil
 import subprocess
 
 import numpy as np
 import pysubs2
 import pytest
 
+from onemoresong.ass import build_ass
+from onemoresong.ass.karaoke import karaoke_text
+from onemoresong.ass.layout import LEAD_IN_MAX, layout_events
+from onemoresong.ass.measure import text_width
+from onemoresong.ass.styles import COUNTDOWN_STYLE, STYLE
 from onemoresong.config import KaraokeOptions
+from onemoresong.fonts import FONT_DIR
 from onemoresong.render import escape_filter_value
-from onemoresong.subtitles import (
-    COUNTDOWN_STYLE,
-    FONT_DIR,
-    LEAD_IN_MAX,
-    STYLE,
-    build_ass,
-    karaoke_text,
-    layout_events,
-    text_width,
-)
 from onemoresong.timing import Line, Word
+
+from helpers import needs_ffmpeg, render_frame
 
 K_TAG = re.compile(r"\\kf?(\d+)")
 
@@ -123,7 +120,7 @@ def test_long_line_is_scaled_to_fit(tmp_path):
     assert "\\fscx" not in short_event.text
 
 
-@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg com libass")
+@needs_ffmpeg
 @pytest.mark.parametrize("font_size, text", [
     (54, "Promise their solution wouldn’t fail the lower classes"),
     (81, "My breath betrays my body"),
@@ -159,10 +156,19 @@ def test_no_countdown_when_singing_starts_early(tmp_path):
 
 
 def test_text_is_escaped(tmp_path):
+    # chaves viram parênteses; a barra invertida continua visível, seguida de um espaço invisível (U+200B)
     subs = load(tmp_path, lines=[line(("{\\b1}oi", 1, 2), ("a\\Nb", 2, 3))])
     text = subs.events[0].text
-    assert "(/b1)oi" in text and "a/Nb" in text
+    assert "(\\​b1)oi" in text and "a\\​Nb" in text
     assert "\\b1" not in text and "\\N" not in text
+
+
+def test_title_and_lyrics_escape_the_same_way(tmp_path):
+    opts = KaraokeOptions(title="AC\\DC {ao vivo}")
+    subs = pysubs2.load(str(build_ass([line(("AC\\DC", 9.0, 10.0))], opts, tmp_path / "t.ass")))
+    texts = [e.text for e in subs.events]
+    assert any("AC\\​DC (ao vivo)" in t for t in texts)              # título
+    assert any("AC\\​DC" in t and "kf" in t for t in texts)           # letra
 
 
 def test_empty_lines_rejected(tmp_path):
@@ -187,15 +193,14 @@ def test_bigger_font_spreads_the_two_lines(tmp_path):
     assert 0 < big[0] < big[1] < 1080
 
 
-@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg com libass")
+@needs_ffmpeg
 def test_font_size_changes_rendered_text_height(tmp_path):
-    from onemoresong.render import render_preview
     from PIL import Image
 
     def text_height(size):
         opts = KaraokeOptions(font_size=size, background_color="#000000", text_color="#FFFFFF",
                               highlight_color="#FFFFFF", outline_width=0)
-        image = np.asarray(Image.open(render_preview(opts, tmp_path / f"p{size}.png")).convert("L"))
+        image = np.asarray(Image.open(render_frame(opts, tmp_path / f"p{size}.png")).convert("L"))
         rows = np.flatnonzero((image > 60).any(axis=1))
         return rows[-1] - rows[0]
     assert text_height(120) / text_height(60) == pytest.approx(2.0, rel=0.1)

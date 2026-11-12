@@ -8,14 +8,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .cache import OUTPUT_ROOT, cache_dir_for, cache_dir_for_stems
+from . import paths
+from .ass import audio_offset, audio_padding, build_ass
+from .audio.separation import MIX_NAME, Stems, mix_stems, separate, use_provided_stems
+from .cache import cache_dir_for, cache_dir_for_stems
 from .config import KaraokeOptions
 from .lyrics import TimedLyrics, get_timed_lyrics
-from .render import probe_duration, render_video
-from .separation import MIX_NAME, Stems, mix_stems, separate, use_provided_stems
-from .subtitles import audio_offset, audio_padding, build_ass
-
-OUTPUT_DIR = OUTPUT_ROOT
+from .media import probe_duration
+from .render import render_video
 
 # Fatia da barra de progresso de cada etapa (início, fim). A separação não informa progresso
 # interno; a renderização informa (pelo -progress do FFmpeg).
@@ -81,10 +81,17 @@ class KaraokeResult:
     lyrics: TimedLyrics
 
 
+_UNSAFE_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')   # proibidos em nomes de arquivo no Windows
+
+
+def safe_filename(name: str, fallback: str = "arquivo") -> str:
+    """Nome de arquivo válido em qualquer sistema (mantém acentos e espaços)."""
+    return _UNSAFE_CHARS.sub("_", name).strip(" .") or fallback
+
+
 def safe_stem(path: str | Path) -> str:
-    """Nome de arquivo seguro a partir do nome da música (mantém acentos e espaços)."""
-    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", Path(path).stem).strip(" .")
-    return stem or "musica"
+    """Nome do vídeo a partir do nome do arquivo da música, sem a extensão."""
+    return safe_filename(Path(path).stem, "musica")
 
 
 def _as_source(source: AudioSource | str | Path) -> AudioSource:
@@ -114,13 +121,14 @@ def player_audio(source: AudioSource) -> Path:
 
 
 def run(source: AudioSource | str | Path, opts: KaraokeOptions, anchors: dict[int, float] | None = None,
-        progress: Progress | None = None, output_dir: Path = OUTPUT_DIR,
+        progress: Progress | None = None, output_dir: Path | None = None,
         ends: dict[int, float] | None = None) -> KaraokeResult:
     """Gera o karaokê completo. As etapas 1 e 2 vêm do cache quando a música já foi processada.
 
     anchors/ends: início e fim (opcional) das linhas marcadas na sincronização assistida.
     """
     source = _as_source(source)
+    output_dir = Path(output_dir or paths.OUTPUT_DIR)
 
     def report(stage: str, fraction: float = 0.0, label: str | None = None) -> None:
         if progress:

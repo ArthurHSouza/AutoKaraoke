@@ -18,7 +18,7 @@ import tempfile
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
-from . import publish_text
+from . import text as publish_text
 from .thumbnail import square_cover
 
 

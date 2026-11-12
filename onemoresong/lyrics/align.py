@@ -14,8 +14,9 @@ from pathlib import Path
 import numpy as np
 import torch  # importado antes de tudo: carrega libcublas/libcudnn
 
-from .cache import PROJECT_ROOT
-from .timing import Line, Word
+from .. import paths
+from ..audio.activity import ACTIVITY_BELOW_PEAK_DB, active_mask, frame_db
+from ..timing import Line, Word
 
 SAMPLE_RATE = 16000
 FRAME_SAMPLES = 320                       # wav2vec2 gera 1 quadro a cada 320 amostras
@@ -23,10 +24,9 @@ FRAME_SEC = FRAME_SAMPLES / SAMPLE_RATE   # 20 ms
 CHUNK_SEC = 20                            # o modelo processa o áudio em blocos
 CONTEXT_SEC = 2                           # contexto extra em cada lado do bloco
 ANCHOR_MARGIN_SEC = 0.5                   # a marcação do usuário costuma vir um pouco atrasada
-MODEL_DIR = PROJECT_ROOT / "models" / "mms_fa"
+MODELS_SUBDIR = "mms_fa"                  # dentro de paths.MODELS_DIR
 
 # Voz ativa (para corrigir palavras que o modelo chutou e acompanhar notas longas).
-ACTIVITY_BELOW_PEAK_DB = 25   # "voz ativa" = até 25 dB abaixo do pico (mesmo critério de lyrics.vocal_activity)
 ACTIVITY_FILL_SEC = 0.25      # buracos mais curtos que isto (respiração, consoante) contam como voz
 MIN_SILENCE_SEC = 1.0         # silêncio que separa dois trechos cantados
 LOW_SCORE = 0.1               # confiança abaixo disto: o modelo não reconheceu a palavra, a posição é um chute
@@ -126,13 +126,11 @@ class VoiceActivity:
     @classmethod
     def from_wav(cls, wav: torch.Tensor, n_frames: int,
                  below_peak_db: float = ACTIVITY_BELOW_PEAK_DB) -> VoiceActivity:
-        mono = wav[0].numpy().astype(np.float64)
-        usable = len(mono) // FRAME_SAMPLES * FRAME_SAMPLES
-        db = 20 * np.log10(np.sqrt((mono[:usable].reshape(-1, FRAME_SAMPLES) ** 2).mean(axis=1)) + 1e-12)
+        db = frame_db(wav[0].numpy().astype(np.float64), FRAME_SAMPLES)
         active = np.zeros(n_frames, dtype=bool)
         if len(db):
             m = min(n_frames, len(db))
-            active[:m] = (db > np.percentile(db, 95) - below_peak_db)[:m]
+            active[:m] = active_mask(db, below_peak_db)[:m]
         # Preenche buracos curtos entre trechos de voz.
         gap = _frames(ACTIVITY_FILL_SEC)
         for s, e, value in _runs(active):
@@ -180,9 +178,10 @@ def _get_model():
     if _model is None:
         from torchaudio.pipelines import MMS_FA
 
-        MODEL_DIR.mkdir(parents=True, exist_ok=True)
+        model_dir = paths.MODELS_DIR / MODELS_SUBDIR
+        model_dir.mkdir(parents=True, exist_ok=True)
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        _model = MMS_FA.get_model(with_star=True, dl_kwargs={"model_dir": str(MODEL_DIR)}).to(device).eval()
+        _model = MMS_FA.get_model(with_star=True, dl_kwargs={"model_dir": str(model_dir)}).to(device).eval()
         _dictionary = MMS_FA.get_dict(star="*")
     return _model, _dictionary
 

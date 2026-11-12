@@ -1,24 +1,25 @@
 """Personalização do vídeo: fundo, fonte, efeitos da letra, animações, contagem e tela final."""
 import re
-import shutil
 import subprocess
 
 import numpy as np
 import pysubs2
 import pytest
 
-from onemoresong import pipeline, render
+from onemoresong import render
 from onemoresong.config import KaraokeOptions
 from onemoresong.fonts import FONTS
-from onemoresong.pipeline import AudioSource
-from onemoresong.render import filter_graph, probe_duration, render_preview, render_video
-from onemoresong.subtitles import (
-    BOX_STYLE, COUNTDOWN_STYLE, OUTRO_MAX, OUTRO_SHOW, POP_STYLE, STYLE, TITLE_STYLE, audio_offset, audio_padding,
-    build_ass, plan_outro, slot_positions, text_width,
-)
+from onemoresong.ass import audio_offset, audio_padding, build_ass, plan_outro
+from onemoresong.ass.layout import slot_positions
+from onemoresong.ass.measure import text_width
+from onemoresong.ass.styles import BOX_STYLE, COUNTDOWN_STYLE, POP_STYLE, STYLE, TITLE_STYLE
+from onemoresong.ass.timeline import OUTRO_MAX, OUTRO_SHOW
+from onemoresong.media import probe_duration
+from onemoresong.render import filter_graph, render_video
 from onemoresong.timing import Line, Word
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
+from helpers import needs_ffmpeg, png_array, render_frame
+
 LIBX264 = [e for e in render.ENCODERS if e[0] == "libx264"]
 
 
@@ -325,11 +326,6 @@ def tone(tmp_path):
     return path
 
 
-def png_array(path):
-    from PIL import Image
-    return np.asarray(Image.open(path).convert("RGB")).astype(int)
-
-
 @needs_ffmpeg
 def test_preview_draws_every_background_type(tmp_path):
     image = tmp_path / "fonte-imagem.png"
@@ -347,7 +343,7 @@ def test_preview_draws_every_background_type(tmp_path):
         "barras": KaraokeOptions(visualizer="bars", position="bottom", font="bungee", glow=8),
     }
     for name, opts in cases.items():
-        frame = png_array(render_preview(KaraokeOptions(**{**opts.__dict__, "resolution": "1280x720"}),
+        frame = png_array(render_frame(KaraokeOptions(**{**opts.__dict__, "resolution": "1280x720"}),
                                          tmp_path / f"{name}.png"))
         assert frame.shape == (720, 1280, 3), name
         assert frame.std() > 5, name   # não é uma tela lisa
@@ -358,13 +354,13 @@ def test_preview_draws_every_background_type(tmp_path):
 @needs_ffmpeg
 def test_preview_title_screen(tmp_path):
     opts = KaraokeOptions(title="Luz da Cidade", background_color="#000000", resolution="1280x720")
-    with_title = png_array(render_preview(opts, tmp_path / "t.png", screen="title"))
+    with_title = png_array(render_frame(opts, tmp_path / "t.png", screen="title"))
     assert (with_title.max(axis=2) > 100).any()
 
 
 @needs_ffmpeg
 def test_vignette_darkens_the_corners(tmp_path):
-    frame = png_array(render_preview(KaraokeOptions(background_color="#808080", vignette=True, resolution="1280x720",
+    frame = png_array(render_frame(KaraokeOptions(background_color="#808080", vignette=True, resolution="1280x720",
                                                     font_size=40), tmp_path / "v.png"))
     assert frame[5, 5].mean() < frame[360, 100].mean() - 20
 
@@ -381,7 +377,6 @@ def test_video_with_outro_padding_and_visualizer(tmp_path, tone, monkeypatch):
     assert padding > 0
     out = render_video(tone, ass, opts, tmp_path / "o.mp4", audio_delay=delay, audio_padding=padding)
     assert probe_duration(out) == pytest.approx(2.5 + delay + padding, abs=0.15)
-
 
 
 # ---------- palavra que sobe ----------

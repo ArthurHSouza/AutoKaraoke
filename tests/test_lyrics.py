@@ -1,11 +1,14 @@
 from pathlib import Path
 
+import json
+
 import numpy as np
 import pytest
 
-from onemoresong import lyrics
-from onemoresong.lyrics import _cache_key, clean_lyrics, get_timed_lyrics
-from onemoresong.timing import Line, Word, load_lines, save_lines
+from onemoresong import paths
+from onemoresong.lyrics import clean_lyrics, get_timed_lyrics, quality, timed, transcribe
+from onemoresong.lyrics.timed import _cache_key
+from onemoresong.timing import Line, Word, lines_from_json, lines_to_json
 
 GENIUS_PASTE = """Look at what you'rе doing
 In the name of
@@ -32,7 +35,7 @@ def test_clean_removes_recommendations_and_homoglyphs():
 
 
 def test_clean_test_song_file():
-    lines = clean_lyrics(open("assets/MusicTest.lyrics.txt", encoding="utf-8").read())
+    lines = clean_lyrics(open(paths.PROJECT_ROOT / "samples" / "MusicTest.lyrics.txt", encoding="utf-8").read())
     assert len(lines) == 33
     assert all("е" not in line for line in lines)
     assert lines[0] == "Once upon a time I knew"
@@ -84,7 +87,7 @@ STARBENDERS_WORDS = _words(
 
 
 def test_group_words_into_lines_follows_verses():
-    lines = [line.text for line in lyrics.group_words_into_lines(STARBENDERS_WORDS)]
+    lines = [line.text for line in transcribe.group_words_into_lines(STARBENDERS_WORDS)]
     assert lines == [
         "My breath betrays my body",
         "Mutiny within my chest",
@@ -102,34 +105,34 @@ def test_group_words_splits_long_line_at_best_point():
         "eight 3.6 4; nine 4 4.5; ten 4.5 5; eleven 5 5.5; twelve 5.5 6"
     )
     # 63 caracteres sem pausas grandes nem maiúsculas: a vírgula vence o ponto mais equilibrado.
-    lines = [line.text for line in lyrics.group_words_into_lines(words, max_chars=42)]
+    lines = [line.text for line in transcribe.group_words_into_lines(words, max_chars=42)]
     assert lines == ["one two three four five,", "six seven eight nine ten eleven twelve"]
     assert all(len(line) <= 42 for line in lines)
 
 
 def test_group_words_hard_break_and_sentence_end():
     words = _words("hello 0 0.5; there. 0.5 1; and 1.1 1.5; more 1.5 2; after 6 6.5; gap 6.5 7")
-    lines = [line.text for line in lyrics.group_words_into_lines(words)]
+    lines = [line.text for line in transcribe.group_words_into_lines(words)]
     assert lines == ["hello there.", "and more", "after gap"]
 
 
 def test_hallucination_segments_are_dropped():
-    assert lyrics._is_hallucination(_words("Thank 1 2; you. 2 3"))
-    assert lyrics._is_hallucination(_words("Дякую 1 2; за 2 3; перегляд! 3 4"))
-    assert not lyrics._is_hallucination(_words("Thank 1 2; you 2 3; for 3 4; loving 4 5; me 5 6"))
+    assert transcribe._is_hallucination(_words("Thank 1 2; you. 2 3"))
+    assert transcribe._is_hallucination(_words("Дякую 1 2; за 2 3; перегляд! 3 4"))
+    assert not transcribe._is_hallucination(_words("Thank 1 2; you 2 3; for 3 4; loving 4 5; me 5 6"))
 
 
 def test_assess_quality():
     good_ctc = [Line([Word("a", 0, 1, 0.3)])] * 3
     bad_ctc = [Line([Word("a", 0, 1, 0.05)])] * 3
-    assert lyrics.assess_quality(good_ctc, used_lyrics=True) is None
-    assert "sincronização assistida" in lyrics.assess_quality(bad_ctc, used_lyrics=True)
+    assert quality.assess_quality(good_ctc, used_lyrics=True) is None
+    assert "sincronização assistida" in quality.assess_quality(bad_ctc, used_lyrics=True)
     good_auto = [Line([Word("a", 0, 1, 0.9)])]
-    assert lyrics.assess_quality(good_auto, used_lyrics=False, language_prob=0.95, coverage=0.8) is None
-    assert "confiança baixa" in lyrics.assess_quality([Line([Word("a", 0, 1, 0.2)])], used_lyrics=False)
+    assert quality.assess_quality(good_auto, used_lyrics=False, language_prob=0.95, coverage=0.8) is None
+    assert "confiança baixa" in quality.assess_quality([Line([Word("a", 0, 1, 0.2)])], used_lyrics=False)
     # Alucinação em ucraniano na música 1: confiança alta, mas idioma incerto e pouca cobertura.
-    assert "idioma" in lyrics.assess_quality(good_auto, used_lyrics=False, language_prob=0.4, coverage=0.8)
-    assert "sem letra" in lyrics.assess_quality(good_auto, used_lyrics=False, language_prob=0.95, coverage=0.12)
+    assert "idioma" in quality.assess_quality(good_auto, used_lyrics=False, language_prob=0.4, coverage=0.8)
+    assert "sem letra" in quality.assess_quality(good_auto, used_lyrics=False, language_prob=0.95, coverage=0.12)
 
 
 def test_vocal_activity_and_coverage(tmp_path):
@@ -140,20 +143,19 @@ def test_vocal_activity_and_coverage(tmp_path):
     audio = np.zeros_like(t)
     audio[sr: 3 * sr] = 0.5 * np.sin(2 * np.pi * 440 * t[sr: 3 * sr])  # voz de 1 s a 3 s
     sf.write(tmp_path / "v.wav", audio, sr)
-    active = lyrics.vocal_activity(tmp_path / "v.wav")
+    active = quality.vocal_activity(tmp_path / "v.wav")
     assert active.shape == (40,)
     assert active[10:30].all() and not active[:10].any() and not active[30:].any()
-    assert lyrics.lyric_coverage([Line([Word("x", 1.0, 2.0)])], active) == pytest.approx(11 / 20)
-    assert lyrics.lyric_coverage([], np.zeros(5, bool)) == 1.0
+    assert quality.lyric_coverage([Line([Word("x", 1.0, 2.0)])], active) == pytest.approx(11 / 20)
+    assert quality.lyric_coverage([], np.zeros(5, bool)) == 1.0
 
 
-def test_line_properties_and_json_roundtrip(tmp_path):
+def test_line_properties_and_json_roundtrip():
     line = Line([Word("Hello", 1.0, 1.5, 0.9), Word("world", 1.6, 2.0, 0.5)])
     assert line.text == "Hello world"
     assert (line.start, line.end) == (1.0, 2.0)
     assert line.score == pytest.approx(0.7)
-    save_lines([line], tmp_path / "t.json")
-    assert load_lines(tmp_path / "t.json") == [line]
+    assert lines_from_json(json.loads(json.dumps(lines_to_json([line])))) == [line]
 
 
 def test_cache_key_changes_with_inputs():
@@ -172,17 +174,17 @@ def test_get_timed_lyrics_cache_separates_audio_files(tmp_path, monkeypatch):
     a, b = tmp_path / "a.wav", tmp_path / "b.wav"
     a.write_bytes(b"a")
     b.write_bytes(b"bb")
-    monkeypatch.setattr(lyrics, "transcribe_lyrics",
+    monkeypatch.setattr(timed, "transcribe_lyrics",
                         lambda v, lang: ([Line([Word(Path(v).stem, 0, 1, 0.9)])], "en", 0.95))
-    monkeypatch.setattr(lyrics, "vocal_activity", lambda v: np.ones(10, bool))
+    monkeypatch.setattr(timed, "vocal_activity", lambda v: np.ones(10, bool))
     assert get_timed_lyrics(a, tmp_path).lines[0].text == "a"
     assert get_timed_lyrics(b, tmp_path).lines[0].text == "b"
 
 
 def test_get_timed_lyrics_transcription_result(tmp_path, monkeypatch):
-    monkeypatch.setattr(lyrics, "transcribe_lyrics",
+    monkeypatch.setattr(timed, "transcribe_lyrics",
                         lambda v, lang: ([Line([Word("Дякую.", 0, 1, 0.9)])], "uk", 0.4))
-    monkeypatch.setattr(lyrics, "vocal_activity", lambda v: np.ones(100, bool))
+    monkeypatch.setattr(timed, "vocal_activity", lambda v: np.ones(100, bool))
     result = get_timed_lyrics("v.wav", tmp_path)
     assert (result.mode, result.language, result.language_prob) == ("transcription", "uk", 0.4)
     assert result.coverage == pytest.approx(0.11)
@@ -197,8 +199,8 @@ def test_get_timed_lyrics_uses_cache(tmp_path, monkeypatch):
         calls.append((lines, anchors))
         return [Line([Word(w, i, i + 0.5, 1.0) for i, w in enumerate(l.split())]) for l in lines]
 
-    import onemoresong.alignment as alignment
-    monkeypatch.setattr(alignment, "align_lyrics", fake_align)
+    from onemoresong.lyrics import align
+    monkeypatch.setattr(align, "align_lyrics", fake_align)
     first = get_timed_lyrics("v.wav", tmp_path, lyrics="Hello world\n\nBye", anchors={1: 3.0})
     second = get_timed_lyrics("v.wav", tmp_path, lyrics="Hello world\n\nBye", anchors={1: 3.0})
     assert first == second
@@ -214,6 +216,6 @@ def test_get_timed_lyrics_validation(tmp_path):
 
 
 def test_get_timed_lyrics_transcription_empty(tmp_path, monkeypatch):
-    monkeypatch.setattr(lyrics, "transcribe_lyrics", lambda v, lang: ([], "en", 0.9))
+    monkeypatch.setattr(timed, "transcribe_lyrics", lambda v, lang: ([], "en", 0.9))
     with pytest.raises(ValueError, match="Cole a letra"):
         get_timed_lyrics("v.wav", tmp_path)

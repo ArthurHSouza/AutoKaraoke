@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 
 
 @dataclass
@@ -37,17 +35,15 @@ class Line:
         return sum(scores) / len(scores) if scores else None
 
 
+def format_time(seconds: float) -> str:
+    """83.5 -> '1:23.50'."""
+    minutes, rest = divmod(seconds, 60)
+    return f"{int(minutes)}:{rest:05.2f}"
+
+
 def lines_to_json(lines: list[Line]) -> list[list[dict]]:
     return [[asdict(w) for w in line.words] for line in lines]
 
 
 def lines_from_json(data: list[list[dict]]) -> list[Line]:
     return [Line([Word(**w) for w in words]) for words in data]
-
-
-def save_lines(lines: list[Line], path: str | Path) -> None:
-    Path(path).write_text(json.dumps(lines_to_json(lines), ensure_ascii=False, indent=1), encoding="utf-8")
-
-
-def load_lines(path: str | Path) -> list[Line]:
-    return lines_from_json(json.loads(Path(path).read_text(encoding="utf-8")))

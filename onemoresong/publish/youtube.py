@@ -4,9 +4,8 @@ Fica desligado até o projeto do Google passar pela auditoria do YouTube: vídeo
 por um projeto não verificado ficam travados como privados para sempre. Até lá, a etapa Publicar
 serve para subir à mão.
 
-Arquivos (pasta credenciais/, fora do Git):
+Arquivos (pasta credenciais/ em paths.CRED_DIR, fora do Git):
   client_secret*.json   credencial "App para computador" baixada do Google Cloud
-                        (também é procurada na raiz do projeto)
   token.json            autorização da conta do canal (renovada sozinha; vence em 7 dias no modo Teste)
   youtube.json          {"auditado": true} quando o projeto foi aprovado
 
@@ -21,9 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from .cache import PROJECT_ROOT
+from .. import paths
 
-CRED_DIR = PROJECT_ROOT / "credenciais"
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 CONNECT_TIMEOUT = 180                       # segundos esperando a autorização no navegador
 PRIVACY = ("private", "unlisted", "public")
@@ -43,22 +41,19 @@ class UploadResult:
 
 
 def _token_path() -> Path:
-    return CRED_DIR / "token.json"
+    return paths.CRED_DIR / "token.json"
 
 
-def find_client_secret(root: Path | None = None) -> Path | None:
-    """A credencial do Google: primeiro em credenciais/, depois na raiz do projeto."""
-    root = root or PROJECT_ROOT
-    for folder in (CRED_DIR, root):
-        found = sorted(folder.glob("client_secret*.json")) if folder.is_dir() else []
-        if found:
-            return found[0]
-    return None
+def find_client_secret() -> Path | None:
+    """A credencial do Google (client_secret*.json) na pasta credenciais/."""
+    folder = paths.CRED_DIR
+    found = sorted(folder.glob("client_secret*.json")) if folder.is_dir() else []
+    return found[0] if found else None
 
 
 def _settings() -> dict:
     try:
-        return json.loads((CRED_DIR / "youtube.json").read_text(encoding="utf-8"))
+        return json.loads((paths.CRED_DIR / "youtube.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -73,10 +68,10 @@ def status() -> dict:
 
 def set_audited(value: bool) -> dict:
     """Liga (ou desliga) o envio direto: o usuário diz que o projeto passou pela auditoria."""
-    CRED_DIR.mkdir(parents=True, exist_ok=True)
+    paths.CRED_DIR.mkdir(parents=True, exist_ok=True)
     data = _settings()
     data["auditado"] = bool(value)
-    (CRED_DIR / "youtube.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    (paths.CRED_DIR / "youtube.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return status()
 
 
@@ -99,7 +94,7 @@ def connect(timeout: int = CONNECT_TIMEOUT) -> dict:
         raise RuntimeError(f"Não consegui conectar ao YouTube: {e}") from None
     if creds is None:
         raise RuntimeError("Não recebi a autorização do Google em 3 minutos. Tente de novo.")
-    CRED_DIR.mkdir(parents=True, exist_ok=True)
+    paths.CRED_DIR.mkdir(parents=True, exist_ok=True)
     _token_path().write_text(creds.to_json(), encoding="utf-8")
     return status()
 

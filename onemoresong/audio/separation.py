@@ -9,11 +9,13 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .cache import PROJECT_ROOT
+from .. import paths
+from ..media import probe_duration
+from ..timing import format_time
 
 # BS-RoFormer Viperx 1297: melhor SDR de instrumental (16.5) entre os modelos que geram voz + instrumental.
 DEFAULT_MODEL = "model_bs_roformer_ep_317_sdr_12.9755.ckpt"
-MODELS_DIR = PROJECT_ROOT / "models" / "separator"
+MODELS_SUBDIR = "separator"   # dentro de paths.MODELS_DIR
 
 VOCALS_NAME = "vocals.wav"
 INSTRUMENTAL_NAME = "instrumental.wav"
@@ -33,10 +35,11 @@ def _get_separator(model: str, output_dir: Path):
 
     separator = _separators.get(model)
     if separator is None:
-        MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        model_dir = paths.MODELS_DIR / MODELS_SUBDIR
+        model_dir.mkdir(parents=True, exist_ok=True)
         separator = Separator(
             log_level=logging.WARNING,
-            model_file_dir=str(MODELS_DIR),
+            model_file_dir=str(model_dir),
             output_dir=str(output_dir),
             output_format="WAV",
             # fp16 na GPU: ~2x mais rápido; testado com resultado idêntico ao fp32 (diferença de -92 dB).
@@ -91,9 +94,6 @@ def _to_wav(src: Path, dst: Path) -> None:
 
 def use_provided_stems(vocals_src: str | Path, instrumental_src: str | Path, out_dir: str | Path) -> Stems:
     """Usa o vocal e o instrumental que o usuário separou: confere a duração e converte para WAV."""
-    from .render import probe_duration
-    from .sync_ui import format_time
-
     out_dir = Path(out_dir)
     stems = Stems(vocals=out_dir / VOCALS_NAME, instrumental=out_dir / INSTRUMENTAL_NAME)
     if stems.vocals.is_file() and stems.instrumental.is_file():

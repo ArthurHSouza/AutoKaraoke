@@ -1,12 +1,13 @@
-"""API da interface web (onemoresong/web.py). Nenhum modelo é carregado: pipeline.run é trocado."""
+"""API da interface web (onemoresong/web/). Nenhum modelo é carregado: pipeline.run é trocado."""
 import io
 import time
 
 import pytest
 from fastapi.testclient import TestClient
 
-from onemoresong import cache as storage
-from onemoresong import pipeline, web
+from onemoresong import paths, pipeline, web
+from onemoresong.publish import youtube
+from onemoresong.web import uploads as web_uploads
 from onemoresong.lyrics import TimedLyrics
 from onemoresong.timing import Line, Word
 
@@ -14,8 +15,7 @@ from onemoresong.timing import Line, Word
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     # Envio de áudio sem FFmpeg: duração e capa falsas.
-    monkeypatch.setattr(web, "probe_duration", lambda path: 12.5)
-    monkeypatch.setattr(pipeline, "OUTPUT_DIR", tmp_path / "output")
+    monkeypatch.setattr(web_uploads, "probe_duration", lambda path: 12.5)
     with TestClient(web.create_app(tmp_path / "uploads")) as c:
         yield c
 
@@ -41,7 +41,7 @@ def captured(client, tmp_path, monkeypatch):
     def fake_run(source, opts, anchors=None, progress=None, ends=None, **_):
         seen.update(source=source, opts=opts, anchors=anchors, ends=ends)
         progress(0.5, "Sincronizando a letra")
-        out = pipeline.OUTPUT_DIR
+        out = paths.OUTPUT_DIR
         out.mkdir(parents=True, exist_ok=True)
         (out / "x - karaoke.mp4").write_bytes(b"video")
         (out / "x - karaoke.ass").write_bytes(b"legenda")
@@ -153,7 +153,7 @@ def test_sync_generation_uses_the_marks(client, captured, monkeypatch):
 
 def test_sync_generation_rejects_changed_lyrics_and_bad_marks(client):
     song = upload(client)
-    key = [str(pipeline.AudioSource.from_inputs("mix", web.Uploads.path(client.app.state.uploads, song["id"])).mix),
+    key = [str(pipeline.AudioSource.from_inputs("mix", client.app.state.uploads.path(song["id"])).mix),
            "None", "None"]
     base = {"audio": song["id"], "lyrics": "um\ndois"}
     res = client.post("/api/jobs", json={**base, "sync": {"rows": [], "lines": ["outra"], "source_key": key}})
@@ -182,22 +182,19 @@ def test_job_errors_are_reported(client, monkeypatch):
     assert client.get("/api/jobs/active").json()["job"] is None
 
 
-def test_output_route_only_serves_generated_files(client, tmp_path):
-    out = pipeline.OUTPUT_DIR
+def test_output_route_only_serves_generated_files(client):
+    out = paths.OUTPUT_DIR
     out.mkdir(parents=True, exist_ok=True)
     (out / "a.mp4").write_bytes(b"ok")
     (out / "segredo.txt").write_bytes(b"nao")
-    (tmp_path / "fora.mp4").write_bytes(b"nao")
+    (out.parent / "fora.mp4").write_bytes(b"nao")
     assert client.get("/api/output/a.mp4").content == b"ok"
     assert client.get("/api/output/segredo.txt").status_code == 404
     assert client.get("/api/output/..%2Ffora.mp4").status_code == 404
 
 
-def test_storage_info_and_clear(client, tmp_path, monkeypatch):
-    cache_root, out = tmp_path / "cache", pipeline.OUTPUT_DIR
-    monkeypatch.setattr(storage, "CACHE_ROOT", cache_root)
-    monkeypatch.setattr(storage, "OUTPUT_ROOT", out)
-    monkeypatch.setattr(web, "MODELS_DIR", tmp_path / "models")
+def test_storage_info_and_clear(client):
+    cache_root, out = paths.CACHE_DIR, paths.OUTPUT_DIR
     (cache_root / ("a" * 64)).mkdir(parents=True)
     (cache_root / ("a" * 64) / "vocals.wav").write_bytes(b"x" * 100)
     out.mkdir(parents=True, exist_ok=True)
@@ -219,6 +216,14 @@ def test_config_offers_title_animations_and_no_cover(client):
     assert client.post("/api/preview", json={}).status_code in (404, 405)   # a prévia exata saiu
 
 
+def test_config_sends_the_video_measures_the_preview_repeats(client):
+    from onemoresong.ass.layout import POSITION_CENTER
+    from onemoresong.ass.timeline import BRAND_SECONDS
+    layout = client.get("/api/config").json()["layout"]
+    assert layout["position_center"] == POSITION_CENTER and layout["brand_seconds"] == BRAND_SECONDS
+    assert layout["stages"] == {k: list(v) for k, v in pipeline.STAGES.items()}
+
+
 def test_brand_files_are_served(client):
     res = client.get("/marca/1moresong-icone.svg")
     assert res.status_code == 200 and "<svg" in res.text
@@ -233,18 +238,15 @@ def test_generation_saves_the_publish_state(client, captured):
     assert job["state"] == "done", job
     assert job["result"]["publish"] == "x - karaoke.mp4"
     import json
-    state = json.loads((pipeline.OUTPUT_DIR / "x - karaoke.publicar.json").read_text(encoding="utf-8"))
+    state = json.loads((paths.OUTPUT_DIR / "x - karaoke.publicar.json").read_text(encoding="utf-8"))
     assert state["song"] == "Blood" and state["artist"] == "Starbenders"
 
 
 # ---------- etapa Publicar ----------
 
 @pytest.fixture
-def published(client, captured, monkeypatch, tmp_path):
+def published(client, captured):
     """Gera um vídeo (de mentira) com música e banda e devolve o nome dele."""
-    from onemoresong import youtube
-    monkeypatch.setattr(youtube, "CRED_DIR", tmp_path / "credenciais")
-    monkeypatch.setattr(youtube, "PROJECT_ROOT", tmp_path)
     song = upload(client)
     job = client.post("/api/jobs", json={"mode": "mix", "audio": song["id"],
                                          "options": {"title": "Blood", "artist": "Starbenders"}}).json()
@@ -296,8 +298,8 @@ def test_publish_cover_upload_enables_capa(client, published):
     assert bad.status_code == 400
 
 
-def test_publish_rejects_names_outside_output(client, published, tmp_path):
-    (tmp_path / "segredo.mp4").write_bytes(b"x")
+def test_publish_rejects_names_outside_output(client, published):
+    (paths.OUTPUT_DIR.parent / "segredo.mp4").write_bytes(b"x")
     for name in ("..%2Fsegredo.mp4", "nao-existe.mp4", "x%20-%20karaoke.ass"):
         assert client.get(f"/api/publish/{name}").status_code == 404, name
 
@@ -307,11 +309,10 @@ def test_direct_upload_is_off_until_audited(client, published):
     assert res.status_code == 409 and "auditoria" in res.json()["detail"]
 
 
-def test_direct_upload_runs_as_a_job_and_remembers_the_id(client, published, tmp_path, monkeypatch):
-    from onemoresong import youtube
-    (tmp_path / "client_secret_x.json").write_text("{}")
+def test_direct_upload_runs_as_a_job_and_remembers_the_id(client, published, monkeypatch):
     youtube.set_audited(True)
-    (tmp_path / "credenciais" / "token.json").write_text("{}")
+    (paths.CRED_DIR / "client_secret_x.json").write_text("{}")
+    (paths.CRED_DIR / "token.json").write_text("{}")
     sent = {}
 
     def fake_upload(video, thumb, title, description, tags, privacy, progress):
@@ -333,7 +334,7 @@ def test_direct_upload_runs_as_a_job_and_remembers_the_id(client, published, tmp
     assert wait_job(client, job2["id"])["state"] == "done"
 
 
-def test_youtube_settings_route(client, published, tmp_path):
+def test_youtube_settings_route(client, published):
     assert client.get("/api/youtube").json()["audited"] is False
     assert client.post("/api/youtube/settings", json={"audited": True}).json()["audited"] is True
 

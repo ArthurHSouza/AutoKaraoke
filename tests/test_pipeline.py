@@ -1,4 +1,3 @@
-import shutil
 import subprocess
 
 import numpy as np
@@ -8,21 +7,25 @@ from PIL import Image
 from onemoresong import pipeline, render
 from onemoresong.config import KaraokeOptions
 from onemoresong.lyrics import TimedLyrics
-from onemoresong.render import render_preview
-from onemoresong.separation import Stems
+from onemoresong.audio.separation import Stems
 from onemoresong.timing import Line, Word
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
+from helpers import needs_ffmpeg, render_frame
 
 
 @pytest.mark.parametrize("name, expected", [
     ("Starbenders - Time Stops.mp3", "Starbenders - Time Stops"),
-    ('AC\\DC: "Back" in Black?.mp3', "AC_DC_ _Back_ in Black_"),
+    ('ACDC: "Back" in Black?.mp3', "ACDC_ _Back_ in Black_"),
     ("Coração.mp3", "Coração"),
     ("....mp3", "musica"),
 ])
 def test_safe_stem(name, expected):
     assert pipeline.safe_stem(name) == expected
+
+
+def test_safe_filename_replaces_every_forbidden_char():
+    assert pipeline.safe_filename('AC\\DC: a/b*?"<>|.') == "AC_DC_ a_b______"
+    assert pipeline.safe_filename(" . ") == "arquivo"
 
 
 @needs_ffmpeg
@@ -67,10 +70,10 @@ def test_run_missing_file(tmp_path):
 
 
 @needs_ffmpeg
-def test_render_preview_uses_chosen_colors(tmp_path):
+def test_frame_uses_chosen_colors(tmp_path):
     opts = KaraokeOptions(background_color="#102030", text_color="#FFFFFF", highlight_color="#FF0000",
                           outline_color="#00FF00", outline_width=6, resolution="1280x720")
-    image = np.asarray(Image.open(render_preview(opts, tmp_path / "p.png")).convert("RGB")).astype(int)
+    image = np.asarray(Image.open(render_frame(opts, tmp_path / "p.png")).convert("RGB")).astype(int)
     assert image.shape == (720, 1280, 3)
     assert np.abs(image[5, 5] - [0x10, 0x20, 0x30]).max() <= 3                      # fundo
     near = lambda rgb: (np.abs(image - rgb).max(axis=2) < 40).sum()

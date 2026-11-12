@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import torch
 
-from onemoresong.alignment import (
+from onemoresong.lyrics.align import (
     FRAME_SEC,
     MAX_HOLD_SEC,
     SAMPLE_RATE,

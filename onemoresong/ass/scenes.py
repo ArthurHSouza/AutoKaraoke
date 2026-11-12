@@ -13,32 +13,29 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
 import pysubs2
 
-from .config import KaraokeOptions, hex_to_ass
-from .fonts import FONTS, FontChoice
+from .. import paths
+from ..config import BRAND_YELLOW, KaraokeOptions
+from ..fonts import FONTS, FontChoice
+from .draw import circle, color_tag, draw, ms, note, rect, round_rect
+from .layout import MAX_WIDTH_RATIO
+from .measure import em_per_ass_size, escape, fit_percent, text_width
+from .styles import ARTIST_STYLE, BRAND_STYLE, LAYER_SCENE, LAYER_TEXT, SCENE_STYLE, TITLE_STYLE, Look, ssa_color
+from .timeline import BRAND_SECONDS  # noqa: F401  (a duração da marca faz parte da linha do tempo)
 
-BRAND_SVG = Path(__file__).resolve().parent.parent / "assets" / "marca" / "1moresong-icone.svg"
+BRAND_SVG_NAME = "1moresong-icone.svg"     # em paths.BRAND_DIR
 BRAND = "ONE MORE SONG"
 BRAND_FONT = "bungee"
-BRAND_SECONDS = 2.5          # a marca fica no centro e vai para o canto em 2,5 s
-BRAND_YELLOW = "#FFD400"
 MARK_SCALE = 0.30            # tamanho da marca d'água (fração do tamanho no centro)
 MARK_ALPHA = 0x73            # ~55% de opacidade
-LAYER_SCENE = 5              # acima da letra, da faixa e das palavras que crescem
-
-BRAND_STYLE = "Brand"
-SCENE_STYLE = "Scene"        # desenhos (logo, adornos); a cor vem nas tags
 
 OUTRO_FADE_MS = 600          # a tela final escurece nos últimos 0,6 s
 CARD_FADE_MS = 400           # o título some com fade
 
 
-# ---------- Desenho vetorial ----------
-# Os desenhos usam só coordenadas >= 0: o libass alinha o desenho a partir do ponto (0, 0), então
-# partes negativas deslocam a figura em relação ao \pos.
+# ---------- Logo (lido do SVG) ----------
 
 _TOKEN = re.compile(r"[MLCZ]|-?\d+(?:\.\d+)?")
 
@@ -46,7 +43,7 @@ _TOKEN = re.compile(r"[MLCZ]|-?\d+(?:\.\d+)?")
 @lru_cache(maxsize=1)
 def _logo_paths() -> tuple[list[list[tuple[str, list[float]]]], tuple[float, float, float, float]]:
     """Lê o SVG do microfone (só M, L, C e Z, como o potrace gera) e devolve os contornos e a caixa."""
-    svg = BRAND_SVG.read_text(encoding="utf-8")
+    svg = (paths.BRAND_DIR / BRAND_SVG_NAME).read_text(encoding="utf-8")
     d = re.search(r' d="([^"]+)"', svg).group(1)
     tokens = _TOKEN.findall(d)
     shapes, current, i = [], [], 0
@@ -84,71 +81,11 @@ def logo_drawing(height: float) -> str:
     return " ".join(out)
 
 
-def _rect(x: float, y: float, w: float, h: float, scale: int = 4) -> str:
-    k = scale
-    a, b, c, d = round(x * k), round(y * k), round((x + w) * k), round((y + h) * k)
-    return f"m {a} {b} l {c} {b} {c} {d} {a} {d}"
-
-
-def _round_rect(x: float, y: float, w: float, h: float, r: float, reverse: bool = False) -> str:
-    """Retângulo de cantos arredondados (quartos de pixel). reverse=True inverte o sentido (vira furo)."""
-    k, c = 4, 0.4477  # c: distância do ponto de controle de um quarto de círculo (1 - 0,5523)
-    r = min(r, w / 2, h / 2)
-    P = lambda px, py: f"{round(px * k)} {round(py * k)}"
-    pts = [  # sentido horário, começando no topo esquerdo depois do canto
-        ("m", P(x + r, y)), ("l", P(x + w - r, y)),
-        ("b", f"{P(x + w - r * c, y)} {P(x + w, y + r * c)} {P(x + w, y + r)}"),
-        ("l", P(x + w, y + h - r)),
-        ("b", f"{P(x + w, y + h - r * c)} {P(x + w - r * c, y + h)} {P(x + w - r, y + h)}"),
-        ("l", P(x + r, y + h)),
-        ("b", f"{P(x + r * c, y + h)} {P(x, y + h - r * c)} {P(x, y + h - r)}"),
-        ("l", P(x, y + r)),
-        ("b", f"{P(x, y + r * c)} {P(x + r * c, y)} {P(x + r, y)}"),
-    ]
-    if not reverse:
-        return " ".join(f"{cmd} {p}" for cmd, p in pts)
-    # mesmo contorno no sentido anti-horário
-    return (f"m {P(x + r, y)} b {P(x + r * c, y)} {P(x, y + r * c)} {P(x, y + r)} l {P(x, y + h - r)} "
-            f"b {P(x, y + h - r * c)} {P(x + r * c, y + h)} {P(x + r, y + h)} l {P(x + w - r, y + h)} "
-            f"b {P(x + w - r * c, y + h)} {P(x + w, y + h - r * c)} {P(x + w, y + h - r)} l {P(x + w, y + r)} "
-            f"b {P(x + w, y + r * c)} {P(x + w - r * c, y)} {P(x + w - r, y)} l {P(x + r, y)}")
-
-
-def _circle(cx: float, cy: float, r: float) -> str:
-    return _round_rect(cx - r, cy - r, 2 * r, 2 * r, r)
-
-
-def _note(size: float, beamed: bool) -> str:
-    """Nota musical (colcheia ou duas colcheias ligadas) com `size` px de altura, em quartos de pixel."""
-    s = size
-    head = lambda cx: _round_rect(cx - 0.22 * s, 0.70 * s, 0.44 * s, 0.30 * s, 0.15 * s)
-    stem = lambda x: _rect(x, 0.05 * s, 0.07 * s, 0.80 * s)
-    if beamed:
-        return " ".join([head(0.22 * s), head(0.92 * s), stem(0.37 * s), stem(1.07 * s), _rect(0.37 * s, 0.05 * s, 0.77 * s, 0.14 * s)])
-    k = 4
-    P = lambda px, py: f"{round(px * s * k)} {round(py * s * k)}"
-    flag = f"m {P(0.44, 0.05)} b {P(0.62, 0.15)} {P(0.78, 0.28)} {P(0.70, 0.55)} b {P(0.68, 0.40)} {P(0.58, 0.30)} {P(0.44, 0.30)}"
-    return " ".join([head(0.22 * s), stem(0.37 * s), flag])
-
-
-def _c(hex_color: str) -> str:
-    """Cor para tags (\\1c...): &HBBGGRR&."""
-    return "&H" + hex_to_ass(hex_color)[4:] + "&"
-
-
-def _ms(seconds: float) -> int:
-    return round(seconds * 1000)
-
-
 def _add(subs: pysubs2.SSAFile, start: float, end: float, text: str, style: str = SCENE_STYLE,
          layer: int = LAYER_SCENE) -> None:
     if end - start <= 0.01:
         return
-    subs.append(pysubs2.SSAEvent(start=_ms(start), end=_ms(end), style=style, text=text, layer=layer))
-
-
-def _draw(x: float, y: float, drawing: str, color: str, an: int = 5, extra: str = "") -> str:
-    return f"{{\\an{an}\\pos({round(x)},{round(y)})\\bord0\\shad0\\1c{_c(color)}{extra}\\p3}}{drawing}{{\\p0}}"
+    subs.append(pysubs2.SSAEvent(start=ms(start), end=ms(end), style=style, text=text, layer=layer))
 
 
 # ---------- Medidas compartilhadas ----------
@@ -166,7 +103,7 @@ def add_styles(subs: pysubs2.SSAFile) -> None:
     font = FONTS[BRAND_FONT]
     subs.styles[BRAND_STYLE] = pysubs2.SSAStyle(
         fontname=font.family, fontsize=40, bold=font.bold,
-        primarycolor=pysubs2.Color(255, 212, 0), secondarycolor=pysubs2.Color(255, 255, 255),
+        primarycolor=ssa_color(BRAND_YELLOW), secondarycolor=pysubs2.Color(255, 255, 255),
         outlinecolor=pysubs2.Color(0, 0, 0), backcolor=pysubs2.Color(0, 0, 0, 255),
         borderstyle=1, outline=0, shadow=0, alignment=pysubs2.Alignment.MIDDLE_CENTER, marginl=0, marginr=0, marginv=0,
     )
@@ -178,12 +115,10 @@ def add_styles(subs: pysubs2.SSAFile) -> None:
 
 def _brand_size(css_size: float) -> int:
     """Tamanho no ASS para o texto da marca ter `css_size` px de "em" (igual ao CSS da prévia)."""
-    from .subtitles import _em_per_ass_size
-    return max(1, round(css_size / _em_per_ass_size(FONTS[BRAND_FONT].path)))
+    return max(1, round(css_size / em_per_ass_size(FONTS[BRAND_FONT].path)))
 
 
 def _brand_width(text: str, size: int, spacing: float = 0.0) -> float:
-    from .subtitles import text_width
     return text_width(text, size, FONTS[BRAND_FONT].path, spacing)
 
 
@@ -225,23 +160,23 @@ def add_brand_intro(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, s
     """0–0,6 s: o microfone aparece; 0,3–1,5 s: o nome entra e se pinta de amarelo; 1,65–2,5 s: tudo vai
     para o canto, onde continua como marca d'água (add_watermark)."""
     L = _brand_layout(frame, opts.brand_corner)
-    color, accent = _c(opts.brand_color), _c(opts.brand_accent)
+    color, accent = color_tag(opts.brand_color), color_tag(opts.brand_accent)
     move_from, end = start + 1.65, start + BRAND_SECONDS
     mark = round(MARK_SCALE * 100)
     alpha = f"&H{MARK_ALPHA:02X}&"
     mic = logo_drawing(L.mic_h)
     # anel de luz atrás do microfone
-    ring = _circle(frame.cqw(11), frame.cqw(11), frame.cqw(11))
-    _add(subs, start, start + 1.75, _draw(*L.mic, ring, opts.brand_color, extra=(
+    ring = circle(frame.cqw(11), frame.cqw(11), frame.cqw(11))
+    _add(subs, start, start + 1.75, draw(*L.mic, ring, opts.brand_color, extra=(
         f"\\blur{round(frame.cqw(2.4))}\\alpha&HFF&\\fscx20\\fscy20"
         f"\\t(50,560,\\alpha&HA0&\\fscx60\\fscy60)\\t(560,1750,\\alpha&HFF&\\fscx125\\fscy125)")), layer=LAYER_SCENE)
     # microfone: "pop" e depois o caminho até o canto
     mx, my = L.mic
     _add(subs, start, end, (
-        f"{{\\an5\\move({round(mx)},{round(my)},{round(L.mark_mic[0])},{round(L.mark_mic[1])},{_ms(move_from - start)},"
-        f"{_ms(end - start)})\\bord0\\shad0\\1c{color}\\fscx0\\fscy0\\frz20"
+        f"{{\\an5\\move({round(mx)},{round(my)},{round(L.mark_mic[0])},{round(L.mark_mic[1])},{ms(move_from - start)},"
+        f"{ms(end - start)})\\bord0\\shad0\\1c{color}\\fscx0\\fscy0\\frz20"
         f"\\t(0,420,\\fscx112\\fscy112\\frz0)\\t(420,600,\\fscx100\\fscy100)"
-        f"\\t({_ms(move_from - start)},{_ms(end - start)},0.6,\\fscx{mark}\\fscy{mark}\\alpha{alpha})\\p3}}{mic}{{\\p0}}"),
+        f"\\t({ms(move_from - start)},{ms(end - start)},0.6,\\fscx{mark}\\fscy{mark}\\alpha{alpha})\\p3}}{mic}{{\\p0}}"),
         layer=LAYER_SCENE + 1)
     # nome: entra deslizando e se pinta (karaokê) ...
     nx, ny = L.name
@@ -253,7 +188,7 @@ def add_brand_intro(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, s
     # ... e vai junto para o canto, voltando ao branco
     _add(subs, move_from, end, (
         f"{{\\an5\\move({round(nx)},{round(ny)},{round(L.mark_name[0])},{round(L.mark_name[1])})\\fs{L.name_size}"
-        f"\\1c{accent}\\t(0,250,\\1c{color})\\t(0,{_ms(end - move_from)},0.6,\\fscx{mark}\\fscy{mark}\\alpha{alpha})}}{BRAND}"),
+        f"\\1c{accent}\\t(0,250,\\1c{color})\\t(0,{ms(end - move_from)},0.6,\\fscx{mark}\\fscy{mark}\\alpha{alpha})}}{BRAND}"),
         style=BRAND_STYLE, layer=LAYER_SCENE + 1)
 
 
@@ -262,9 +197,9 @@ def add_watermark(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, sta
     L = _brand_layout(frame, opts.brand_corner)
     mark = round(MARK_SCALE * 100)
     common = f"\\fscx{mark}\\fscy{mark}\\alpha&H{MARK_ALPHA:02X}&"
-    _add(subs, start, end, _draw(*L.mark_mic, logo_drawing(L.mic_h), opts.brand_color, extra=common))
+    _add(subs, start, end, draw(*L.mark_mic, logo_drawing(L.mic_h), opts.brand_color, extra=common))
     _add(subs, start, end, f"{{\\an5\\pos({round(L.mark_name[0])},{round(L.mark_name[1])})\\fs{L.name_size}"
-                           f"\\1c{_c(opts.brand_color)}{common}}}{BRAND}", style=BRAND_STYLE)
+                           f"\\1c{color_tag(opts.brand_color)}{common}}}{BRAND}", style=BRAND_STYLE)
 
 
 # ---------- Título e artista ----------
@@ -272,18 +207,13 @@ def add_watermark(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, sta
 TYPE_MS = 55                 # máquina de escrever: uma letra a cada 55 ms
 
 
-def _escape(text: str) -> str:
-    return text.replace("\\", "\\​").replace("{", "(").replace("}", ")")
-
-
-def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, look, kind: str,
+def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, look: Look, kind: str,
                    start: float, end: float, center_y: float, delay: float, title_size: int, artist_size: int,
                    fade_out: bool = True) -> None:
     """Título (e artista) com a animação e o adorno escolhidos. kind = "title" ou "outro".
 
-    look: o _Look de subtitles.py (fonte, contorno, espaçamento e brilho já na escala do vídeo).
+    look: fonte, contorno, espaçamento e brilho já na escala do vídeo.
     """
-    from .subtitles import MAX_WIDTH_RATIO, _fit_percent, text_width
     title, artist = opts.title, opts.artist
     if not (title or artist):
         return
@@ -293,8 +223,8 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
     main, sub = upper(title or artist), upper(artist) if title and artist else None
     font: FontChoice = look.font
     max_w = frame.width * MAX_WIDTH_RATIO
-    fit_main = _fit_percent(_escape(main), title_size, look.outline, max_w, font.path, look.spacing)
-    fit_sub = _fit_percent(_escape(sub), artist_size, look.outline, max_w, font.path, look.spacing) if sub else 100
+    fit_main = fit_percent(escape(main), title_size, look.outline, max_w, font.path, look.spacing)
+    fit_sub = fit_percent(escape(sub), artist_size, look.outline, max_w, font.path, look.spacing) if sub else 100
     main_w = text_width(main, title_size, font.path, look.spacing) * fit_main / 100
     sub_w = text_width(sub, artist_size, font.path, look.spacing) * fit_sub / 100 if sub else 0
     # título e artista centralizados juntos em center_y
@@ -305,16 +235,16 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
     else:
         y_main, y_sub = center_y, None
     cx = frame.width / 2
-    D = _ms(delay)
+    D = ms(delay)
     fade = f"\\fad(0,{CARD_FADE_MS})" if fade_out else ""
-    hl, tx = _c(opts.highlight_color), _c(opts.text_color)
+    hl, tx = color_tag(opts.highlight_color), color_tag(opts.text_color)
     base = f"\\an5\\pos({round(cx)},{{y}}){look.effects}{fade}"
     typed_ms = len(main) * TYPE_MS if style == "maquina" else 0
 
     # --- título ---
     p = fit_main
     head = base.format(y=round(y_main))
-    safe = _escape(main)
+    safe = escape(main)
     if style == "cinema":
         # as letras chegam espaçadas e desfocadas e se juntam devagar (tracking), como abertura de filme
         extra = min(title_size * 0.34, max(0.0, (frame.width * 0.96 - main_w) / max(1, len(main))))
@@ -328,14 +258,13 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
                 f"\\k{(D + 300) // 10}\\kf140}}{safe}")
     elif style == "maquina":
         chars = "".join(
-            f"{{\\alpha&HFF&\\t({D + i * TYPE_MS},{D + i * TYPE_MS + 1},\\alpha&H00&)}}{_escape(ch)}"
+            f"{{\\alpha&HFF&\\t({D + i * TYPE_MS},{D + i * TYPE_MS + 1},\\alpha&H00&)}}{escape(ch)}"
             for i, ch in enumerate(main))
         text = f"{{{head}\\fscx{p}\\fscy{p}}}" + chars
     else:  # show
         small, over = round(p * 0.5), round(p * 1.08)
         text = (f"{{{head}\\fscx{small}\\fscy{small}\\alpha&HFF&\\t({D + 250},{D + 600},\\fscx{over}\\fscy{over}\\alpha&H00&)"
                 f"\\t({D + 600},{D + 850},\\fscx{p}\\fscy{p})}}{safe}")
-    from .subtitles import TITLE_STYLE, ARTIST_STYLE, LAYER_TEXT
     _add(subs, start, end, text, style=TITLE_STYLE, layer=LAYER_TEXT)
 
     # cursor da máquina de escrever, piscando no fim do texto
@@ -343,8 +272,8 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
         cur_w, cur_h = max(2.0, title_size * 0.08), title_size * 0.62
         x = cx + main_w / 2 + title_size * 0.06 + cur_w / 2
         blink = "".join(f"\\t({t},{t + 1},\\alpha&HFF&)\\t({t + 400},{t + 401},\\alpha&H00&)"
-                        for t in range(D + 400, _ms(end - start), 800))
-        _add(subs, start, end, _draw(x, y_main, _rect(0, 0, cur_w, cur_h), opts.highlight_color, extra=fade + blink),
+                        for t in range(D + 400, ms(end - start), 800))
+        _add(subs, start, end, draw(x, y_main, rect(0, 0, cur_w, cur_h), opts.highlight_color, extra=fade + blink),
              layer=LAYER_TEXT)
 
     # --- artista ---
@@ -353,7 +282,7 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
         rise = round(frame.cqw(1.4))
         text = (f"{{\\an5\\move({round(cx)},{round(y_sub + rise)},{round(cx)},{round(y_sub)},{sub_at},{sub_at + 500})"
                 f"{look.effects}{fade}\\fscx{fit_sub}\\fscy{fit_sub}\\alpha&HFF&\\t({sub_at},{sub_at + 500},\\alpha&H00&)}}"
-                f"{_escape(sub)}")
+                f"{escape(sub)}")
         _add(subs, start, end, text, style=ARTIST_STYLE, layer=LAYER_TEXT)
 
     # --- caixa do bloco (para moldura, lâmpadas, linhas e notas) ---
@@ -373,18 +302,18 @@ def add_title_card(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, lo
         gap_under = (round(0.25 * title_size) * 0.45) if sub else title_size * 0.06
         y_line = y_main + title_size * 0.5 + gap_under
         t1, t2 = D + 350, D + 1100
-        bar = _round_rect(0, 0, length, thick, thick / 2)
-        _add(subs, start, end, _draw(cx, y_line, bar, opts.highlight_color,
+        bar = round_rect(0, 0, length, thick, thick / 2)
+        _add(subs, start, end, draw(cx, y_line, bar, opts.highlight_color,
                                      extra=f"\\fscx0\\t({t1},{t2},\\fscx100){fade}"))
     elif adorn == "moldura":
         inset, border, radius = frame.cqw(0.6), max(2.0, frame.cqw(0.3)), frame.cqw(1.2)
         x, y, w, h = box_x - inset, top_y - inset, box_w + 2 * inset, box_h + 2 * inset
-        ring = _round_rect(0, 0, w, h, radius) + " " + _round_rect(border, border, w - 2 * border, h - 2 * border,
+        ring = round_rect(0, 0, w, h, radius) + " " + round_rect(border, border, w - 2 * border, h - 2 * border,
                                                                   max(0.0, radius - border), reverse=True)
         mid_x = round(cx)
         clip = (f"\\clip({mid_x},0,{mid_x + 1},{frame.height})"
                 f"\\t({D + 200},{D + 1000},0.5,\\clip(0,0,{frame.width},{frame.height}))")
-        _add(subs, start, end, _draw(x, y, ring, opts.highlight_color, an=7, extra=clip + fade))
+        _add(subs, start, end, draw(x, y, ring, opts.highlight_color, an=7, extra=clip + fade))
     elif adorn == "notas":
         _add_notes(subs, frame, start, end, box_x, top_y, box_w, box_h, delay, opts.highlight_color, fade)
 
@@ -398,14 +327,14 @@ def _add_bulbs(subs, frame: Frame, start: float, end: float, x: float, y: float,
     nx, ny = max(2, round(w / step)), max(2, round(h / step))
     points += [(x + w * i / nx, y) for i in range(nx)] + [(x + w, y + h * i / ny) for i in range(ny)]
     points += [(x + w - w * i / nx, y + h) for i in range(nx)] + [(x, y + h - h * i / ny) for i in range(ny)]
-    total = _ms(end - start)
+    total = ms(end - start)
     for parity in (0, 1):
         # coordenadas a partir de (x - r, y - r), para nenhuma ficar negativa
-        dots = " ".join(_circle(px - x + r, py - y + r, r) for k, (px, py) in enumerate(points) if k % 2 == parity)
+        dots = " ".join(circle(px - x + r, py - y + r, r) for k, (px, py) in enumerate(points) if k % 2 == parity)
         toggles = "".join(
             f"\\t({t},{t + 1},\\alpha&H{'00' if (n + parity) % 2 == 0 else '90'}&)"
             for n, t in enumerate(range(D, total, 500)))
-        _add(subs, start, end, _draw(x - r, y - r, dots, "#FFE58A", an=7,
+        _add(subs, start, end, draw(x - r, y - r, dots, "#FFE58A", an=7,
                                      extra=f"\\blur{round(frame.cqw(0.25))}\\alpha&HFF&{toggles}{fade}"))
 
 
@@ -419,16 +348,16 @@ def _add_notes(subs, frame: Frame, start: float, end: float, x: float, y: float,
     """Notas musicais que sobem, giram um pouco e somem, em volta do título."""
     size = frame.cqw(3)
     rise, drop = frame.cqw(4), frame.cqw(1)
-    cycle_ms = _ms(NOTE_CYCLE)
+    cycle_ms = ms(NOTE_CYCLE)
     for k, (fx, fy, beamed) in enumerate(NOTE_SPOTS):
         px, py = x + w * fx, y + h * fy
-        drawing = _note(size, beamed)
+        drawing = note(size, beamed)
         t = start + delay + 0.1 + 0.4 * k
         while t < end - 0.3:
             stop = min(end, t + NOTE_CYCLE)
             _add(subs, t, stop, (
                 f"{{\\an5\\move({round(px)},{round(py + drop)},{round(px)},{round(py - rise)},0,{cycle_ms})"
-                f"\\bord0\\shad0\\1c{_c(color)}\\frz10\\alpha&HFF&\\t(0,{cycle_ms // 5},\\alpha&H1A&)"
+                f"\\bord0\\shad0\\1c{color_tag(color)}\\frz10\\alpha&HFF&\\t(0,{cycle_ms // 5},\\alpha&H1A&)"
                 f"\\t({cycle_ms // 5},{cycle_ms},\\alpha&HFF&\\frz-12){fade}\\p3}}{drawing}{{\\p0}}"))
             t += NOTE_CYCLE
 
@@ -438,7 +367,7 @@ def _add_notes(subs, frame: Frame, start: float, end: float, x: float, y: float,
 OUTRO_TITLE_Y = 0.305   # o título fica no alto; a marca e o "Mais uma?" embaixo
 
 
-def add_outro(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, look, start: float, end: float,
+def add_outro(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, look: Look, start: float, end: float,
               title_size: int, artist_size: int) -> None:
     """Título e artista (se houver), a marca grande e "Mais uma?"; escurece no fim."""
     has_title = bool(opts.title or opts.artist)
@@ -456,9 +385,9 @@ def add_outro(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, look, s
     top = center - total / 2
     cx = frame.width / 2
     y_mic, y_q, y_b = top + mic_h / 2, top + mic_h + gap + q_h / 2, top + mic_h + gap + q_h + gap + b_h / 2
-    T1, T2 = _ms(t_mic), _ms(t_sweep)
-    color, accent = _c(opts.brand_color), _c(opts.brand_accent)
-    _add(subs, start, end, _draw(cx, y_mic, logo_drawing(mic_h), opts.brand_color, extra=(
+    T1, T2 = ms(t_mic), ms(t_sweep)
+    color, accent = color_tag(opts.brand_color), color_tag(opts.brand_accent)
+    _add(subs, start, end, draw(cx, y_mic, logo_drawing(mic_h), opts.brand_color, extra=(
         f"\\fscx0\\fscy0\\frz20\\t({T1},{T1 + 420},\\fscx112\\fscy112\\frz0)\\t({T1 + 420},{T1 + 600},\\fscx100\\fscy100)")))
     _add(subs, start, end, (f"{{\\an5\\pos({round(cx)},{round(y_q)})\\fs{q_size}\\1c{accent}\\2c{color}"
                             f"\\alpha&HFF&\\t({T1},{T1 + 500},\\alpha&H00&)"
@@ -466,6 +395,6 @@ def add_outro(subs: pysubs2.SSAFile, frame: Frame, opts: KaraokeOptions, look, s
     _add(subs, start, end, (f"{{\\an5\\pos({round(cx)},{round(y_b)})\\fs{b_size}\\fsp{round(frame.cqw(0.3))}\\1c{color}"
                             f"\\alpha&HFF&\\t({T1},{T1 + 500},\\alpha&H4D&)}}{BRAND}"), style=BRAND_STYLE)
     # escurece no fim
-    dur = _ms(end - start)
-    _add(subs, start, end, _draw(0, 0, _rect(0, 0, frame.width, frame.height), "#000000", an=7, extra=(
+    dur = ms(end - start)
+    _add(subs, start, end, draw(0, 0, rect(0, 0, frame.width, frame.height), "#000000", an=7, extra=(
         f"\\alpha&HFF&\\t({max(0, dur - OUTRO_FADE_MS)},{dur},\\alpha&H00&)")), layer=LAYER_SCENE + 3)
