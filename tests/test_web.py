@@ -74,9 +74,22 @@ def test_config_lists_fonts_defaults_and_limits(client):
 
 
 def test_frontend_is_served(client):
+    import re
     page = client.get("/")
-    assert page.status_code == 200 and "One More Song" in page.text and "app.js" in page.text
-    assert client.get("/app.js").status_code == 200
+    assert page.status_code == 200 and "One More Song" in page.text
+    assert '<script type="module" src="js/main.js">' in page.text
+    for css in re.findall(r'href="(css/[\w.]+)"', page.text):
+        assert client.get("/" + css).status_code == 200, css
+    # todo módulo importado pelo main.js (e pelos outros) existe
+    seen, todo = set(), ["main.js"]
+    while todo:
+        name = todo.pop()
+        res = client.get("/js/" + name)
+        assert res.status_code == 200 and "javascript" in res.headers["content-type"], name
+        seen.add(name)
+        imports = re.findall(r"from '\./([\w-]+\.js)'|import '\./([\w-]+\.js)'", res.text)
+        todo += [mod for pair in imports for mod in pair if mod and mod not in seen]
+    assert {"events.js", "sync.js", "publish.js"} <= seen
 
 
 def test_upload_validates_type(client):

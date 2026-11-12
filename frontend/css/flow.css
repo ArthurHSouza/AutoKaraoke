@@ -290,7 +290,7 @@ html[data-view="inicio"] { background: var(--home-1); }
 
 /* Marca 1 More Song: o microfone vem do SVG e pinta com a cor do texto (máscara). */
 .logo-ic { display: inline-block; flex: none; aspect-ratio: 306 / 383; background-color: currentColor;
-  -webkit-mask: url("marca/1moresong-icone.svg") center / contain no-repeat; mask: url("marca/1moresong-icone.svg") center / contain no-repeat; }
+  -webkit-mask: url("/marca/1moresong-icone.svg") center / contain no-repeat; mask: url("/marca/1moresong-icone.svg") center / contain no-repeat; }
 .brand .logo-ic { height: 30px; color: var(--primary); transition: transform var(--base) var(--ease); }
 .brand:hover .logo-ic { transform: rotate(-8deg) scale(1.06); }
 html[data-view="inicio"] .brand .logo-ic { color: #fff; }
