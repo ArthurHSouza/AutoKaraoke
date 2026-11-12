@@ -20,30 +20,27 @@ A separação e a letra ficam guardadas em cache. Gerar a mesma música de novo 
 
 ## Requisitos
 
-- **Linux**. Foi desenvolvido e testado no Fedora 44.
-- **Python 3.11**. Versões mais novas, como a 3.14, ainda não funcionam com todas as bibliotecas de IA.
-- **FFmpeg** com `libass`. O da maioria das distribuições já vem com ele: confira com `ffmpeg -filters | grep " ass "`.
+- **Windows 10/11 ou Linux** (x86_64). Testado no Windows 11 e no Fedora 44.
+- **[uv](https://docs.astral.sh/uv/)**, que instala o Python 3.11 e as bibliotecas nas versões testadas. Versões mais novas do Python, como a 3.14, ainda não funcionam com todas as bibliotecas de IA.
+- **FFmpeg** com `libass` (filtro `ass`):
+  - Windows: `winget install Gyan.FFmpeg`;
+  - Linux: o da maioria das distribuições já vem com ele (confira com `ffmpeg -filters | grep " ass "`).
 - **Cerca de 6 GB livres**: 4,7 GB para os modelos, mais espaço para cache e vídeos.
 - **Placa de vídeo NVIDIA** (recomendada). Foi testado numa RTX 5060 Ti de 16 GB. Sem GPU tudo roda na CPU, mas bem mais devagar.
 
 ## Instalação
 
-```bash
-cd OneMoreSong
-sudo dnf install -y python3.11-devel gcc   # necessário para compilar uma dependência (diffq)
-python3.11 -m venv .venv
-.venv/bin/pip install --upgrade pip
-.venv/bin/pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
-.venv/bin/pip install "audio-separator[gpu]" stable-ts faster-whisper pysubs2 gradio pytest
+Na pasta do projeto:
 
-# Obrigatório: o faster-whisper instala o onnxruntime de CPU, que esconde o de GPU.
-.venv/bin/pip uninstall -y onnxruntime onnxruntime-gpu
-.venv/bin/pip install --no-deps onnxruntime-gpu
+```bash
+uv sync
 ```
 
-Para instalar exatamente as versões testadas, use `.venv/bin/pip install -r requirements.txt` e depois repita as duas linhas do `onnxruntime`.
+Isso cria o ambiente `.venv` com o Python 3.11 e instala as versões exatas do `uv.lock`, inclusive o PyTorch com CUDA 12.8. O `onnxruntime` de CPU, que esconderia o de GPU, fica de fora sozinho. No Linux (Fedora), uma dependência (`diffq`) pode precisar ser compilada: `sudo dnf install -y python3.11-devel gcc`.
 
 Os modelos de IA (cerca de 4,7 GB) são **baixados automaticamente na primeira geração** e ficam em `models/`. Por isso, a primeira música demora vários minutos a mais.
+
+Se a pasta do projeto fica num lugar sincronizado com a nuvem (OneDrive, Dropbox, Google Drive), guarde os dados em outra pasta: defina a variável de ambiente `ONEMORESONG_DATA_DIR` (ex.: `C:\OneMoreSong-dados`). Modelos, cache, vídeos, logs e credenciais vão para lá; senão, a sincronização sobe gigabytes e pode travar arquivos no meio de uma geração.
 
 ## Como usar
 
@@ -56,12 +53,10 @@ Abre uma janela de terminal com os avisos do programa e, logo depois, o navegado
 Pelo terminal:
 
 ```bash
-.venv/bin/python server.py
+uv run server.py          # ou: .venv\Scripts\python.exe server.py (Windows) / .venv/bin/python server.py (Linux)
 ```
 
 O navegador abre em <http://127.0.0.1:7860>. A página só fica acessível neste computador e não busca nada na internet (até as fontes da interface vêm do próprio programa). Para encerrar, aperte `Ctrl+C` no terminal.
-
-A interface antiga, em Gradio, continua disponível com `.venv/bin/python app.py`, mas só tem as opções originais (cores, fonte padrão, tamanho e outline).
 
 A tela inicial tem um botão só, **Karaokêtizar música**. Ele abre o fluxo em etapas, com um indicador no topo (dá para clicar numa etapa já feita para voltar) e um rodapé com **Voltar** e **Continuar**. Nenhuma etapa pode ser pulada sem estar pronta: se faltar algo, um aviso diz o quê. No canto superior direito ficam o **Armazenamento** e o tema da interface (claro, escuro ou o do sistema).
 
@@ -185,7 +180,7 @@ Os dados dessa etapa ficam ao lado do vídeo em `output/` (`.publicar.json`, `.t
 
 1. Em <https://console.cloud.google.com>, crie um projeto e ative a **YouTube Data API v3** (APIs e serviços → Biblioteca).
 2. Em **Google Auth Platform**: público **Externo**, a conta do canal em **Usuários de teste**, e o escopo `.../auth/youtube.upload` em **Acesso a dados**.
-3. Em **Clientes**, crie um cliente **App para computador** e baixe o JSON. Coloque o arquivo (`client_secret_….json`) na pasta `credenciais/` do projeto (a raiz também serve). Ele e o token ficam fora do Git.
+3. Em **Clientes**, crie um cliente **App para computador** e baixe o JSON. Coloque o arquivo (`client_secret_….json`) na pasta `credenciais/` do projeto (ou dentro de `ONEMORESONG_DATA_DIR`, se você usa). Ele e o token ficam fora do Git.
 4. Verifique o canal em <https://www.youtube.com/verify> para poder usar thumbnails personalizadas.
 5. Peça a auditoria do projeto no formulário "YouTube API Services – Audit and Quota Extension". Sem ela, use a subida à mão.
 
@@ -256,54 +251,51 @@ Esses tempos são do fundo liso. Imagem com zoom lento, desfoque, vídeo de fund
 | `credenciais/` | credencial do Google e token do YouTube (fora do Git; só para o envio direto) |
 | `cache/` | voz e instrumental separados e tempos da letra, uma pasta por música |
 | `models/` | modelos de IA baixados (separação, Whisper e alinhamento) |
+| `logs/` | `onemoresong.log`: erros com o detalhe técnico, para investigar quando algo falha |
 | `assets/fonts/` | as 8 fontes da legenda, com as licenças |
 | `assets/marca/` | o logo One More Song (SVG e PNG) e o ícone da aba |
-| `frontend/` | a interface web (HTML, CSS e JavaScript, sem etapa de build) e as fontes dela |
+| `frontend/` | a interface web (HTML, CSS e JavaScript em módulos, sem etapa de build) e as fontes dela |
+| `samples/` | as músicas de teste usadas para calibrar a sincronização |
+
+`output/`, `cache/`, `models/`, `logs/` e `credenciais/` ficam fora do Git e, com `ONEMORESONG_DATA_DIR`, na pasta escolhida.
 
 ## Problemas comuns
 
-- **A letra está fora de sincronia:** use a aba **Sincronização assistida**.
+- **A letra está fora de sincronia:** use a **sincronização assistida** (etapa 1) e marque as linhas.
 - **A letra transcrita está errada ou em outro idioma:** cole a letra correta ou escolha o idioma em "Idioma da letra".
 - **A letra colada não sincroniza** em japonês, coreano, russo e outros alfabetos não latinos: o alinhamento só entende o alfabeto latino. Nesses idiomas, deixe a letra vazia para usar a transcrição automática.
 - **Erro `libcublas.so.12 is not found`:** o PyTorch precisa ser importado antes do faster-whisper. O código já faz isso; se aparecer, reinstale o `torch` com `cu128`.
 - **A separação está lenta e o `nvidia-smi` não mostra uso da GPU:** confira se o `onnxruntime` de CPU voltou (veja a Instalação).
-- **A porta 7860 está ocupada:** rode `ONEMORESONG_PORT=7870 .venv/bin/python server.py` (na interface antiga, `GRADIO_SERVER_PORT=7870 .venv/bin/python app.py`). Para não abrir o navegador sozinho, use `ONEMORESONG_NO_BROWSER=1`.
+- **A porta 7860 está ocupada:** defina `ONEMORESONG_PORT` (ex.: `7870`) antes de abrir. Para não abrir o navegador sozinho, use `ONEMORESONG_NO_BROWSER=1`.
+- **"Erro inesperado" na geração:** o detalhe técnico fica em `logs/onemoresong.log`.
 - **Erro do FFmpeg sobre o filtro `gradients` ou a opção `type`:** o fundo em gradiente precisa de um FFmpeg recente (testado no 7.1). Atualize o FFmpeg ou use outro tipo de fundo.
 
 ## Testes
 
 ```bash
-.venv/bin/python -m pytest
+uv run pytest
 ```
 
-São 287 testes, rápidos (cerca de 30 s), e nenhum usa os modelos de IA. Alguns usam o FFmpeg e o libass de verdade para conferir o vídeo, os fundos e o desenho da legenda. Os da interface web (`tests/test_web.py`) trocam o `pipeline.run` por uma versão de mentira.
+São cerca de 340 testes, rápidos (cerca de 30 s), e nenhum usa os modelos de IA. Alguns usam o FFmpeg e o libass de verdade para conferir o vídeo, os fundos e o desenho da legenda. Os da API web (`tests/test_web.py`) trocam o `pipeline.run` por uma versão de mentira. Os testes nunca tocam nas suas pastas de dados: o `tests/conftest.py` aponta todas para uma pasta temporária. O JavaScript da interface não tem testes automáticos; confira mudanças nele num navegador.
 
 ## Estrutura do código
 
 | Arquivo | Função |
 |---|---|
-| `server.py` | abre a interface web (inicia o servidor local e o navegador; se já estiver aberto, só abre o navegador) |
-| `Abrir One More Song.bat` / `abrir-one-more-song.sh` | atalhos de dois cliques para o `server.py` (Windows / Linux) |
-| `frontend/` | a interface: `index.html`, `app.css` (visual base), `video.css` (personalização e prévia), `flow.css` (etapas, tela inicial, player e animações da prévia), `publish.css` (etapa Publicar), `app.js` |
-| `onemoresong/web.py` | servidor da interface e API JSON (envios, fila de gerações, sincronização, armazenamento) |
-| `app.py` | interface antiga (Gradio), só com as opções originais |
-| `onemoresong/pipeline.py` | executa as etapas em ordem, com progresso e nomes de arquivo; origem do áudio (`AudioSource`: música completa ou faixas separadas) |
-| `onemoresong/separation.py` | separação da voz (audio-separator, BS-RoFormer em fp16) ou preparo das faixas enviadas (conversão, checagem de duração, mistura para o player) |
-| `onemoresong/lyrics.py` | limpeza da letra, transcrição (Whisper), agrupamento em linhas, avisos de qualidade |
-| `onemoresong/alignment.py` | alinhamento da letra colada (modelo MMS, Viterbi CTC próprio) |
-| `onemoresong/subtitles.py` | legenda ASS: cores, fonte, outline, `\kf`, layout em duas linhas, efeitos e animações, contagem regressiva e o tempo da abertura e da tela final |
-| `onemoresong/scenes.py` | cenas animadas na legenda: marca One More Song e marca d'água, os estilos e adornos do título e a tela final |
-| `onemoresong/render.py` | vídeo com FFmpeg (NVENC, com libx264 como alternativa): fundos e visualizador; também a amostra da interface antiga |
-| `onemoresong/fonts.py` | catálogo das fontes da legenda |
-| `onemoresong/publish_text.py` | textos do YouTube: título, descrição bilíngue com o aviso de direitos, hashtags e tags |
-| `onemoresong/thumbnail.py` | thumbnail 1280×720 nos 4 estilos (Pillow) |
-| `onemoresong/publish.py` | dados da etapa Publicar salvos ao lado do vídeo e capa tirada do MP3 |
-| `onemoresong/youtube.py` | envio direto pela YouTube Data API (desligado até a auditoria) |
-| `onemoresong/sync_ui.py` | sincronização assistida (marcador em JavaScript e tabela) |
-| `onemoresong/cache.py` | cache por música e limpeza do disco |
-| `onemoresong/config.py` | opções do usuário e conversões de cor |
+| Caminho | Função |
+|---|---|
+| `server.py` | abre a interface (servidor local + navegador; se já estiver aberto, só abre o navegador) |
+| `frontend/` | a interface: `index.html`, `css/` e `js/` (módulos ES; `main.js` é o ponto de entrada) |
+| `onemoresong/pipeline.py` | executa as etapas em ordem, com progresso; origem do áudio (música completa ou faixas separadas) |
+| `onemoresong/audio/` | separação da voz (BS-RoFormer em fp16) ou preparo das faixas enviadas; detecção de voz ativa |
+| `onemoresong/lyrics/` | limpeza da letra, transcrição (Whisper), alinhamento (MMS, Viterbi CTC próprio), avisos de qualidade, marcações da sincronização assistida e o cache dos tempos |
+| `onemoresong/ass/` | a legenda ASS: layout das linhas, `\kf` e efeitos, contagens, contadores de pausa, a marca e as cenas de abertura e final |
+| `onemoresong/render.py` | o vídeo com FFmpeg (NVENC, com libx264 como alternativa): fundos e visualizador |
+| `onemoresong/publish/` | etapa Publicar: estado ao lado do vídeo, textos, thumbnail e envio ao YouTube |
+| `onemoresong/web/` | servidor FastAPI: envios, fila de trabalhos e as rotas da API |
+| `onemoresong/paths.py`, `config.py` | as pastas do programa; as opções do vídeo e as conversões de cor |
 
-Decisões técnicas, alternativas descartadas e resultados dos testes estão em [`PlanoTecnico.md`](PlanoTecnico.md).
+O mapa detalhado dos módulos está no `CLAUDE.md`. Decisões técnicas, alternativas descartadas e resultados dos testes estão em [`docs/decisoes.md`](docs/decisoes.md).
 
 ## Licenças e créditos
 
@@ -315,35 +307,8 @@ Todos os componentes são gratuitos. **Confira as licenças antes de qualquer us
 - **Fontes da legenda e da thumbnail**: Noto Sans Bold, Poppins Bold, Anton, Bebas Neue, Archivo Black, Bungee, Pacifico e Monoton (só na thumbnail) sob a SIL Open Font License 1.1; Permanent Marker sob a Apache 2.0. As licenças estão em `assets/fonts/LICENSE-*.txt`.
 - **Geist e Geist Mono** (fontes da interface): SIL Open Font License 1.1 (ver `frontend/ui-fonts/LICENSE-geist.txt`).
 - **Marca One More Song** (`assets/marca/`): logo do próprio projeto, vetorizado a partir da arte original.
-- **Bibliotecas** (PyTorch, audio-separator, stable-ts, faster-whisper, pysubs2, Gradio, FastAPI, Uvicorn, FFmpeg): licenças livres (BSD, MIT, Apache, LGPL/GPL).
+- **Bibliotecas** (PyTorch, audio-separator, stable-ts, faster-whisper, pysubs2, Pillow, FastAPI, Uvicorn, FFmpeg): licenças livres (BSD, MIT, Apache, LGPL/GPL).
 
 As músicas têm direitos autorais. Os vídeos gerados são para uso pessoal; publicá-los exige autorização de quem detém os direitos.
 
-### Nota: publicar os vídeos (por exemplo, no YouTube)
-
-> Isto é uma orientação geral, não aconselhamento jurídico.
-
-**A licença do modelo MMS (CC-BY-NC 4.0)**
-- A licença define "não comercial" como uso que **não tem como objetivo principal vantagem comercial ou pagamento**. Um vídeo pessoal **sem monetização** (sem AdSense, patrocínio ou divulgação de um negócio) tende a se encaixar nessa definição.
-- O YouTube pode exibir anúncios até em vídeos não monetizados, mas a receita fica com a plataforma, e a licença olha para a intenção de quem usa. A área é cinzenta, mas costuma ser vista como não comercial.
-- Também é discutível se a licença alcança o vídeo. O modelo só calcula **em que momento** cada palavra é cantada; o vídeo final não contém nada do modelo.
-- O MMS só é usado quando a letra é **colada**. Na transcrição automática (Whisper, MIT), ele não entra.
-- Para eliminar a dúvida, dá para trocar o alinhamento por um modelo com licença que permita uso comercial (MIT ou Apache).
-
-**Os direitos autorais da música, que é o risco maior**
-
-Monetizar ou não muda pouco aqui. Um vídeo de karaokê publica duas obras protegidas:
-- a **gravação** (o instrumental vem da faixa original);
-- a **letra**.
-
-Publicar sem autorização viola os direitos autorais **mesmo sem ganhar dinheiro**. A lei brasileira (Lei 9.610/98) não tem uma exceção ampla como o *fair use* dos EUA, e mesmo lá vídeos de karaokê raramente se enquadram.
-
-**O que costuma acontecer no YouTube:**
-- O **Content ID** provavelmente reconhece o instrumental, já que ele sai da própria gravação. Isso costuma valer também para vídeos não listados.
-- O mais comum é uma **reivindicação** (*claim*): o vídeo continua no ar, mas o dono dos direitos põe anúncios e fica com a receita. Às vezes o vídeo é bloqueado em alguns países ou em todos. Uma reivindicação **não** é um aviso de direitos autorais (*strike*).
-- O risco sério é uma **remoção formal** (*takedown*): ela gera um aviso, e **3 avisos encerram o canal**.
-
-**Para publicar sem esse risco:**
-- use músicas com licença que permita obras derivadas: Creative Commons compatível, domínio público ou composições próprias;
-- ou peça autorização a quem detém os direitos (banda, gravadora, editora). Artistas independentes às vezes autorizam.
-# One More Song
+Antes de publicar os vídeos, leia [`docs/direitos-autorais.md`](docs/direitos-autorais.md): a licença do modelo MMS e, principalmente, os direitos autorais das músicas.

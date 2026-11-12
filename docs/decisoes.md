@@ -2,7 +2,7 @@
 
 ## Contexto
 
-O `PlanoOverview.md` pede um karaokê automático. O usuário envia um MP3, escolhe algumas opções e recebe um vídeo com a letra sincronizada, tocando só a música, sem a voz original. As opções que ele pode configurar são:
+O pedido inicial era um karaokê automático. O usuário envia um MP3, escolhe algumas opções e recebe um vídeo com a letra sincronizada, tocando só a música, sem a voz original. As opções que ele pode configurar são:
 - cor do fundo do vídeo;
 - cor da legenda;
 - cor do outline da legenda;
@@ -11,7 +11,7 @@ O `PlanoOverview.md` pede um karaokê automático. O usuário envia um MP3, esco
 Restrição: tudo precisa ser **100% gratuito**. Por isso o processamento é todo local, sem nenhuma API paga, e usa só bibliotecas e modelos open source.
 
 Decisões tomadas com o usuário:
-- **Interface:** web local com Gradio, aberta no navegador em `localhost`.
+- **Interface:** web local com Gradio, aberta no navegador em `localhost` (trocada por uma interface própria em 10/11/2026; o Gradio saiu em 12/11/2026, seção 9).
 - **Letra:** por padrão é transcrita automaticamente. O usuário pode colar a letra correta; nesse caso o programa só a sincroniza com o áudio (forced alignment).
 - **Efeito:** preenchimento progressivo no estilo karaokê clássico. Isso acrescenta a opção **cor de destaque**.
 - **Sincronização assistida** (decidida depois dos testes): para músicas em que a voz é difícil para os modelos, o usuário marca o início das linhas ouvindo a música, e o programa encaixa as palavras.
@@ -57,7 +57,7 @@ Os resultados das etapas 1 e 2 ficam em cache, indexados pelo hash SHA-256 do MP
 | [3] Legenda | Formato **ASS (Advanced SubStation Alpha)**, gerado com **pysubs2** | O ASS já tem campos para cor primária (destaque), cor secundária (antes de cantar), cor e espessura do outline, e a tag de karaokê `\kf` faz o preenchimento progressivo. Cobre todos os requisitos sem desenhar quadro a quadro. |
 | [4] Vídeo | **FFmpeg** (já instalado), chamado via `subprocess` | `lavfi color` gera o fundo na cor escolhida, o filtro `ass` (libass) desenha a legenda e o áudio é o instrumental. Codifica com `h264_nvenc` (GPU) e volta para `libx264` se a GPU não estiver disponível. |
 | Fonte | Arquivo da fonte (por exemplo **Noto Sans** ou **Montserrat**, licença OFL) em `assets/fonts/` | Gratuita para qualquer uso. É passada ao libass por `fontsdir`, então o resultado é o mesmo em qualquer máquina. |
-| Interface | **Gradio** | Oferece upload do MP3, `ColorPicker`, `Slider`, barra de progresso e player do vídeo final, tudo em Python. Roda local. |
+| Interface | **Gradio** (até 12/11/2026) | Oferece upload do MP3, `ColorPicker`, `Slider`, barra de progresso e player do vídeo final, tudo em Python. Roda local. |
 | Testes | **pytest** | Testes unitários das partes que não dependem de IA. |
 
 ### Alternativas consideradas
@@ -101,31 +101,33 @@ Ficam no dataclass `KaraokeOptions`, em `onemoresong/config.py`.
 
 ## Estrutura do projeto
 
+Atual (desde a reorganização de 12/11/2026, seção 9):
+
 ```
-One More Song/
-├── PlanoOverview.md
-├── PlanoTecnico.md          # este plano
-├── requirements.txt
-├── app.py                   # interface Gradio (ponto de entrada: python app.py)
+OneMoreSong/
+├── server.py                    # abre a interface (servidor local + navegador)
+├── Abrir One More Song.bat      # atalhos de dois cliques (Windows / Linux)
+├── abrir-one-more-song.sh
+├── pyproject.toml, uv.lock      # dependências diretas e versões exatas (uv)
+├── README.md, CLAUDE.md
+├── docs/                        # este documento, direitos autorais e specs
+├── assets/fonts/, assets/marca/ # fontes da legenda (OFL) e o logo
+├── samples/                     # as músicas de teste (calibração)
+├── frontend/                    # index.html, css/, js/ (módulos ES, sem build), ui-fonts/
 ├── onemoresong/
-│   ├── __init__.py
-│   ├── config.py            # KaraokeOptions + validação + hex_to_ass()
-│   ├── cache.py             # hash do MP3 -> pasta de cache
-│   ├── separation.py        # separate(mp3) -> (vocals.wav, instrumental.wav)
-│   ├── lyrics.py            # limpeza da letra + transcrição; get_timed_lyrics(...) -> list[Line[Word(text,start,end)]]
-│   ├── alignment.py         # alinhamento CTC (MMS_FA), com âncoras de linha opcionais
-│   ├── subtitles.py         # build_ass(lines, opts) -> caminho .ass
-│   ├── render.py            # render_video(instrumental, ass, opts) -> mp4
-│   └── pipeline.py          # orquestra as etapas + cache por hash + callback de progresso
-├── assets/fonts/            # fonte .ttf (OFL)
-├── cache/                   # stems e tempos por hash (ignorado no git)
-├── output/                  # vídeos gerados
-└── tests/
-    ├── test_config.py
-    ├── test_separation.py
-    ├── test_lyrics.py
-    ├── test_alignment.py
-    └── test_subtitles.py
+│   ├── paths.py                 # todas as pastas; ONEMORESONG_DATA_DIR
+│   ├── config.py                # KaraokeOptions + validação + cores
+│   ├── timing.py, fonts.py, media.py, cache.py, log.py
+│   ├── pipeline.py              # orquestra as etapas, com cache e progresso
+│   ├── render.py                # FFmpeg: fundo, visualizador, legenda, áudio
+│   ├── audio/                   # separation.py, activity.py (voz ativa)
+│   ├── lyrics/                  # clean, transcribe, align, quality, marks, timed (get_timed_lyrics)
+│   ├── ass/                     # legenda: draw, measure, styles, layout, timeline,
+│   │                            # karaoke, countdown, pauses, scenes, build (build_ass)
+│   ├── publish/                 # state, text, thumbnail, youtube
+│   └── web/                     # app (create_app), uploads, jobs (fila), payloads, routes/
+├── tests/                       # conftest.py (pastas de dados temporárias), helpers.py
+└── models/, cache/, output/, logs/, credenciais/   # dados (fora do Git)
 ```
 
 ---
@@ -300,28 +302,35 @@ ffmpeg -y -f lavfi -i color=c=0xRRGGBB:s=1920x1080:r=30 \
 
 ### 8. Etapa Publicar no YouTube (11/11/2026)
 
-Desenho completo em `docs/superpowers/specs/2026-11-11-publicar-youtube-design.md`; plano em `docs/superpowers/plans/2026-11-11-publicar-youtube.md`.
+Desenho completo em `docs/superpowers/specs/2026-11-11-publicar-youtube-design.md` (o plano de implementação foi executado e removido).
 
 - **Thumbnail desenhada no servidor com o Pillow** (`thumbnail.py`), não imitada em HTML: a prévia é a própria imagem final. Quatro estilos (palco, capa, neon, faixa) seguem o protótipo aprovado; o título vai em maiúsculas, diminui até caber e quebra em duas linhas se ficaria abaixo de 60% do tamanho. Letras que a fonte do estilo não tem (detectadas comparando a máscara do caractere com a de U+10FFFD, sem depender do fontTools) usam o Noto Sans Bold, com aviso; o Noto não tem japonês/coreano, então esses títulos podem sair com quadradinhos.
 - **Textos** (`publish_text.py`): título `Música - Banda (Karaoke)`, descrição sempre em português e inglês com o aviso de direitos autorais e as hashtags (só letras e números ASCII), tags até 500 caracteres. "Originalmente interpretada por {banda}" em vez de "pela banda", porque nem todo artista é banda.
 - **Estado ao lado do vídeo** (`publish.py`): `X - karaoke.publicar.json`, `.thumb.jpg` e `.capa.jpg` em `output/`, para a etapa sobreviver a recarregar a página e reiniciar o servidor; `clear_output` apaga junto. A capa sai do MP3 com o FFmpeg (`-an -frames:v 1`) ou é enviada pelo usuário, sempre cortada em quadrado.
 - **Envio direto desligado até a auditoria** (`youtube.py`): projetos do Google não verificados enviam vídeos travados como privados, sem como torná-los públicos. O envio direto existe, mas só liga quando o usuário marca que a auditoria foi aprovada (`credenciais/youtube.json`). Escopo único `youtube.upload` (por isso o nome do canal não aparece: ler o canal exigiria `youtube.readonly`). A autorização roda fora da fila de gerações, com 3 minutos de limite; o envio é um job da fila, resumível em pedaços de 8 MB, e uma thumbnail recusada (canal sem verificação) não desfaz o envio. As bibliotecas do Google só são importadas dentro de `youtube.py`, então os testes rodam sem elas.
 
+### 9. Reorganização do projeto (12/11/2026)
+
+Sem mudar o que o programa faz: as legendas `.ass`, os comandos do FFmpeg, as thumbnails e o `/api/config` de mais de 100 combinações de opções foram gerados antes e depois e saíram idênticos byte a byte (a única mudança de saída é o escape da barra invertida, abaixo). A interface foi percorrida no Chrome headless (protocolo de depuração) antes e depois de dividir o JavaScript, com geração simulada, e os 34 passos mostraram o mesmo conteúdo, sem erros no console.
+
+- **Gradio removido.** A interface própria cobre tudo. Saíram `app.py`, o marcador em JavaScript do `sync_ui.py` (o resto virou `lyrics/marks.py`), o `render_preview` (passou para `tests/helpers.py`, onde desenha quadros reais para os testes de pixels) e a leitura de cores `rgb()` do ColorPicker do Gradio. O FastAPI, o Uvicorn e o python-multipart, que só estavam instalados porque o Gradio os puxava, agora são dependências declaradas.
+- **Pacotes por assunto.** `audio/` (separação, voz ativa), `lyrics/` (limpeza, transcrição, alinhamento, qualidade, marcações, cache), `ass/` (legenda), `publish/` (etapa Publicar) e `web/` (servidor, fila, rotas). O `subtitles.py` (769 linhas) e o `scenes.py` dependiam um do outro por imports dentro de funções e por funções privadas; agora os dois usam uma camada de baixo (`ass/draw.py`, `ass/measure.py`, `ass/styles.py`) e o ciclo acabou.
+- **Uma implementação para cada coisa.** Voz ativa (antes em `lyrics.py` e em `alignment.py`, com o mesmo limiar repetido) em `audio/activity.py`; cor em tag do ASS (três funções) em `ass/draw.color_tag`; nome de arquivo seguro (duas) em `pipeline.safe_filename`; o amarelo da marca (quatro lugares) em `config.BRAND_YELLOW`.
+- **Escape do texto do usuário unificado.** A letra trocava `\` por `/`, e o título mantinha a `\` seguida de um espaço invisível (U+200B). Ficou a segunda regra para os dois: aparece o que a pessoa digitou, e `\N`/`\h` digitados não viram comandos.
+- **Pastas num lugar só (`paths.py`).** Antes, `PROJECT_ROOT` vivia em `cache.py`, `models/` era definido em quatro módulos e `OUTPUT_DIR`/`OUTPUT_ROOT` eram dois nomes para a mesma pasta (trocar um nos testes não trocava o outro). Os módulos leem `paths.X` na hora do uso, e a variável `ONEMORESONG_DATA_DIR` leva modelos, cache, vídeos, logs e credenciais para outra pasta (útil fora do OneDrive, que trava arquivos grandes enquanto sincroniza). A credencial do Google passou a ficar só em `credenciais/`. Nos testes, um `conftest.py` aponta todas as pastas de dados para uma pasta temporária.
+- **Dependências com `uv`.** O `requirements.txt` era um `pip freeze` do Linux (com `triton`, `nvidia-cufile`, `cuda-toolkit`, que não existem no Windows, e o `torch+cu128` sem o índice). Agora o `pyproject.toml` lista as dependências diretas, o índice do PyTorch cu128 (também para o `torchvision`) e impede o `onnxruntime` de CPU; o `uv.lock` fixa as versões para Windows e Linux x86_64. O Pillow fica abaixo da 13 e o ctranslate2 abaixo da 4.9, as versões testadas.
+- **Registro de erros.** Erros inesperados da fila iam para a interface sem traceback e não ficavam em lugar nenhum; agora vão para `logs/onemoresong.log` (com rotação). A fila espera um trabalho com um `Event` em vez de consultar a cada 50 ms e esquece trabalhos terminados além dos 50 mais recentes.
+- **Frontend em módulos ES**, ainda sem etapa de build: o `app.js` (2291 linhas num IIFE) virou 13 arquivos em `frontend/js/`, divididos pelas seções que já existiam. Os imports e exports foram gerados por análise da árvore sintática (acorn), que também acusou as duas variáveis reatribuídas de outro trecho (resolvidas com uma função e juntando "Geração" e "Player" em `job.js`). As medidas que a prévia repetia do Python (posição das linhas, duração da marca, faixas da barra de progresso) vêm do `/api/config` (`layout`). O CSS foi para `frontend/css/`.
+- **Testes portáveis.** No Windows, 9 testes falhavam por motivos do sistema (symlink sem privilégio, pasta com `:`, `\` no nome do arquivo); agora passam nos dois sistemas.
+- **Documentos.** O `PlanoTecnico.md` virou este `docs/decisoes.md`; o `PlanoOverview.md` (o pedido inicial) e o plano já executado da etapa Publicar saíram; a nota sobre direitos autorais saiu do README para `docs/direitos-autorais.md`; as músicas de teste foram de `assets/` para `samples/`.
+
 ## Instalação (tudo gratuito)
 
-```bash
-cd ~/Documents/OneMoreSong
-python3.11 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
-pip install "audio-separator[gpu]" stable-ts faster-whisper pysubs2 gradio pytest
-pip freeze > requirements.txt   # fixar as versões depois da primeira execução funcional
-```
-- Os modelos são baixados automaticamente na primeira execução e ficam em `models/`, que está no `.gitignore`: BS-RoFormer (610 MB), Whisper large-v3 (2,9 GB) e MMS_FA (1,2 GB).
-- **Ajuste obrigatório:** o faster-whisper instala o `onnxruntime` de CPU, que esconde o de GPU. Rode `pip uninstall -y onnxruntime onnxruntime-gpu && pip install --no-deps onnxruntime-gpu`.
+Os passos atuais estão no README (`uv sync`; seção 9). Notas que continuam valendo:
+- Os modelos são baixados automaticamente na primeira execução e ficam em `models/` (fora do Git): BS-RoFormer (610 MB), Whisper large-v3 (2,9 GB) e MMS_FA (1,2 GB).
+- O faster-whisper pede o `onnxruntime` de CPU, que esconde o de GPU. Antes era preciso desinstalar e reinstalar o `onnxruntime-gpu` à mão; hoje o `pyproject.toml` impede a entrada dele (`override-dependencies`).
 - No Fedora, compilar o `diffq` exige `sudo dnf install python3.11-devel gcc`.
-- A fonte `.ttf` vem do Google Fonts (licença OFL) e vai para `assets/fonts/`.
+- As fontes `.ttf` vêm do Google Fonts (licença OFL) e ficam em `assets/fonts/`.
 
 ## Ordem de implementação
 1. ✅ Salvar este plano como `PlanoTecnico.md`, criar o venv, instalar as dependências e confirmar que a GPU é reconhecida.
@@ -406,7 +415,7 @@ pip freeze > requirements.txt   # fixar as versões depois da primeira execuçã
     - **`tests/test_app.py`:** confere que cada campo da interface chega na opção certa, porque são cerca de 15 parâmetros posicionais.
 
 ## Resultados dos testes (09/11/2026)
-- **Música difícil** (Demob Happy, "Vodou Science", `assets/MusicTest.mp3`):
+- **Música difícil** (Demob Happy, "Vodou Science", `samples/MusicTest.mp3`):
   - a voz está ~22 dB abaixo dos instrumentos e é abafada;
   - a transcrição do Whisper só alucinou;
   - o CTC acertou os tempos de referência do meio da música (89 s e 112 s) com erro de 0–2 s, mas errou o início em ~15 s. É o caso de uso da sincronização assistida.
@@ -426,7 +435,7 @@ pip freeze > requirements.txt   # fixar as versões depois da primeira execuçã
   - `build_ass` produz um estilo com os valores certos de `PrimaryColour`, `SecondaryColour`, `OutlineColour` e `Outline`;
   - a soma das durações `\kf` de cada linha bate com o tempo da linha.
 - **Ponta a ponta:**
-  - rodar `python app.py`, enviar um MP3 de teste (o usuário fornece um, ou uma música livre de direitos) e gerar o vídeo;
+  - rodar `server.py`, enviar um MP3 de teste (o usuário fornece um, ou uma música livre de direitos) e gerar o vídeo;
   - `ffprobe output/*.mp4` deve mostrar vídeo H.264 com a resolução escolhida e áudio AAC com a mesma duração do MP3;
   - extrair quadros com `ffmpeg -ss 30 -i out.mp4 -frames:v 1 frame.png` e conferir o fundo, as cores da legenda e do outline e o destaque parcial;
   - assistir a um trecho para conferir que a voz original sumiu e a letra está em sincronia;
