@@ -44,33 +44,20 @@ BOX_OPACITY_MAX = 0.9
 TITLE_STYLES = ("cinema", "karaoke", "maquina", "show")
 TITLE_ADORNMENTS = ("none", "sublinhado", "notas", "moldura")
 BRAND_CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")   # onde a marca d'água fica
+BRAND_YELLOW = "#FFD400"        # amarelo da marca One More Song (vídeo e thumbnail)
 
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
-# O ColorPicker do Gradio pode devolver "rgb(r, g, b)" ou "rgba(r, g, b, a)".
-_RGB_RE = re.compile(
-    r"^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*[\d.]+\s*)?\)$",
-    re.IGNORECASE,
-)
 
 
 def normalize_color(color: str) -> str:
-    """Converte '#fff', 'FFFFFF', 'rgb(255,255,255)' etc. para '#RRGGBB'."""
+    """Converte '#fff', 'FFFFFF', '#ff8000' etc. para '#RRGGBB'."""
     if not isinstance(color, str):
         raise ValueError(f"Cor inválida: {color!r}")
-    value = color.strip()
-
-    if m := _HEX_RE.match(value):
+    if m := _HEX_RE.match(color.strip()):
         digits = m.group(1)
         if len(digits) == 3:
             digits = "".join(c * 2 for c in digits)
         return "#" + digits.upper()
-
-    if m := _RGB_RE.match(value):
-        channels = [round(float(c)) for c in m.groups()]
-        if any(not 0 <= c <= 255 for c in channels):
-            raise ValueError(f"Cor inválida (canal fora de 0–255): {color!r}")
-        return "#" + "".join(f"{c:02X}" for c in channels)
-
     raise ValueError(f"Cor inválida: {color!r}. Use o formato #RRGGBB.")
 
 
@@ -141,7 +128,7 @@ class KaraokeOptions:
     countdown: str = "dots"
     pause_counter: bool = False        # nas pausas de 10 s ou mais, mostra os segundos que faltam
     brand_color: str = "#FFFFFF"       # marca One More Song: microfone e nome
-    brand_accent: str = "#FFD400"      # cor que pinta o nome (e o "Mais uma?")
+    brand_accent: str = BRAND_YELLOW   # cor que pinta o nome (e o "Mais uma?")
     brand_corner: str = "bottom-right" # canto onde a marca vira marca d'água
     title_style: str = "cinema"        # como o título entra (depois da marca One More Song)
     title_adornment: str = "none"

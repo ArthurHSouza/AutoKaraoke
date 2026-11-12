@@ -1,10 +1,17 @@
-cache/
-models/
-output/
 *.pyc
 __pycache__/
 .venv/
+.pytest_cache/
+
+# Dados gerados ou baixados (ficam aqui, ou em ONEMORESONG_DATA_DIR)
+models/
+cache/
+output/
+logs/
 
 # Credenciais do Google (envio ao YouTube): nunca vão para o Git
-client_secret*.json
 credenciais/
+client_secret*.json
+
+# Configurações pessoais do editor
+.vscode/

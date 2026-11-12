@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from onemoresong import separation
+from onemoresong.audio import separation
 from onemoresong.cache import cache_dir_for, sha256_file
 
 

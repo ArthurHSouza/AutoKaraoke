@@ -19,7 +19,10 @@ def project(tmp_path):
     (cache_root / "notas-do-usuario" / "x.txt").write_text("manter")
     outside.mkdir()
     (outside / "importante.wav").write_bytes(b"i" * 5000)
-    (cache_root / ("c" * 64)).symlink_to(outside, target_is_directory=True)  # link com nome de hash
+    try:   # link com nome de hash (no Windows, criar links exige o Modo de desenvolvedor ou administrador)
+        (cache_root / ("c" * 64)).symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pass
 
     output_root.mkdir()
     (output_root / "musica - karaoke.mp4").write_bytes(b"m" * 300)
@@ -40,7 +43,8 @@ def test_clear_cache_removes_only_song_folders(project):
     cache_root, _, outside = project
     removed = cache.clear_cache(cache_root)
     assert removed == cache.Usage(2, 1520)
-    assert sorted(p.name for p in cache_root.iterdir()) == ["c" * 64, "notas-do-usuario"]
+    linked = ["c" * 64] if (cache_root / ("c" * 64)).is_symlink() else []
+    assert sorted(p.name for p in cache_root.iterdir()) == linked + ["notas-do-usuario"]
     assert (outside / "importante.wav").read_bytes() == b"i" * 5000   # alvo do link intacto
     assert cache.cache_usage(cache_root) == cache.Usage(0, 0)
 

@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from .cache import PROJECT_ROOT
+from . import paths
 
-FONT_DIR = PROJECT_ROOT / "assets" / "fonts"
+FONT_DIR = paths.FONT_DIR
 
 
 @dataclass(frozen=True)
@@ -54,10 +54,3 @@ SYMBOL_FONT = FONTS[DEFAULT_FONT]
 def _names(path: str) -> tuple[str, str]:
     from PIL import ImageFont
     return ImageFont.truetype(path, 10).getname()
-
-
-def get_font(font_id: str) -> FontChoice:
-    try:
-        return FONTS[font_id]
-    except KeyError:
-        raise ValueError(f"Fonte inválida: {font_id!r}") from None

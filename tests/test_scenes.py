@@ -1,6 +1,5 @@
 """Cenas da legenda: marca One More Song, marca d'água, estilos do título, adornos e tela final."""
 import re
-import shutil
 import subprocess
 
 import numpy as np
@@ -10,11 +9,13 @@ import pytest
 from onemoresong.config import KaraokeOptions
 from onemoresong.fonts import FONT_DIR
 from onemoresong.render import escape_filter_value
-from onemoresong.scenes import BRAND, BRAND_SECONDS, BRAND_STYLE, logo_drawing
-from onemoresong.subtitles import ARTIST_STYLE, TITLE_STYLE, build_ass, plan_outro, plan_title
+from onemoresong.ass import build_ass, plan_outro
+from onemoresong.ass.scenes import BRAND, BRAND_SECONDS, logo_drawing
+from onemoresong.ass.styles import ARTIST_STYLE, BRAND_STYLE, TITLE_STYLE
 from onemoresong.timing import Line, Word
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
+from helpers import needs_ffmpeg
+
 LINES = [Line([Word("Acendo", 20.0, 20.6), Word("a", 20.6, 20.8), Word("luz", 20.8, 21.4)]),
          Line([Word("devagar", 23.0, 24.0)])]
 MUSIC = 30.0

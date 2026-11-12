@@ -16,9 +16,6 @@ from onemoresong.config import (
         ("FF8000", "#FF8000"),
         ("#fff", "#FFFFFF"),
         ("  #00b4ff  ", "#00B4FF"),
-        ("rgb(255, 128, 0)", "#FF8000"),
-        ("rgba(255, 128, 0, 1)", "#FF8000"),
-        ("rgba(0.4, 254.6, 10, 0.5)", "#00FF0A"),
     ],
 )
 def test_normalize_color(value, expected):
@@ -60,7 +57,7 @@ def test_options_defaults():
 
 def test_options_normalizes_inputs():
     opts = KaraokeOptions(
-        background_color="rgb(0, 0, 255)",
+        background_color="0000ff",
         text_color="#abc",
         outline_width="4.5",
         language=" PT ",

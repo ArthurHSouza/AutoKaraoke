@@ -1,5 +1,5 @@
 import json
-import shutil
+import os
 import subprocess
 
 import numpy as np
@@ -7,12 +7,16 @@ import pytest
 
 from onemoresong import render
 from onemoresong.config import KaraokeOptions
-from onemoresong.render import escape_filter_value, probe_duration, render_video
-from onemoresong.subtitles import build_ass
+from onemoresong.ass import build_ass
+from onemoresong.media import probe_duration
+from onemoresong.render import escape_filter_value, render_video
 from onemoresong.timing import Line, Word
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
-WEIRD_DIR = "Don't Stop: Live, [2020]; teste"
+from helpers import needs_ffmpeg
+
+# Pasta com os caracteres que o FFmpeg exige escapar. O ":" não pode em nome de pasta no Windows, mas
+# lá o caminho já tem um (C:\...), então o escape dele é testado do mesmo jeito.
+WEIRD_DIR = "Don't Stop, Live [2020]; teste" if os.name == "nt" else "Don't Stop: Live, [2020]; teste"
 LIBX264 = [e for e in render.ENCODERS if e[0] == "libx264"]
 
 

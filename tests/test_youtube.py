@@ -1,14 +1,14 @@
-"""Envio direto ao YouTube (onemoresong/youtube.py). Sem rede: o serviço do Google é trocado por um falso."""
+"""Envio direto ao YouTube (onemoresong/publish/youtube.py). Sem rede: o serviço do Google é trocado por um falso."""
 import pytest
 
-from onemoresong import youtube
+from onemoresong import paths
+from onemoresong.publish import youtube
 
 
 @pytest.fixture
-def creds_dir(tmp_path, monkeypatch):
-    monkeypatch.setattr(youtube, "CRED_DIR", tmp_path / "credenciais")
-    monkeypatch.setattr(youtube, "PROJECT_ROOT", tmp_path)
-    return tmp_path
+def creds_dir():
+    """Pasta acima de credenciais/ (o conftest já a aponta para uma pasta temporária)."""
+    return paths.CRED_DIR.parent
 
 
 class FakeHttpError(Exception):
@@ -65,10 +65,11 @@ def _fake(monkeypatch, service):
     monkeypatch.setattr(youtube, "_media", lambda path, mimetype, resumable: (str(path), mimetype, resumable))
 
 
-def test_find_client_secret_prefers_credenciais(creds_dir):
+def test_find_client_secret_looks_in_credenciais(creds_dir):
     assert youtube.find_client_secret() is None
+    creds_dir.mkdir(parents=True, exist_ok=True)
     (creds_dir / "client_secret_raiz.json").write_text("{}")
-    assert youtube.find_client_secret().name == "client_secret_raiz.json"
+    assert youtube.find_client_secret() is None          # fora de credenciais/ não vale
     (creds_dir / "credenciais").mkdir()
     (creds_dir / "credenciais" / "client_secret_pasta.json").write_text("{}")
     assert youtube.find_client_secret().name == "client_secret_pasta.json"
@@ -76,7 +77,8 @@ def test_find_client_secret_prefers_credenciais(creds_dir):
 
 def test_status_needs_audit_and_secret(creds_dir):
     assert youtube.status() == {"audited": False, "has_secret": False, "connected": False, "enabled": False}
-    (creds_dir / "client_secret_x.json").write_text("{}")
+    (creds_dir / "credenciais").mkdir(parents=True)
+    (creds_dir / "credenciais" / "client_secret_x.json").write_text("{}")
     assert youtube.status()["enabled"] is False
     assert youtube.set_audited(True)["enabled"] is True
     assert youtube.set_audited(False)["enabled"] is False
@@ -112,7 +114,7 @@ def test_upload_rejects_unknown_privacy(creds_dir, tmp_path):
 def test_friendly_errors(creds_dir):
     assert "cota" in youtube.friendly_error(FakeHttpError(403, "quotaExceeded"))
     assert "cota" in youtube.friendly_error(FakeHttpError(400, "uploadLimitExceeded"))
-    (creds_dir / "credenciais").mkdir()
+    (creds_dir / "credenciais").mkdir(parents=True)
     token = creds_dir / "credenciais" / "token.json"
     token.write_text("{}")
     assert "Conecte" in youtube.friendly_error(FakeHttpError(401, "authError"))
@@ -124,7 +126,7 @@ def test_friendly_errors(creds_dir):
                                    FakeHttpError(500, "backendError")])
 def test_thumbnail_errors_never_suggest_sending_again(creds_dir, monkeypatch, tmp_path, error):
     _fake(monkeypatch, FakeService(thumb_error=error))
-    (creds_dir / "credenciais").mkdir()
+    (creds_dir / "credenciais").mkdir(parents=True)
     token = creds_dir / "credenciais" / "token.json"
     token.write_text("{}")
     video, thumb = tmp_path / "v.mp4", tmp_path / "t.jpg"

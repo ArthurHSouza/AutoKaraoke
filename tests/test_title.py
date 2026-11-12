@@ -1,6 +1,5 @@
 """Abertura do vídeo (marca One More Song + título): quanto dura e quando é preciso acrescentar tempo."""
 import re
-import shutil
 import subprocess
 
 import numpy as np
@@ -9,16 +8,16 @@ import pytest
 
 from onemoresong import pipeline, render
 from onemoresong.config import KaraokeOptions
-from onemoresong.scenes import BRAND_SECONDS
+from onemoresong.ass import audio_offset, build_ass, plan_title
+from onemoresong.ass.styles import ARTIST_STYLE, COUNTDOWN_STYLE, STYLE, TITLE_STYLE
+from onemoresong.ass.timeline import BRAND_SECONDS, TITLE_MAX, TITLE_SHOW, TitlePlan
 from onemoresong.lyrics import TimedLyrics
-from onemoresong.render import probe_duration, render_video
-from onemoresong.subtitles import (
-    ARTIST_STYLE, COUNTDOWN_STYLE, STYLE, TITLE_MAX, TITLE_SHOW, TITLE_STYLE, TitlePlan, audio_offset, build_ass,
-    plan_title,
-)
+from onemoresong.media import probe_duration
+from onemoresong.render import render_video
 from onemoresong.timing import Line, Word
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="precisa do ffmpeg")
+from helpers import needs_ffmpeg
+
 TITLED = KaraokeOptions(title="Time Stops", artist="Starbenders")
 
 
@@ -120,7 +119,7 @@ def test_render_audio_delay_adds_silence(tmp_path, monkeypatch):
 
 @needs_ffmpeg
 def test_pipeline_with_title_shifts_audio_and_lyrics(tmp_path, monkeypatch):
-    from onemoresong.separation import Stems
+    from onemoresong.audio.separation import Stems
 
     instrumental = tmp_path / "instrumental.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=2", str(instrumental)],
