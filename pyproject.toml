@@ -1,3 +1,59 @@
+[project]
+name = "onemoresong"
+version = "0.1.0"
+description = "Transforma um MP3 num vídeo de karaokê, localmente: tira a voz, sincroniza a letra e grava a legenda."
+readme = "README.md"
+requires-python = "==3.11.*"   # versões mais novas ainda quebram as bibliotecas de IA
+dependencies = [
+    # IA: separação da voz, transcrição e alinhamento (PyTorch com CUDA 12.8: ver [tool.uv.sources])
+    "torch==2.11.0",
+    "torchaudio==2.11.0",
+    "torchvision==0.26.0",   # o audio-separator puxa; precisa ser a mesma build CUDA do torch
+    "audio-separator[gpu]>=0.48.0",
+    "onnxruntime-gpu>=1.31.1",
+    "stable-ts>=2.19.1",
+    "faster-whisper>=1.2.1",
+    # legenda, imagem e áudio
+    "pysubs2>=1.8.1",
+    "numpy>=2.4",
+    "pillow>=12.3,<13",   # a thumbnail e a medida do texto foram calibradas na 12
+    "soundfile>=0.14",
+    # interface web local
+    "fastapi>=0.162",
+    "uvicorn>=0.54",
+    "python-multipart>=0.0.33",
+    # envio direto ao YouTube (desligado até a auditoria do projeto no Google)
+    "google-api-python-client>=2.202",
+    "google-auth-oauthlib>=1.5",
+    "google-auth-httplib2>=0.4.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "httpx>=0.28",   # cliente de teste do FastAPI
+]
+
+[tool.uv]
+package = false   # é um aplicativo rodado da pasta (server.py), não uma biblioteca instalada
+# Sistemas suportados (o PyTorch com CUDA só existe neles).
+environments = ["sys_platform == 'win32'", "sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# O faster-whisper pede o onnxruntime de CPU, que esconde o de GPU (onnxruntime-gpu) quando os dois
+# estão instalados. Esta regra impede que ele entre.
+override-dependencies = ["onnxruntime; sys_platform == 'never'"]
+# Versões testadas de dependências indiretas sensíveis (o motor do Whisper).
+constraint-dependencies = ["ctranslate2>=4.8.5,<4.9"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
