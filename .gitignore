@@ -15,3 +15,6 @@ client_secret*.json
 
 # Configurações pessoais do editor
 .vscode/
+
+# Músicas de teste: têm direitos autorais, ficam só na máquina
+samples/
