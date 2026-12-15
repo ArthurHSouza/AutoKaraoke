@@ -1,0 +1,162 @@
+<section class="secao shell" id="publicar" aria-labelledby="h-publicar">
+  <div class="sec-h">
+    <p class="kick">Publicar</p>
+    <h2 id="h-publicar">{{h2}}</h2>
+    <p>O passo Publicar não sobe nada sozinho: ele prepara o que o YouTube pede e deixa a subida para quem usa. Título, descrição, tags e thumbnail saem da música e da banda guardadas no <code>.publicar.json</code> ao lado do vídeo (ver <a href="#no-disco">No disco</a>), então o passo volta igual depois de recarregar a página ou reiniciar o servidor. A thumbnail é desenhada no servidor, e a prévia na tela é a própria imagem que vai para o YouTube. O <a class="termo" href="#termo-envio-direto">envio direto</a> pela YouTube Data API está no código, mas começa desligado: vídeos enviados pela API por um projeto do Google não verificado ficam privados para sempre. O código está em <a class="arquivo" href="gh:onemoresong/publish/text.py">publish/</a> e <a class="arquivo" href="gh:onemoresong/web/routes/publish.py">web/routes/publish.py</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:publicar.titulo_max}}</b>caracteres no máximo no título</span>
+    <span><b>{{fato:publicar.tags_max}}</b>caracteres somando as tags padrão</span>
+    <span><b>{{fato:publicar.estilos}}</b>estilos de thumbnail, em {{fato:publicar.thumb_px}}</span>
+    <span><b>{{fato:publicar.oauth_s}} s</b>de espera pela autorização do Google</span>
+  </div>
+  <p class="fonte">Do código: <code>TITLE_MAX</code> e <code>TAGS_MAX</code> em <a class="arquivo" href="gh:onemoresong/publish/text.py#L11-L14">text.py#L11</a>, <code>THUMB_STYLES</code> e <code>THUMB_SIZE</code> em <a class="arquivo" href="gh:onemoresong/publish/thumbnail.py#L26-L29">thumbnail.py#L26</a>, <code>CONNECT_TIMEOUT</code> em <a class="arquivo" href="gh:onemoresong/publish/youtube.py#L25-L29">youtube.py#L25</a>.</p>
+
+  <h3 class="sub-h">Os textos <small>montados de <code>song</code> e <code>artist</code>, editáveis um a um</small></h3>
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv3)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">title</span>título</span>
+      <h3><code>Música - Banda (Karaoke)</code></h3>
+      <p>O padrão sai de <code>build_title</code>. Um título editado passa por três conferências, nesta ordem: vazio (<code>O título está vazio.</code>), mais de {{fato:publicar.titulo_max}} caracteres (<code>O título tem 104 caracteres; o YouTube aceita até 100.</code>, com a contagem real) e os sinais <code>&lt;</code> ou <code>&gt;</code> (<code>O YouTube não aceita os sinais &lt; e &gt; no título.</code>).</p>
+      <p class="nao"><b>Não:</b> corta o título longo. A edição é recusada com 400 e o campo na tela já limita a {{fato:publicar.titulo_max}} caracteres.</p>
+      <a class="arquivo" href="gh:onemoresong/publish/text.py#L62-L74">publish/text.py#L62</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">description</span>descrição</span>
+      <h3>Português e inglês, sempre</h3>
+      <p>Um modelo fixo: a apresentação, música e artista, o aviso de direitos autorais, o convite para se inscrever, uma linha de traços, tudo de novo em inglês e as hashtags. O texto é o modelo combinado com o dono do canal: mudar <code>DESCRIPTION</code> muda todos os vídeos novos. Diz "originalmente interpretada por", e não "pela banda", porque nem todo artista é banda.</p>
+      <p class="nao"><b>Não:</b> valida a descrição editada. Nenhuma linha do código confere o tamanho dela.</p>
+      <a class="arquivo" href="gh:onemoresong/publish/text.py#L16-L49">publish/text.py#L16</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">sell</span>tags</span>
+      <h3>Em minúsculas, sem repetir</h3>
+      <p>As tags padrão combinam música e banda com "karaoke", "instrumental", "letra" e "lyrics", mais "karaoke" e "one more song". Se a soma dos tamanhos passa de {{fato:publicar.tags_max}} caracteres, saem tags do fim até caber.</p>
+      <p class="nao"><b>Não:</b> corta nem confere as tags editadas. O corte só vale para as padrão.</p>
+      <a class="arquivo" href="gh:onemoresong/publish/text.py#L84-L95">publish/text.py#L84</a>
+    </article>
+  </div>
+
+  <div class="pastas" id="pastas-publicar">
+    <details class="pasta" id="p-publicar-descricao" style="--c: var(--dv1)" open>
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">article</span></span><span class="pasta-t"><b>A descrição e as tags, como saem</b><span>Renderizadas por <code>build_description</code> e <code>build_tags</code> para uma música simulada.</span></span><span class="chip">simulado</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo">
+        <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>build_description("Noite Clara", "Os Exemplos") · simulado</span></div>
+<pre>One More Song - Karaoke
+
+Prepare a voz e venha cantar! Neste vídeo, você encontra a versão karaokê de Noite Clara, originalmente interpretada por Os Exemplos. Aproveite para cantar junto, praticar ou se divertir com sua música favorita!
+
+Música: Noite Clara
+Artista original: Os Exemplos
+
+AVISO SOBRE DIREITOS AUTORAIS:
+
+Este é um conteúdo independente, criado por fãs e sem qualquer vínculo oficial com os artistas, gravadoras ou detentores dos direitos da obra. Todos os direitos autorais relacionados à composição e à gravação original pertencem aos seus respectivos proprietários. Este canal não reivindica a propriedade dessas obras.
+
+A monetização, quando aplicável, poderá estar sujeita às políticas de direitos autorais do YouTube, incluindo a destinação de eventuais receitas aos respectivos titulares dos direitos.
+
+Se você gostou, deixe seu like, inscreva-se no canal e compartilhe! Afinal, sempre cabe mais uma música.
+
+----------------------------------------
+
+One More Song - Karaoke
+
+Get ready to sing! In this video, enjoy the karaoke version of Noite Clara, originally performed by Os Exemplos. Sing along, practice your vocals, and have fun with your favorite music!
+
+Song: Noite Clara
+Original Artist: Os Exemplos
+
+COPYRIGHT DISCLAIMER:
+
+This is independent, fan-made content and is not officially affiliated with or endorsed by the original artists, record labels, or copyright holders. All copyrights related to the original composition and recording belong to their respective owners. This channel does not claim ownership of these works.
+
+Monetization, where applicable, may be subject to YouTube's copyright policies, including the allocation of any advertising revenue to the respective copyright holders.
+
+If you enjoyed it, leave a like, subscribe to the channel, and share it with others! There's always room for one more song.
+
+#Karaoke #OneMoreSong #OsExemplos #NoiteClara #KaraokeVersion #SingAlong
+</pre>
+          <figcaption>Música e banda simuladas; o resto é o texto literal de <a class="arquivo" href="gh:onemoresong/publish/text.py#L11-L49">text.py#L11</a>, com <code>CHANNEL</code> e a linha de traços já trocados. As hashtags da banda e da música passam por <a class="arquivo" href="gh:onemoresong/publish/text.py#L52-L59">hashtag()</a>: só letras e números sem acento, cada palavra com maiúscula ("Ação &amp; Reação" vira <code>AcaoReacao</code>); uma hashtag que fica vazia é descartada.</figcaption></figure>
+        <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>build_tags("Noite Clara", "Os Exemplos") · simulado</span></div>
+<pre class="json">[<span class="js">"noite clara karaoke"</span>, <span class="js">"os exemplos karaoke"</span>, <span class="js">"noite clara os exemplos karaoke"</span>, <span class="js">"noite clara instrumental"</span>, <span class="js">"noite clara letra"</span>, <span class="js">"noite clara lyrics"</span>, <span class="js">"karaoke"</span>, <span class="js">"one more song"</span>]</pre>
+          <figcaption>Na tela, as tags aparecem separadas por vírgula e o botão Copiar entrega o mesmo texto.</figcaption></figure>
+      </div>
+    </details>
+  </div>
+
+  <h3 class="sub-h">A thumbnail e a capa <small>desenhadas com o Pillow, nunca imitadas em HTML</small></h3>
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>A prévia é a imagem final</h3>
+      <p>A thumbnail é um JPG de {{fato:publicar.thumb_px}}, redesenhado a cada mudança salva. Se passa de {{fato:publicar.thumb_mb}} MB, o limite do YouTube, a qualidade JPEG baixa em degraus. Desenhar no servidor foi escolhido para a prévia ser a própria imagem; imitar em HTML foi a alternativa recusada (<a class="arquivo" href="gh:docs/decisoes.md#L307">decisoes.md#L307</a>).</p>
+      <p>Quando a fonte do estilo não tem uma letra do título, o desenho troca para o Noto Sans Bold e avisa. A capa vem do MP3, extraída pelo FFmpeg logo depois de gerar, ou é enviada na tela (JPG, PNG ou WebP); nos dois casos é cortada no quadrado central, com até {{fato:publicar.capa_px}} px de lado.</p>
+      <a class="arquivo" href="gh:onemoresong/publish/thumbnail.py#L384-L417">publish/thumbnail.py#L384</a>
+    </div>
+    <ol class="lista-num blocos">
+      <li><b><code>palco</code>, o padrão</b><span>Holofote sobre fundo escuro, com o título pintado pela metade, como a letra sendo cantada.</span></li>
+      <li><b><code>capa</code></b><span>A capa do álbum inclinada sobre a própria capa borrada. <b>Não</b> é aceito sem capa: <code>O estilo Capa precisa de uma capa: envie uma imagem.</code></span></li>
+      <li><b><code>neon</code></b><span>Letreiro neon rosa e azul num bar à noite.</span></li>
+      <li><b><code>faixa</code></b><span>Faixa amarela fixa com o logo grande, com cara de coleção.</span></li>
+    </ol>
+  </div>
+  <div class="nota" style="--c: var(--warning)"><span class="material-symbols-rounded" aria-hidden="true">warning</span><div><p><b>Os avisos de fonte, literais.</b> <code>A fonte do estilo não tem algumas letras de “…”: usei outra fonte.</code> quando o Noto Sans Bold resolve; <code>Algumas letras de “…” não existem nas fontes da thumbnail e podem não aparecer.</code> quando nem ele tem a letra, como em títulos em japonês ou coreano. Os dois aparecem ao lado da prévia e não impedem de salvar (<a class="arquivo" href="gh:onemoresong/publish/thumbnail.py#L56-L85">thumbnail.py#L56</a>).</p></div></div>
+
+  <h3 class="sub-h">O envio direto <small>da caixa marcada ao <code>youtube_id</code></small></h3>
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>Por que fica desligado</h3>
+      <p>"Vídeos enviados pela API por um projeto não verificado ficam travados como privados para sempre" (<a class="arquivo" href="gh:onemoresong/publish/youtube.py#L1-L5">youtube.py#L3</a>). Até o projeto do Google passar pela auditoria do YouTube, o caminho é subir à mão: o Publicar oferece Baixar o vídeo, Baixar a thumbnail, os botões Copiar e o link para o YouTube.</p>
+      <p>O envio liga quando as duas condições valem: a caixa "O projeto já foi aprovado na auditoria" marcada e um <code>client_secret*.json</code> na pasta <code>credenciais/</code>. Conectar é um terceiro passo, separado. O estado de hoje está em <a href="#estado">Estado do projeto</a>.</p>
+    </div>
+    <ol class="ciclo">
+      <li><span class="num" aria-hidden="true">1</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">toggle_on</span>Ligar</h4><p>A caixa grava <code>{"auditado": true}</code> em <code>credenciais/youtube.json</code> por <code>POST /api/youtube/settings</code>. <code>enabled</code> é <code>auditado</code> e um <code>client_secret*.json</code> presente; vale o primeiro em ordem alfabética.</p><a class="arquivo" href="gh:onemoresong/publish/youtube.py#L47-L75">youtube.py#L47</a></div><div class="ciclo-s"><span class="chip mono">enabled</span></div></li>
+      <li style="--c: var(--dv5)"><span class="num" aria-hidden="true">2</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">login</span>Conectar</h4><p><code>POST /api/youtube/connect</code> abre o navegador na tela do Google, com escopo único <code>youtube.upload</code>, e espera até {{fato:publicar.oauth_s}} s (<code>CONNECT_TIMEOUT</code>). Roda fora da <a class="termo" href="#termo-fila">fila</a>, porque espera a pessoa e não pode segurar as gerações. Grava <code>credenciais/token.json</code>.</p><a class="arquivo" href="gh:onemoresong/publish/youtube.py#L78-L99">youtube.py#L78</a></div><div class="ciclo-s"><span class="chip mono">connected</span></div></li>
+      <li style="--c: var(--dv3)"><span class="num" aria-hidden="true">3</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">cloud_upload</span>Enviar</h4><p><code>POST /api/publish/{name}/upload</code> vira um <a class="termo" href="#termo-job">job</a> <code>upload</code> na mesma fila das gerações. <code>videos.insert</code> é resumível, em pedaços de {{fato:publicar.pedaco_mb}} MB, na categoria Música, com a privacidade escolhida (padrão <code>private</code>). O rótulo do job mostra <code>Enviando ao YouTube (N%)</code>.</p><a class="arquivo" href="gh:onemoresong/publish/youtube.py#L154-L174">youtube.py#L154</a></div><div class="ciclo-s"><span class="chip mono">job upload</span></div></li>
+      <li style="--c: var(--dv4)"><span class="num" aria-hidden="true">4</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">image</span>Thumbnail</h4><p><code>thumbnails.set</code> com o <code>.thumb.jpg</code>. Se só ela falha, o vídeo continua enviado, o token não é apagado e o resultado traz <code>thumb_ok: false</code> com o motivo: reenviar criaria outro vídeo no canal.</p><a class="arquivo" href="gh:onemoresong/publish/youtube.py#L175-L197">youtube.py#L175</a></div><div class="ciclo-s"><span class="chip mono">thumb_ok</span></div></li>
+      <li style="--c: var(--success)"><span class="num cheio" aria-hidden="true">5</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">task_alt</span>Registrar</h4><p>Relê o <code>.publicar.json</code> do disco, grava o <code>youtube_id</code> e devolve <code>url</code> (<code>youtu.be</code>) e <code>studio_url</code>. Daí em diante, enviar de novo pede confirmação.</p><a class="arquivo" href="gh:onemoresong/web/routes/publish.py#L177-L182">routes/publish.py#L177</a></div><div class="ciclo-s"><span class="chip ok mono">youtube_id</span></div></li>
+    </ol>
+  </div>
+
+  <h3 class="sub-h">Quando o envio não sai <small>na ordem em que o código confere</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Mensagem literal</th><th scope="col">Quando</th><th scope="col">O que fazer</th><th scope="col">Resposta</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Ao conectar, <code>POST /api/youtube/connect</code></th></tr>
+      <tr><th scope="row"><code>Não achei a credencial do Google (client_secret*.json). Coloque o arquivo na pasta credenciais/ do projeto.</code><small>youtube.py#L81-L83</small></th><td data-r="Quando">Nenhum <code>client_secret*.json</code> em <code>credenciais/</code>.</td><td data-r="O que fazer">Baixar a credencial "App para computador" do Google Cloud para essa pasta.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>Não consegui conectar ao YouTube: …</code><small>youtube.py#L93-L94</small></th><td data-r="Quando">A autorização foi negada, ou a biblioteca do Google falhou; o motivo dela vem depois dos dois-pontos.</td><td data-r="O que fazer">Ler o motivo e conectar de novo.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>Não recebi a autorização do Google em 3 minutos. Tente de novo.</code><small>youtube.py#L95-L96</small></th><td data-r="Quando">Passaram {{fato:publicar.oauth_s}} s sem resposta na aba do Google.</td><td data-r="O que fazer">Conectar de novo e autorizar na aba que abrir.</td><td data-r="Resposta">400</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Ao pedir o envio, <code>POST /api/publish/{name}/upload</code></th></tr>
+      <tr><th scope="row"><code>Vídeo não encontrado.</code><small>routes/publish.py#L86-L91</small></th><td data-r="Quando">O MP4 ou o <code>.publicar.json</code> sumiu de <code>output/</code>, ou o estado não se lê.</td><td data-r="O que fazer">Gerar o vídeo de novo.</td><td data-r="Resposta">404</td></tr>
+      <tr><th scope="row"><code>O envio direto está desligado até o Google aprovar a auditoria do projeto. Por enquanto, suba à mão.</code><small>routes/publish.py#L155-L157</small></th><td data-r="Quando"><code>enabled</code> falso.</td><td data-r="O que fazer">Subir à mão.</td><td data-r="Resposta">409</td></tr>
+      <tr><th scope="row"><code>Conecte ao YouTube antes de enviar.</code><small>routes/publish.py#L158-L159</small></th><td data-r="Quando">Não há <code>token.json</code>.</td><td data-r="O que fazer">Conectar.</td><td data-r="Resposta">409</td></tr>
+      <tr><th scope="row"><code>Este vídeo já foi enviado. Enviar de novo cria outro vídeo no canal.</code><small>routes/publish.py#L160-L161</small></th><td data-r="Quando">Há <code>youtube_id</code> e o pedido não traz <code>again: true</code>.</td><td data-r="O que fazer">Confirmar na tela, se a intenção é mesmo um segundo vídeo.</td><td data-r="Resposta">409</td></tr>
+      <tr><th scope="row"><code>Escolha a privacidade: privado, não listado ou público.</code><small>routes/publish.py#L162-L164</small></th><td data-r="Quando"><code>privacy</code> fora de <code>private</code>, <code>unlisted</code>, <code>public</code>.</td><td data-r="O que fazer">Escolher uma das três.</td><td data-r="Resposta">400</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Durante o envio, no job</th></tr>
+      <tr><th scope="row"><code>A cota diária do YouTube acabou. Tente amanhã.</code><small>youtube.py#L142-L143</small></th><td data-r="Quando">O Google responde <code>quotaExceeded</code>, <code>uploadLimitExceeded</code> ou <code>dailyLimitExceeded</code>.</td><td data-r="O que fazer">Esperar o dia seguinte, ou subir à mão.</td><td data-r="Resposta">job <code>error</code></td></tr>
+      <tr><th scope="row"><code>A autorização do YouTube venceu. Conecte ao YouTube de novo e envie outra vez.</code><small>youtube.py#L111-L116, #L144-L146</small></th><td data-r="Quando">401, <code>invalid_grant</code> ou falha ao renovar o token. O <code>token.json</code> é apagado.</td><td data-r="O que fazer">Conectar de novo e enviar.</td><td data-r="Resposta">job <code>error</code></td></tr>
+      <tr><th scope="row"><code>Sem conexão com o YouTube. Confira a internet e tente de novo.</code><small>youtube.py#L147-L148</small></th><td data-r="Quando">Erro de rede ou de tempo esgotado.</td><td data-r="O que fazer">Conferir a internet e enviar de novo.</td><td data-r="Resposta">job <code>error</code></td></tr>
+      <tr><th scope="row"><code>O YouTube recusou o envio: …</code><small>youtube.py#L151</small></th><td data-r="Quando">Qualquer outro erro do Google; o texto dele vem depois dos dois-pontos.</td><td data-r="O que fazer">Ler o motivo do Google.</td><td data-r="Resposta">job <code>error</code></td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Vídeo enviado, thumbnail não</th></tr>
+      <tr><th scope="row"><code>O vídeo foi enviado, mas a thumbnail não: o canal ainda não pode usar thumbnails personalizadas (verifique em youtube.com/verify; pode levar até 24 h). Suba a thumbnail à mão no Studio.</code><small>youtube.py#L184-L197</small></th><td data-r="Quando">O Google recusa a thumbnail com 403. Os outros motivos possíveis no mesmo molde: <code>a cota diária do YouTube acabou</code>, <code>a autorização do YouTube venceu no meio do envio</code> e <code>o YouTube respondeu: …</code>.</td><td data-r="O que fazer">Subir a thumbnail no Studio. Não enviar o vídeo de novo.</td><td data-r="Resposta">job <code>done</code>, <code>thumb_ok: false</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-h">As credenciais <small>em <code>credenciais/</code>, nunca o valor</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Arquivo</th><th scope="col">Quem grava</th><th scope="col">Quem lê</th><th scope="col">O que vaza se vazar</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>client_secret*.json</code><small>credencial "App para computador"</small></th><td data-r="Quem grava">Quem usa, baixando do Google Cloud.</td><td data-r="Quem lê"><code>youtube.find_client_secret</code>, no status e ao conectar.</td><td data-r="O que vaza se vazar">A identidade do app no projeto do Google. Sozinha, não envia nada: o envio exige o <code>token.json</code>.</td></tr>
+      <tr><th scope="row"><code>token.json</code><small>a autorização da conta do canal</small></th><td data-r="Quem grava"><code>youtube.connect</code>; regravado a cada renovação; apagado quando o Google recusa a autorização.</td><td data-r="Quem lê"><code>youtube._credentials</code>, a cada envio. O status só confere se o arquivo existe.</td><td data-r="O que vaza se vazar">Enviar vídeos ao canal, dentro do escopo <code>youtube.upload</code>, até a autorização ser revogada na conta do Google.</td></tr>
+      <tr><th scope="row"><code>youtube.json</code><small><code>{"auditado": true|false}</code></small></th><td data-r="Quem grava"><code>youtube.set_audited</code>, pela caixa na tela.</td><td data-r="Quem lê"><code>youtube.status</code>.</td><td data-r="O que vaza se vazar">Nada secreto: é uma chave de liga e desliga.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que fica de fora, de propósito</h3>
+    <ul>
+      <li><b>Ler o canal</b><span>O escopo é só <code>youtube.upload</code>; por isso o nome do canal não aparece na tela. Ler o canal exigiria <code>youtube.readonly</code> (<a class="arquivo" href="gh:docs/decisoes.md#L310">decisoes.md#L310</a>).</span></li>
+      <li><b>Conferir a auditoria no Google</b><span>Nenhum código pergunta ao Google: o envio confia na caixa marcada. Marcar antes da aprovação faz o vídeo subir travado como privado.</span></li>
+      <li><b>Enviar sem pedir</b><span>Nada sobe ao terminar uma geração. O envio é sempre um clique, com privacidade privada por padrão.</span></li>
+      <li><b>Mudar o vídeo</b><span>Música, banda, estilo e textos do Publicar mudam a thumbnail e o YouTube, nunca o MP4. Para mudar o título que aparece no vídeo, gere de novo.</span></li>
+    </ul>
+  </div>
+</section>

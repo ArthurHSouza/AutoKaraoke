@@ -1,0 +1,97 @@
+<section class="secao shell" id="testes" aria-labelledby="h-testes">
+  <div class="sec-h">
+    <p class="kick">Testes</p>
+    <h2 id="h-testes">{{h2}}</h2>
+    <p>A suíte não prova que o Whisper transcreve nem que o BS-RoFormer separa: nenhum teste carrega modelo de IA. Ela prova o que o projeto escreveu em volta deles. As etapas de modelo são trocadas por funções falsas que devolvem faixas e linhas prontas, e o resto roda de verdade, inclusive o FFmpeg com o libass, que desenha quadros reais para conferir pixels. Toda pasta de dados aponta para uma pasta temporária, então rodar os testes nunca toca no cache nem nos vídeos de quem usa. Os padrões estão em <a class="arquivo" href="gh:tests/conftest.py#L8-L17">tests/conftest.py</a> e <a class="arquivo" href="gh:tests/helpers.py#L19-L47">tests/helpers.py</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:testes.total}}</b>testes em {{fato:testes.arquivos}} arquivos</span>
+    <span><b data-conta="#testes .barras li[data-ffmpeg]">8</b>arquivos que chamam o FFmpeg real</span>
+    <span><b>{{fato:testes.duracao_s}} s</b>para a suíte inteira, segundo o README</span>
+  </div>
+  <p class="fonte">Contagem de <code>uv run pytest --collect-only -qq</code> no SHA do carimbo. A duração é a que o README declara (<a class="arquivo" href="gh:README.md#L934">README.md#L934</a>); não foi cronometrada nesta varredura. Sem <code>ffmpeg</code> no PATH, os testes marcados com <code>needs_ffmpeg</code> são pulados, e a suíte passa com menos testes.</p>
+
+  <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>terminal · na pasta do projeto</span></div>
+<pre>uv run pytest                                # a suíte inteira
+uv run pytest tests/test_subtitles.py        # um arquivo
+uv run pytest tests/test_lyrics.py -k clean  # pelo nome do teste</pre>
+    <figcaption>Os comandos do <a class="arquivo" href="gh:CLAUDE.md#L14-L25">CLAUDE.md</a>. O <code>pyproject.toml</code> põe <code>tests/</code> e a raiz no caminho do pytest.</figcaption></figure>
+
+  <figure class="barras"><figcaption><b>Testes por arquivo</b><small>Cada barra é um arquivo de <code>tests/</code>; a cor é a área do código que ele cobre.</small></figcaption><ul>
+    <li style="--c: var(--dv1)" data-ffmpeg><a class="barras-n" href="gh:tests/test_customization.py">test_customization.py <small>fundo, fonte, efeitos, animações, contagem, tela final; padrões iguais ao visual de hoje</small></a><span class="barras-v">{{fato:testes.test_customization}}</span><span class="barras-t"><i style="--v: 100%"></i></span></li>
+    <li style="--c: var(--dv3)"><a class="barras-n" href="gh:tests/test_alignment.py">test_alignment.py <small>janelas, <code>ctc_viterbi</code> contra força bruta e o caso em que o torchaudio erra, voz ativa, palavras soltas, notas longas</small></a><span class="barras-v">{{fato:testes.test_alignment}}</span><span class="barras-t"><i style="--v: 60.7%"></i></span></li>
+    <li style="--c: var(--dv7)"><a class="barras-n" href="gh:tests/test_config.py">test_config.py <small>cores, conversões, padrões e limites de <code>KaraokeOptions</code></small></a><span class="barras-v">{{fato:testes.test_config}}</span><span class="barras-t"><i style="--v: 45.9%"></i></span></li>
+    <li style="--c: var(--dv1)" data-ffmpeg><a class="barras-n" href="gh:tests/test_scenes.py">test_scenes.py <small>marca, marca d'água, estilos e adornos do título, tela final; logo sem ponto negativo</small></a><span class="barras-v">{{fato:testes.test_scenes}}</span><span class="barras-t"><i style="--v: 45.9%"></i></span></li>
+    <li style="--c: var(--dv5)"><a class="barras-n" href="gh:tests/test_web.py">test_web.py <small>as rotas pelo <code>TestClient</code>, com <code>pipeline.run</code> trocado; limpeza, Publicar, envio desligado</small></a><span class="barras-v">{{fato:testes.test_web}}</span><span class="barras-t"><i style="--v: 45.9%"></i></span></li>
+    <li style="--c: var(--dv3)"><a class="barras-n" href="gh:tests/test_marks.py">test_marks.py <small>leitura dos tempos e <code>marks_from_rows</code>, com as recusas</small></a><span class="barras-v">{{fato:testes.test_marks}}</span><span class="barras-t"><i style="--v: 36.1%"></i></span></li>
+    <li style="--c: var(--dv1)" data-ffmpeg><a class="barras-n" href="gh:tests/test_title.py">test_title.py <small>quanto dura a abertura e quando acrescentar silêncio</small></a><span class="barras-v">{{fato:testes.test_title}}</span><span class="barras-t"><i style="--v: 36.1%"></i></span></li>
+    <li style="--c: var(--dv1)" data-ffmpeg><a class="barras-n" href="gh:tests/test_subtitles.py">test_subtitles.py <small><code>\kf</code> somando até o fim da linha, slots sem sobreposição, largura igual à do libass, escape</small></a><span class="barras-v">{{fato:testes.test_subtitles}}</span><span class="barras-t"><i style="--v: 34.4%"></i></span></li>
+    <li style="--c: var(--dv3)"><a class="barras-n" href="gh:tests/test_lyrics.py">test_lyrics.py <small>limpeza da letra colada, agrupamento em linhas, alucinações, aviso, chave do cache</small></a><span class="barras-v">{{fato:testes.test_lyrics}}</span><span class="barras-t"><i style="--v: 32.8%"></i></span></li>
+    <li style="--c: var(--dv5)"><a class="barras-n" href="gh:tests/test_thumbnail.py">test_thumbnail.py <small>os estilos de thumbnail, tamanho e peso do JPG</small></a><span class="barras-v">{{fato:testes.test_thumbnail}}</span><span class="barras-t"><i style="--v: 19.7%"></i></span></li>
+    <li style="--c: var(--dv7)"><a class="barras-n" href="gh:tests/test_cache.py">test_cache.py <small>uso e limpeza só de nomes reconhecidos; link simbólico não seguido</small></a><span class="barras-v">{{fato:testes.test_cache}}</span><span class="barras-t"><i style="--v: 14.8%"></i></span></li>
+    <li style="--c: var(--dv7)" data-ffmpeg><a class="barras-n" href="gh:tests/test_provided_stems.py">test_provided_stems.py <small>o modo de faixas enviadas, sem separador</small></a><span class="barras-v">{{fato:testes.test_provided_stems}}</span><span class="barras-t"><i style="--v: 14.8%"></i></span></li>
+    <li style="--c: var(--dv7)" data-ffmpeg><a class="barras-n" href="gh:tests/test_render.py">test_render.py <small>escape do caminho, troca de encoder, falha total apaga o MP4</small></a><span class="barras-v">{{fato:testes.test_render}}</span><span class="barras-t"><i style="--v: 14.8%"></i></span></li>
+    <li style="--c: var(--dv5)"><a class="barras-n" href="gh:tests/test_youtube.py">test_youtube.py <small>envio direto com o serviço do Google trocado por um falso</small></a><span class="barras-v">{{fato:testes.test_youtube}}</span><span class="barras-t"><i style="--v: 14.8%"></i></span></li>
+    <li style="--c: var(--dv7)" data-ffmpeg><a class="barras-n" href="gh:tests/test_pipeline.py">test_pipeline.py <small><code>pipeline.run</code> de ponta a ponta com separação e letra falsas</small></a><span class="barras-v">{{fato:testes.test_pipeline}}</span><span class="barras-t"><i style="--v: 13.1%"></i></span></li>
+    <li style="--c: var(--dv5)" data-ffmpeg><a class="barras-n" href="gh:tests/test_publish.py">test_publish.py <small>o estado do Publicar ao lado do vídeo</small></a><span class="barras-v">{{fato:testes.test_publish}}</span><span class="barras-t"><i style="--v: 11.5%"></i></span></li>
+    <li style="--c: var(--dv5)"><a class="barras-n" href="gh:tests/test_publish_text.py">test_publish_text.py <small>título, descrição bilíngue, hashtags e tags</small></a><span class="barras-v">{{fato:testes.test_publish_text}}</span><span class="barras-t"><i style="--v: 8.2%"></i></span></li>
+    <li style="--c: var(--dv7)"><a class="barras-n" href="gh:tests/test_paths.py">test_paths.py <small><code>ONEMORESONG_DATA_DIR</code> num subprocesso; a fila loga traceback e esquece jobs antigos</small></a><span class="barras-v">{{fato:testes.test_paths}}</span><span class="barras-t"><i style="--v: 6.6%"></i></span></li>
+    <li style="--c: var(--dv7)"><a class="barras-n" href="gh:tests/test_separation.py">test_separation.py <small>cache da separação; falha não deixa cache pela metade</small></a><span class="barras-v">{{fato:testes.test_separation}}</span><span class="barras-t"><i style="--v: 6.6%"></i></span></li>
+  </ul><p class="fonte">Contados por <code>pytest --collect-only</code>: cada caso de um <code>parametrize</code> conta como um teste.</p></figure>
+  <div class="legendas"><span class="legenda" style="--c: var(--dv1)"><i></i>legenda e cenas</span><span class="legenda" style="--c: var(--dv3)"><i></i>letra</span><span class="legenda" style="--c: var(--dv7)"><i></i>núcleo e áudio</span><span class="legenda" style="--c: var(--dv5)"><i></i>web e Publicar</span></div>
+
+  <h3 class="sub-h">Os padrões <small>siga os mesmos num teste novo</small></h3>
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv7)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">folder_special</span>fixture automática</span>
+      <h3><code>conftest.data_dir</code></h3>
+      <p>Antes de cada teste, troca <code>paths.DATA_DIR</code> e as pastas <code>models</code>, <code>cache</code>, <code>output</code>, <code>credenciais</code> e <code>logs</code> por subpastas de <code>tmp_path</code>.</p>
+      <p class="nao"><b>Não:</b> protege um módulo que copiou a pasta no import (<code>from .paths import X</code>); ver <a href="#como-mudar">Como mudar</a>.</p>
+      <a class="arquivo" href="gh:tests/conftest.py#L8-L17">tests/conftest.py</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv3)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">swap_horiz</span>monkeypatch</span>
+      <h3>Os modelos trocados por falsos</h3>
+      <p><code>pipeline.separate</code>, <code>pipeline.get_timed_lyrics</code> e <code>pipeline.cache_dir_for*</code> nos testes de ponta a ponta; <code>timed.transcribe_lyrics</code> e <code>timed.vocal_activity</code> nos da letra; <code>pipeline.run</code> e <code>web.uploads.probe_duration</code> nos da API; <code>youtube._service</code>, <code>_media</code> e <code>upload</code> nos do envio.</p>
+      <p class="nao"><b>Não:</b> chama <code>_get_separator</code>, <code>_get_whisper</code> nem <code>align._get_model</code>. Um teste falha se o separador for chamado no modo de faixas.</p>
+      <a class="arquivo" href="gh:tests/test_pipeline.py#L49-L52">test_pipeline.py#L49</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">image</span>pixels reais</span>
+      <h3><code>needs_ffmpeg</code> e <code>render_frame</code></h3>
+      <p><code>needs_ffmpeg</code> pula o teste sem <code>ffmpeg</code> no PATH. <code>render_frame</code> desenha um PNG com o FFmpeg e o libass de verdade, com uma linha cantada pela metade ou a abertura, e o visualizador alimentado por ruído rosa.</p>
+      <p class="nao"><b>Não:</b> compara com imagem de referência guardada. Os testes conferem cor e posição dos pixels no quadro gerado.</p>
+      <a class="arquivo" href="gh:tests/helpers.py#L19-L47">tests/helpers.py#L19</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">memory</span>encoder fixo</span>
+      <h3><code>ENCODERS</code> reduzido ao <code>libx264</code></h3>
+      <p>Quem renderiza um vídeo troca <code>render.ENCODERS</code> pela lista só com o <code>libx264</code>. O resultado fica igual em qualquer máquina, com ou sem placa NVIDIA. Para testar a troca de encoder, o teste põe um codec que não existe na frente.</p>
+      <p class="nao"><b>Não:</b> exercita o <code>h264_nvenc</code>.</p>
+      <a class="arquivo" href="gh:tests/test_render.py#L62-L99">test_render.py#L62</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv7)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">public_off</span>sem rede</span>
+      <h3>O Google fora dos testes</h3>
+      <p>As bibliotecas do Google só são importadas dentro das funções de <code>youtube.py</code>; os testes trocam essas funções e nunca abrem conexão.</p>
+      <p class="nao"><b>Não:</b> prova que a API real do YouTube aceita o envio.</p>
+      <a class="arquivo" href="gh:tests/test_youtube.py">tests/test_youtube.py</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv3)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">calculate</span>contra força bruta</span>
+      <h3>O Viterbi próprio</h3>
+      <p><code>ctc_viterbi</code> é comparado com a enumeração de todos os caminhos em casos pequenos com sementes fixas, e com o caso do curinga <code>&lt;star&gt;</code> em que o <code>forced_align</code> do torchaudio erra.</p>
+      <p class="nao"><b>Não:</b> carrega o MMS: as emissões são matrizes montadas no teste.</p>
+      <a class="arquivo" href="gh:tests/test_alignment.py#L96-L118">test_alignment.py#L96</a>
+    </article>
+  </div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que nenhum teste automático cobre</h3>
+    <ul>
+      <li><b>O JavaScript da interface</b><span>Nenhum teste roda <code>frontend/js/</code>. Mudança na interface é conferida à mão num navegador, percorrendo as etapas e olhando o console.</span></li>
+      <li><b>Os modelos de verdade</b><span>A qualidade da separação, da <a class="termo" href="#termo-transcricao">transcrição</a> e do <a class="termo" href="#termo-alinhamento">alinhamento</a> é conferida à mão nas músicas de <code>samples/</code>; os limites do aviso foram calibrados nelas (<a href="#aviso">Aviso de qualidade</a>).</span></li>
+      <li><b>O NVENC</b><span>O primeiro encoder da lista nunca roda na suíte. Se ele mudar de comportamento, só uma geração real mostra.</span></li>
+      <li><b>Os lançadores</b><span><code>Abrir One More Song.bat</code> e <code>abrir-one-more-song.sh</code> não têm teste.</span></li>
+    </ul>
+  </div>
+</section>

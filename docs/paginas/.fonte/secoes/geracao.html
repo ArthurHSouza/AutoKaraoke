@@ -1,0 +1,392 @@
+<style data-secao="video">.x-video-enc { display: inline; }</style>
+<section class="secao shell" id="geracao" aria-labelledby="h-geracao">
+  <div class="sec-h">
+    <p class="kick">Uma geração</p>
+    <h2 id="h-geracao">{{h2}}</h2>
+    <p>Uma geração não é uma requisição longa. O <code>POST /api/jobs</code> valida o pedido, cria um <a class="termo" href="#termo-job">job</a> e responde na hora. Quem trabalha é uma thread só, <code>onemoresong-worker</code>: ela tira os jobs da <a class="termo" href="#termo-fila">fila</a> em ordem e chama <code>pipeline.run</code>. As etapas rodam sempre na mesma sequência. A barra de progresso é dividida em fatias fixas pela constante <code>STAGES</code>. Só a etapa do vídeo informa progresso interno, então nas outras a barra pula de uma vez. As etapas 1 e 2 vêm do <a class="termo" href="#termo-cache">cache</a> quando a mesma música já passou por elas. As etapas 3 e 4 rodam sempre. O orquestrador está em <a class="arquivo" href="gh:onemoresong/pipeline.py#L123-L156">pipeline.run</a> e a fila em <a class="arquivo" href="gh:onemoresong/web/jobs.py#L40-L113">web/jobs.py</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b data-conta="#geracao .ciclo > li">{{fato:pipeline.etapas}}</b>etapas, sempre na mesma ordem</span>
+    <span><b>{{fato:jobs.guardados}}</b>jobs terminados guardados na memória</span>
+    <span><b>{{fato:jobs.polling_ms}} ms</b>entre duas consultas da interface ao job</span>
+  </div>
+  <p class="fonte">Do código, no commit do carimbo: <code>STAGES</code> em <a class="arquivo" href="gh:onemoresong/pipeline.py#L22-L27">pipeline.py#L22</a>, <code>KEEP_FINISHED</code> em <a class="arquivo" href="gh:onemoresong/web/jobs.py#L14">jobs.py#L14</a>, a consulta em <a class="arquivo" href="gh:frontend/js/job.js#L49-L68">job.js#L49</a>. O projeto não tem produção. Nenhum número desta seção foi medido.</p>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>Uma thread, porque a GPU é uma só</h3>
+      <p>O <code>Worker</code> executa um job por vez, e de propósito: a placa de vídeo é uma só (<a class="arquivo" href="gh:docs/decisoes.md#L245">decisoes.md#L245</a>). Gerações, limpezas do armazenamento e envios ao YouTube usam a mesma fila. Por isso uma limpeza nunca apaga arquivos de uma geração em andamento. Um envio ou uma limpeza pedidos durante uma geração esperam ela terminar.</p>
+      <p>A fila fica na memória do processo. Quando um job termina, ele guarda o resultado para a interface consultar. Cada novo <code>submit</code> descarta os jobs terminados mais antigos e mantém só os {{fato:jobs.guardados}} mais recentes. Para um job descartado, <code>GET /api/jobs/{id}</code> responde 404 <code>Geração não encontrada.</code></p>
+    </div>
+    <table class="tabela">
+      <thead><tr><th scope="col">Estado</th><th scope="col">Quando</th><th scope="col">O que a interface mostra</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>queued</code><small>rótulo <code>Na fila</code></small></th><td data-r="Quando">O <code>submit</code> criou o job e o pôs na fila. <code>queue_position</code> conta os jobs ativos que estão na frente.</td><td data-r="O que a interface mostra"><code>Na fila: N na frente</code>, ou <code>Começando…</code> quando chega a vez dele.</td></tr>
+        <tr><th scope="row"><code>running</code><small>rótulo <code>Começando</code>, depois o da etapa</small></th><td data-r="Quando">A thread tirou o job da fila. Cada etapa grava o próprio rótulo e o início da sua fatia. Só a etapa do vídeo avança dentro da fatia.</td><td data-r="O que a interface mostra">Porcentagem, rótulo da etapa e tempo decorrido.</td></tr>
+        <tr><th scope="row"><code>done</code><small>rótulo <code>Pronto</code></small></th><td data-r="Quando">A tarefa devolveu o resumo: vídeo, legenda, modo, idioma, marcações e <a class="termo" href="#termo-aviso-de-qualidade">aviso de qualidade</a>.</td><td data-r="O que a interface mostra">Player, os dois downloads, o aviso (se houver) e o botão Publicar.</td></tr>
+        <tr><th scope="row"><code>error</code><small>o progresso fica onde parou</small></th><td data-r="Quando">A tarefa levantou uma exceção. O campo <code>error</code> guarda a mensagem (ver <a href="#falhas">Quando dá errado</a>).</td><td data-r="O que a interface mostra">Toast, quadro vermelho com a mensagem e o botão <code>Tentar de novo</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure class="barras">
+    <figcaption><b>A barra de uma geração, em fatias fixas</b><small>A proporção vem do código e não é tempo medido. O <code>/api/config</code> manda as mesmas fatias para a interface, então o JavaScript não as define de novo.</small></figcaption>
+    <ul>
+      <li style="--c: var(--dv5)"><a class="barras-n" href="#separacao">Separação <small><code>Separando a voz do instrumental</code></small></a><span class="barras-v">{{fato:pipeline.fatia_separacao}}</span><span class="barras-t"><i style="--v: 100%"></i></span></li>
+      <li style="--c: var(--dv1)"><a class="barras-n" href="#letra">Letra <small><code>Sincronizando a letra</code></small></a><span class="barras-v">{{fato:pipeline.fatia_letra}}</span><span class="barras-t"><i style="--v: 36%"></i></span></li>
+      <li style="--c: var(--dv3)"><a class="barras-n" href="#legenda">Legenda <small><code>Gerando a legenda</code></small></a><span class="barras-v">{{fato:pipeline.fatia_legenda}}</span><span class="barras-t"><i style="--v: 5%"></i></span></li>
+      <li style="--c: var(--dv7)"><a class="barras-n" href="#video">Vídeo <small><code>Gerando o vídeo</code></small></a><span class="barras-v">{{fato:pipeline.fatia_video}}</span><span class="barras-t"><i style="--v: 40%"></i></span></li>
+    </ul>
+    <p class="fonte">Rótulos literais de <code>STAGE_LABELS</code>, em <a class="arquivo" href="gh:onemoresong/pipeline.py#L28-L34">pipeline.py#L28</a>. No modo de faixas próprias, a primeira fatia se chama <code>Preparando as faixas enviadas</code>.</p>
+  </figure>
+
+  <h3 class="sub-h">O caminho de <code>pipeline.run</code> <small>cada etapa tem a sua seção</small></h3>
+  <ol class="ciclo">
+    <li style="--c: var(--dv5)"><span class="num" aria-hidden="true">1</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">call_split</span>Separação</h4><p>Tira a voz da música e grava <code>vocals.wav</code> e <code>instrumental.wav</code> numa pasta de cache com o nome do SHA-256 do arquivo. No modo de faixas próprias, só confere e converte as faixas enviadas. Ver <a href="#separacao">Separação</a>.</p><a class="arquivo" href="gh:onemoresong/pipeline.py#L106-L112">pipeline.prepare_stems</a></div><div class="ciclo-s"><span class="chip ok">pula se em cache</span></div></li>
+    <li style="--c: var(--dv1)"><span class="num" aria-hidden="true">2</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">lyrics</span>Letra com tempo</h4><p>Dá a cada palavra um início, um fim e uma confiança, por <a class="termo" href="#termo-transcricao">transcrição</a> ou por <a class="termo" href="#termo-alinhamento">alinhamento</a>, e grava <code>timings_&lt;chave&gt;.json</code>. Ver <a href="#letra">Letra com tempo</a>.</p><a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L64-L99">lyrics.get_timed_lyrics</a></div><div class="ciclo-s"><span class="chip ok">pula se em cache</span></div></li>
+    <li style="--c: var(--dv3)"><span class="num" aria-hidden="true">3</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">subtitles</span>Legenda</h4><p>Mede a duração do instrumental e escreve <code>output/&lt;nome&gt; - karaoke.ass</code> com a letra, a contagem, a marca e as cenas. Ver <a href="#legenda">Legenda</a>.</p><a class="arquivo" href="gh:onemoresong/ass/build.py#L35-L161">ass.build_ass</a></div><div class="ciclo-s"><span class="chip neutro">sempre roda</span></div></li>
+    <li style="--c: var(--dv7)"><span class="num cheio" aria-hidden="true">4</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">movie</span>Vídeo</h4><p>Monta o comando FFmpeg, aplica o silêncio da abertura e da tela final e escreve <code>output/&lt;nome&gt; - karaoke.mp4</code>. Ver <a href="#video">Vídeo</a>.</p><a class="arquivo" href="gh:onemoresong/render.py#L225-L244">render.render_video</a></div><div class="ciclo-s"><span class="chip neutro">sempre roda</span><span class="chip primario mono">done</span></div></li>
+  </ol>
+
+  <div class="nota barra" style="--c: var(--info)"><span class="material-symbols-rounded" aria-hidden="true">info</span><div><p><b>Quanto demora.</b> O projeto não mede o tempo de geração. O README traz uma medição do autor numa RTX 5060 Ti, com músicas de 3 a 4 minutos: cerca de {{fato:readme.tempo_separacao}} para a separação e cerca de {{fato:readme.tempo_total}} para a geração completa na primeira vez (<a class="arquivo" href="gh:README.md#L1181-L1193">README.md#L1181</a>). É uma medição do autor numa máquina, não um número de produção.</p></div></div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que a fila não faz</h3>
+    <ul>
+      <li><b>Cancelar um job</b><span>Não existe rota para cancelar nem para apagar. Um job que começou vai até <code>done</code> ou <code>error</code>.</span></li>
+      <li><b>Rodar duas gerações ao mesmo tempo</b><span>A thread é uma só. A interface também recusa um segundo pedido com <code>Já tem uma geração em andamento. Ela precisa terminar antes da próxima.</code></span></li>
+      <li><b>Sobreviver a um reinício do servidor</b><span>Jobs e fila ficam na memória. Depois de reiniciar, a consulta de um job antigo dá 404. Sobram o cache das etapas 1 e 2 e os arquivos já gravados em <code>output/</code> (<a href="#no-disco">No disco</a>).</span></li>
+      <li><b>Mostrar o progresso interno da separação e da letra</b><span>O separador e os modelos não informam progresso, então a barra salta para o início da fatia seguinte.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="secao shell" id="separacao" aria-labelledby="h-separacao">
+  <div class="sec-h">
+    <p class="kick">Separação</p>
+    <h2 id="h-separacao">O BS-RoFormer grava a voz numa pasta temporária, e o cache só recebe os dois arquivos prontos</h2>
+    <p>A etapa 1 não usa o nome do arquivo. A pasta do <a class="termo" href="#termo-cache">cache</a> tem o nome do SHA-256 dos bytes da música. Assim, a mesma música renomeada reaproveita a separação, e duas músicas com o mesmo nome não se misturam (<a class="arquivo" href="gh:README.md#L124">README.md#L124</a>). Se <code>vocals.wav</code> e <code>instrumental.wav</code> já estão nessa pasta, o modelo nem é carregado. Senão, o <code>audio-separator</code> roda o BS-RoFormer em fp16 e escreve os dois <a class="termo" href="#termo-stem">stems</a> numa pasta <code>.sep-…</code> dentro da pasta do cache. Só no fim os dois arquivos são movidos para a pasta do cache. O modo de faixas próprias não usa o modelo. O que esse modo aceita e recusa está em <a href="#origem">O que entra</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:pipeline.fatia_separacao}}</b>da barra, preenchida de uma vez</span>
+    <span><b>SHA-256</b>do conteúdo da música dá o nome da pasta do cache</span>
+    <span><b>fp16</b>no separador, com resultado igual ao do fp32</span>
+  </div>
+  <p class="fonte">Do código: <a class="arquivo" href="gh:onemoresong/audio/separation.py#L32-L80">separation.py#L32</a> e <a class="arquivo" href="gh:onemoresong/cache.py#L28-L45">cache.py#L28</a>. A igualdade com o fp32 é uma medição do autor, registrada no comentário de <a class="arquivo" href="gh:onemoresong/audio/separation.py#L45">separation.py#L45</a>.</p>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>Cada escolha veio de uma medição</h3>
+      <p>O motivo da escolha do modelo, da precisão e do jeito de gravar está escrito no código ou em <code>docs/decisoes.md</code>. O resto da etapa é conferir arquivos.</p>
+    </div>
+    <ol class="lista-num blocos">
+      <li><b>BS-RoFormer Viperx 1297</b><span>É o modelo com o melhor instrumental (SDR {{fato:separacao.sdr}}) entre os que geram voz e instrumental (<a class="arquivo" href="gh:onemoresong/audio/separation.py#L16-L17">separation.py#L16</a>). Ficaram de fora o Demucs, cujo pacote parou de ser mantido e não funciona com o torchaudio recente, o Spleeter, de qualidade inferior e preso a um TensorFlow antigo, e um MelBand RoFormer de voz, mais rápido, mas que deixou a voz mais baixa e piorou a transcrição (<a class="arquivo" href="gh:docs/decisoes.md#L69-L73">decisoes.md#L69</a>).</span></li>
+      <li><b>fp16 com <code>use_autocast</code></b><span>Cerca de {{fato:separacao.fp16_ganho}} mais rápido que o fp32, com diferença de {{fato:separacao.fp16_dif_db}} no resultado (<a class="arquivo" href="gh:onemoresong/audio/separation.py#L45-L46">separation.py#L45</a>).</span></li>
+      <li><b>Pasta temporária e movimento no fim</b><span>A separação escreve em <code>.sep-…</code> e só move os dois WAV quando os dois existem. Assim, uma falha não deixa o cache pela metade (<a class="arquivo" href="gh:onemoresong/audio/separation.py#L64-L80">separation.py#L64</a>). O teste <a class="arquivo" href="gh:tests/test_separation.py#L54-L61">test_separation.py#L54</a> verifica que, quando falta um stem, nada é gravado no cache.</span></li>
+      <li><b>Modelo carregado uma vez por processo</b><span><code>_get_separator</code> guarda o separador por nome de modelo e só troca a pasta de saída a cada música.</span></li>
+    </ol>
+  </div>
+
+  <table class="tabela">
+    <thead><tr><th scope="col">Situação</th><th scope="col">O que a etapa faz</th><th scope="col">Efeito</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Música mixada, <code>separate</code></th></tr>
+      <tr><th scope="row">Os dois WAV já estão na pasta</th><td data-r="O que a etapa faz">Devolve os caminhos sem carregar o modelo.</td><td data-r="Efeito">A fatia passa em instantes. Trocar só o visual não refaz a separação.</td></tr>
+      <tr><th scope="row">Primeira vez desta música</th><td data-r="O que a etapa faz">Carrega o modelo, separa as faixas e move os dois arquivos. Na primeira execução do programa, também baixa o modelo.</td><td data-r="Efeito">A pasta do cache passa a ter <code>vocals.wav</code> e <code>instrumental.wav</code>.</td></tr>
+      <tr><th scope="row">O separador não gerou um dos dois</th><td data-r="O que a etapa faz">Levanta <code>RuntimeError</code>: <code>A separação não gerou {arquivos}. Arquivos gerados: [...]</code>.</td><td data-r="Efeito">A pasta temporária é apagada com o que havia nela, e o job vai para <code>error</code>.</td></tr>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Faixas próprias, <code>use_provided_stems</code></th></tr>
+      <tr><th scope="row">Vocal e instrumental enviados</th><td data-r="O que a etapa faz">O nome da pasta é o SHA-256 de <code>stems:&lt;hash do vocal&gt;:&lt;hash do instrumental&gt;</code>. A etapa confere as durações e converte as faixas para WAV.</td><td data-r="Efeito">Trocar as faixas de lugar gera outra pasta. Mensagens e limites estão em <a href="#origem">O que entra</a>.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que a separação não faz</h3>
+    <ul>
+      <li><b>Deixar escolher o modelo</b><span><code>separate</code> aceita o parâmetro <code>model</code>, mas <code>pipeline.prepare_stems</code> nunca o passa. Vale sempre o <code>DEFAULT_MODEL</code>.</span></li>
+      <li><b>Informar progresso</b><span>O separador não informa o andamento. A barra fica parada no início até a etapa 2 começar.</span></li>
+      <li><b>Rodar no modo de faixas próprias</b><span>Com vocal e instrumental enviados, o modelo não é carregado.</span></li>
+      <li><b>Usar o nome do arquivo para o cache</b><span>O nome só serve para batizar o vídeo, na etapa 3.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="secao shell" id="letra" aria-labelledby="h-letra">
+  <div class="sec-h">
+    <p class="kick">Letra com tempo</p>
+    <h2 id="h-letra">Com letra colada o programa alinha, sem letra ele transcreve, e o cache conhece a versão do algoritmo</h2>
+    <p>A etapa 2 nunca lê a música original. Ela trabalha sobre <code>vocals.wav</code>, porque a voz isolada dá resultado melhor nos dois caminhos (<a class="arquivo" href="gh:docs/decisoes.md#L74">decisoes.md#L74</a>). <code>get_timed_lyrics</code> escolhe um dos caminhos. Sem letra, o Whisper large-v3 faz a <a class="termo" href="#termo-transcricao">transcrição</a>, e o próprio projeto agrupa as palavras em linhas. Com letra colada, o modelo MMS faz o <a class="termo" href="#termo-alinhamento">alinhamento</a> forçado por CTC, com um Viterbi escrito em numpy. Depois, a <a class="termo" href="#termo-voz-ativa">voz ativa</a> corrige as posições que o modelo chutou. Antes de tudo, a etapa calcula uma chave. Se o arquivo de tempos dessa chave já existe, nada disso roda.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:cache.versao}}</b>é o <code>CACHE_VERSION</code>, que entra na chave do cache</span>
+    <span><b>{{fato:cache.chave_hex}}</b>caracteres do SHA-256 formam o nome do arquivo de tempos</span>
+    <span><b>{{fato:align.quadro_ms}} ms</b>por quadro do alinhamento</span>
+    <span><b>{{fato:pipeline.fatia_letra}}</b>da barra, preenchida de uma vez</span>
+  </div>
+  <p class="fonte">Do código: <a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L19-L99">lyrics/timed.py#L19</a>, <a class="arquivo" href="gh:onemoresong/lyrics/align.py#L21-L34">lyrics/align.py#L21</a>, <a class="arquivo" href="gh:onemoresong/lyrics/transcribe.py#L17-L31">lyrics/transcribe.py#L17</a>.</p>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>A chave muda sempre que muda algo que altera o resultado</h3>
+      <p>A chave é o SHA-256 de um JSON, cortado em {{fato:cache.chave_hex}} caracteres. O JSON reúne a versão do algoritmo, a identidade do arquivo de voz, as linhas já limpas, o idioma, as <a class="termo" href="#termo-ancora">âncoras</a> e os <a class="termo" href="#termo-fim-de-linha">fins de linha</a>, em ordem.</p>
+      <p>A voz entra pela identidade (caminho, tamanho e data de modificação), não pelo conteúdo. Ler a voz a cada geração seria lento, e a voz já fica numa pasta cujo nome é o hash da música (<a class="arquivo" href="gh:README.md#L387">README.md#L387</a>). Mover ou regravar o arquivo invalida o cache.</p>
+      <p><b>Se o algoritmo mudar, suba o <code>CACHE_VERSION</code>.</b> Sem isso, as músicas já processadas continuam com os tempos do algoritmo antigo. Os arquivos antigos ficam no disco até a limpeza do cache (<a href="#armazenamento">Armazenamento e log</a>).</p>
+    </div>
+    <div class="ci-c">
+      <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>payload da chave · valores simulados</span></div>
+<pre class="json">{ <span class="jk">"v"</span>: <span class="jnum">{{fato:cache.versao}}</span>,
+  <span class="jk">"audio"</span>: [<span class="js">"/…/cache/9c1f…e07a/vocals.wav"</span>, <span class="jnum">41275392</span>, <span class="jnum">1762958401123456789</span>],
+  <span class="jk">"lyrics"</span>: [<span class="js">"Linha um da letra"</span>, <span class="js">"Linha dois da letra"</span>],
+  <span class="jk">"language"</span>: <span class="jn">null</span>,
+  <span class="jk">"anchors"</span>: [[<span class="jnum">0</span>, <span class="jnum">20.0</span>]],
+  <span class="jk">"ends"</span>: [] }</pre>
+        <figcaption>Formato de <a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L39-L49">timed._cache_key</a>. O caminho, o tamanho, a data e a letra são simulados. O resultado vai para <code>cache/&lt;sha256&gt;/timings_&lt;chave&gt;.json</code>.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <h3 class="sub-h">O passo a passo de <code>get_timed_lyrics</code></h3>
+  <ol class="ciclo">
+    <li><span class="num" aria-hidden="true">1</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">cleaning_services</span>Limpa a letra e confere a entrada</h4><p><code>clean_lyrics</code> tira o lixo do Genius e as letras disfarçadas (<a href="#origem">O que entra</a>). Âncoras sem letra e letra que fica vazia depois da limpeza param a etapa.</p><a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L73-L77">timed.py#L73</a></div><div class="ciclo-s"><span class="chip erro">ValueError</span></div></li>
+    <li><span class="num" aria-hidden="true">2</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">key</span>Calcula a chave e procura o arquivo</h4><p>Se <code>timings_&lt;chave&gt;.json</code> existe, devolve o que está gravado, com o modo, o idioma e o aviso, e a etapa acaba.</p><a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L79-L82">timed.py#L79</a></div><div class="ciclo-s"><span class="chip ok">cache</span></div></li>
+    <li style="--c: var(--dv1)"><span class="num" aria-hidden="true">3</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">align_horizontal_left</span>Com letra: alinha</h4><p>Chama <code>align.align_lyrics</code>, e o modelo só é importado aqui. Grava o modo <code>alignment</code>. Com âncoras não há aviso, porque o usuário já conferiu o tempo das linhas. Sem elas, quem decide é <code>assess_quality</code> (<a href="#aviso">Aviso de qualidade</a>).</p><a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L84-L89">timed.py#L84</a></div><div class="ciclo-s"><span class="chip mono">alignment</span></div></li>
+    <li style="--c: var(--dv3)"><span class="num" aria-hidden="true">4</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">hearing</span>Sem letra: transcreve</h4><p>Chama <code>transcribe_lyrics</code>. Se nenhuma linha for reconhecida, é erro. Senão, mede a cobertura da voz ativa e grava o modo <code>transcription</code>, o idioma, a certeza da detecção e o aviso.</p><a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L90-L96">timed.py#L90</a></div><div class="ciclo-s"><span class="chip mono">transcription</span><span class="chip erro">ValueError</span></div></li>
+    <li><span class="num cheio" aria-hidden="true">5</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">save</span>Grava o resultado</h4><p>Só um resultado sem erro chega aqui. Uma falha em qualquer passo anterior não grava nada no cache.</p><a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L52-L55">timed._save</a></div><div class="ciclo-s"><span class="chip ok mono">TimedLyrics</span></div></li>
+  </ol>
+
+  <h3 class="sub-h">Sem letra <small>Whisper large-v3 e um agrupamento próprio</small></h3>
+  <ol class="lista-num blocos" style="--cols: 2">
+    <li><b>Idioma detectado em {{fato:transcricao.trechos_idioma}} trechos com voz</b><span>Quando o idioma não foi escolhido, a detecção usa vários trechos com voz. A detecção padrão, que só olha o começo do áudio, erra mais (<a class="arquivo" href="gh:onemoresong/lyrics/transcribe.py#L114-L118">transcribe.py#L114</a>).</span></li>
+    <li><b>Sem condicionar no texto anterior</b><span><code>condition_on_previous_text=False</code> e <code>hallucination_silence_threshold</code> reduziram as alucinações e deixaram a transcrição mais rápida nos testes (<a class="arquivo" href="gh:onemoresong/lyrics/transcribe.py#L30-L31">transcribe.py#L30</a>).</span></li>
+    <li><b>Frases inventadas são descartadas</b><span>Um segmento cujo texto inteiro está em <code>_HALLUCINATIONS</code> (como <code>thanks for watching</code>) é descartado.</span></li>
+    <li><b>Linhas agrupadas pelo projeto</b><span>Uma pausa de {{fato:transcricao.pausa_forte_s}} s ou um fim de frase sempre quebra a linha. Uma pausa de {{fato:transcricao.pausa_fraca_s}} s ou uma palavra com maiúscula (exceto <code>I</code>, <code>I'm</code> e parecidos) também quebram. Um trecho quebrado sem pausa longa nem fim de frase, que começa sem maiúscula, se junta à linha anterior se a soma tiver até {{fato:transcricao.linha_max}} caracteres. Linhas longas são cortadas no melhor ponto. O <code>regroup</code> do stable-ts foi recusado porque cortava versos ao meio (<a class="arquivo" href="gh:docs/decisoes.md#L146-L150">decisoes.md#L146</a>).</span></li>
+  </ol>
+
+  <h3 class="sub-h">Com letra <small>MMS, CTC e um Viterbi próprio</small></h3>
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo">Emissões</span>
+      <h3>O modelo ouve a voz em blocos</h3>
+      <p>O MMS_FA é carregado com o curinga <code>*</code> (<code>with_star=True</code>). Ele recebe a voz em mono e devolve, a cada {{fato:align.quadro_ms}} ms, a probabilidade de cada letra de <code>a–z</code>, do apóstrofo e do branco. A voz é processada em blocos de {{fato:align.bloco_s}} s, com {{fato:align.contexto_s}} s de contexto de cada lado.</p>
+      <p class="nao"><b>Não:</b> reconhece outro alfabeto. Uma palavra sem nenhuma letra alinhável fica com duração zero e confiança nula.</p>
+      <a class="arquivo" href="gh:onemoresong/lyrics/align.py#L176-L204">align.compute_emission</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo">Viterbi</span>
+      <h3><code>ctc_viterbi</code> em numpy</h3>
+      <p>Acha o caminho mais provável que soletra a letra inteira, em ordem, com um curinga entre as palavras para absorver o que não é letra. O <code>torchaudio.functional.forced_align</code> foi recusado porque, na versão usada, devolve caminhos piores quando há curinga (<a class="arquivo" href="gh:onemoresong/lyrics/align.py#L212-L217">align.py#L212</a>, <a class="arquivo" href="gh:docs/decisoes.md#L145">decisoes.md#L145</a>).</p>
+      <p class="nao"><b>Não:</b> troque de volta pelo <code>forced_align</code>. O teste <a class="arquivo" href="gh:tests/test_alignment.py#L112-L118">test_alignment.py#L112</a> guarda o caso em que ele falha, e outro teste compara o Viterbi com uma busca por força bruta.</p>
+      <a class="arquivo" href="gh:onemoresong/lyrics/align.py#L252-L284">align.align_window</a>
+    </article>
+    <article class="cartao" style="--c: var(--warning)">
+      <span class="rotulo">Plano B</span>
+      <h3><code>_distribute</code> divide a janela</h3>
+      <p>Quando a janela tem menos quadros do que o CTC precisa, ou nenhuma palavra alinhável, as palavras dividem a janela em partes iguais, com confiança 0. Sem âncoras, isso derruba a mediana e acende o <a class="termo" href="#termo-aviso-de-qualidade">aviso de qualidade</a>.</p>
+      <p class="nao"><b>Não:</b> avisa por conta própria. Os únicos sinais são a confiança zero no arquivo de tempos e o aviso na tela.</p>
+      <a class="arquivo" href="gh:onemoresong/lyrics/align.py#L287-L317">align._distribute</a>
+    </article>
+  </div>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>As marcações viram janelas</h3>
+      <p>Na <a class="termo" href="#termo-sincronizacao-assistida">sincronização assistida</a>, cada âncora abre uma janela {{fato:align.margem_s}} s antes da marca, porque a marcação do usuário costuma vir atrasada. A janela vai até a próxima âncora. Um fim de linha marcado fecha a janela ali, sem margem, porque a tecla é solta depois do fim real da voz. As linhas seguintes sem marca ficam com o resto da janela. As linhas antes da primeira âncora ficam numa janela que vai do zero até ela. Sem âncoras, a música inteira é uma janela só (<a class="arquivo" href="gh:onemoresong/lyrics/align.py#L58-L102">align.build_windows</a>).</p>
+      <p>Por causa da margem, as janelas se sobrepõem. Depois de alinhar todas, <code>_make_monotonic</code> garante que nenhuma palavra comece antes do fim da anterior.</p>
+    </div>
+    <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>tests/test_alignment.py · build_windows</span></div>
+<pre class="json">build_windows(<span class="jnum">4</span>, {<span class="jnum">0</span>: <span class="jnum">10.0</span>, <span class="jnum">2</span>: <span class="jnum">50.0</span>}, <span class="jnum">100.0</span>, margin=<span class="jnum">0.5</span>, ends={<span class="jnum">0</span>: <span class="jnum">15.0</span>})
+<span class="jp">==</span> [Window(<span class="jnum">0</span>, <span class="jnum">1</span>, <span class="jnum">9.5</span>, <span class="jnum">15.0</span>), Window(<span class="jnum">1</span>, <span class="jnum">2</span>, <span class="jnum">15.0</span>, <span class="jnum">50.0</span>), Window(<span class="jnum">2</span>, <span class="jnum">4</span>, <span class="jnum">49.5</span>, <span class="jnum">100.0</span>)]</pre>
+      <figcaption>Asserção literal de <a class="arquivo" href="gh:tests/test_alignment.py#L178-L182">test_alignment.py#L180</a>. São quatro linhas, com âncoras nas linhas 1 e 3 (índices 0 e 2) e fim marcado na linha 1. Cada janela é (primeira linha, linha depois da última, início em s, fim em s).</figcaption>
+    </figure>
+  </div>
+
+  <h3 class="sub-h">A voz ativa corrige o que o modelo chutou <small>só com letra colada</small></h3>
+  <p class="sub-p">O MMS foi treinado com fala lida e não reconhece vogais sustentadas. Nesses casos, a palavra fica com confiança perto de zero, e o Viterbi a empurra para o fim da janela (<a class="arquivo" href="gh:docs/decisoes.md#L181">decisoes.md#L181</a>). O volume da voz, quadro a quadro, mostra onde ela realmente está.</p>
+  <table class="tabela">
+    <thead><tr><th scope="col">Peça</th><th scope="col">Quando age</th><th scope="col">Efeito nos tempos</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>VoiceActivity</code><small>align.py#L122-L163</small></th><td data-r="Quando age">Sempre. Um quadro conta como voz quando o volume dele fica a até {{fato:voz.db_abaixo_pico}} dB abaixo do pico (o percentil 95). Buracos menores que {{fato:align.buraco_s}} s, como uma respiração ou uma consoante, também contam como voz.</td><td data-r="Efeito nos tempos">Nenhum efeito direto. Serve de referência para as duas correções seguintes.</td></tr>
+      <tr><th scope="row"><code>_reattach_stray_words</code><small>align.py#L335-L367</small></th><td data-r="Quando age">A linha está partida por um silêncio de {{fato:align.silencio_s}} s ou mais, e os pedaços fora do principal têm confiança média menor que {{fato:align.score_baixo}}. Com âncora, o pedaço principal é o primeiro. Sem âncora, é o de mais palavras. Mas, se esse pedaço tem média menor que {{fato:align.score_baixo}} e outro chega a {{fato:align.score_troca}}, o principal passa a ser o outro.</td><td data-r="Efeito nos tempos">A linha inteira é alinhada de novo, só dentro do trecho de voz do pedaço principal. Se os pedaços isolados foram reconhecidos, a pausa é real e nada muda.</td></tr>
+      <tr><th scope="row"><code>_follow_held_notes</code><small>align.py#L370-L386</small></th><td data-r="Quando age">Em toda linha. Com fim marcado, o alvo é a marca. Sem fim marcado, o alvo é onde a voz para, até {{fato:align.nota_max_s}} s depois do fim dado pelo modelo. Quedas menores que {{fato:align.queda_s}} s não contam como parada.</td><td data-r="Efeito nos tempos">A última palavra se estende até o alvo, nunca além do início da linha seguinte, e nunca encolhe. Sem isso, o <a class="termo" href="#termo-preenchimento">preenchimento</a> acabaria antes da voz.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="armadilha"><span class="rotulo"><span class="material-symbols-rounded cheio" aria-hidden="true">report</span>A armadilha já paga</span>
+    <p>Em "Man You're Wrong" (Demob Happy), o "yeah" da linha "Oh yeah", cantado em {{fato:incidente.yeah_cantado}}, foi parar em {{fato:incidente.yeah_errado}}, colado na linha seguinte, depois de {{fato:incidente.silencio_s}} s de silêncio total na voz. As marcações não ajudavam, porque a janela ia até a próxima marca e incluía o silêncio (<a class="arquivo" href="gh:docs/decisoes.md#L179-L183">decisoes.md#L179</a>).</p>
+    <p>Daí vieram a voz ativa e as duas correções da tabela. Com elas, o mesmo "yeah" passou para {{fato:incidente.yeah_corrigido}} (<a class="arquivo" href="gh:docs/decisoes.md#L197-L201">decisoes.md#L197</a>). Os testes em <a class="arquivo" href="gh:tests/test_alignment.py#L232-L264">test_alignment.py#L232</a> verificam três casos: a palavra solta volta para a linha, a pausa real continua e a nota longa se estende.</p>
+  </div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que a etapa 2 não faz</h3>
+    <ul>
+      <li><b>Usar o idioma no alinhamento</b><span><code>align_lyrics</code> não recebe o idioma. Com letra colada, o idioma escolhido só entra na chave do cache e no resultado.</span></li>
+      <li><b>Corrigir canto contínuo com linhas idênticas</b><span>Nesses trechos o volume não separa as linhas. Só as marcações ajudam (<a class="arquivo" href="gh:docs/decisoes.md#L201">decisoes.md#L201</a>).</span></li>
+      <li><b>Avisar quando há âncoras</b><span>Com marcações, <code>warning</code> fica nulo de propósito. As regras do aviso estão em <a href="#aviso">Aviso de qualidade</a>.</span></li>
+      <li><b>Gravar o resultado de uma tentativa que falhou</b><span>O arquivo de tempos só é escrito no último passo.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="secao shell" id="legenda" aria-labelledby="h-legenda">
+  <div class="sec-h">
+    <p class="kick">Legenda</p>
+    <h2 id="h-legenda">A legenda é geometria e aritmética de tempo, com a largura medida do jeito que o libass mede</h2>
+    <p>A etapa 3 não usa modelo de IA e nunca é pulada: ela é rápida e depende de todas as opções escolhidas. <code>build_ass</code> junta os módulos de <code>ass/</code> num arquivo ASS escrito pelo pysubs2. Na etapa 4, o FFmpeg desenha esse arquivo com o libass. As cenas (a marca, o título e a tela final) também são eventos desta legenda, e não filtros do vídeo. A única falha prevista é uma lista de linhas vazia, que gera <code>Não há letra para gerar a legenda.</code> A função de entrada está em <a class="arquivo" href="gh:onemoresong/ass/build.py#L35-L161">ass/build.py</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:pipeline.fatia_legenda}}</b>da barra</span>
+    <span><b>{{fato:legenda.largura_max}}</b>da largura do vídeo é o máximo de uma linha antes de ser reduzida</span>
+    <span><b>{{fato:legenda.medida_dif}}</b>de diferença entre a medida do programa e a do libass</span>
+    <span><b>{{fato:fontes.legenda}}</b>fontes entregues ao libass pela pasta <code>assets/fonts</code></span>
+  </div>
+  <p class="fonte">Do código: <code>MAX_WIDTH_RATIO</code> está em <a class="arquivo" href="gh:onemoresong/ass/layout.py#L12">layout.py#L12</a>. A diferença de medida está no comentário de <a class="arquivo" href="gh:onemoresong/ass/measure.py#L26-L40">measure.py#L26</a> e foi validada pelo autor desenhando com o libass.</p>
+
+  <h3 class="sub-h"><code>build_ass</code>, na ordem</h3>
+  <ol class="lista-num cheia" style="--cols: 2">
+    <li><b>Recusa lista vazia</b><span>Levanta <code>ValueError</code> antes de qualquer cálculo (#L42).</span></li>
+    <li><b>Converte as medidas</b><span>Fonte, contorno, espaçamento, brilho e sombra do usuário valem para a altura de referência e são escalados para a resolução escolhida (#L44-L53).</span></li>
+    <li><b>Cabeçalho</b><span>Define <code>WrapStyle 2</code>, para o libass nunca quebrar uma linha sozinho, e <code>ScaledBorderAndShadow yes</code> (#L55-L61).</span></li>
+    <li><b>Estilos</b><span><code>Karaoke</code> usa a cor de destaque na parte cantada e a cor do texto na parte que falta. Sempre existem também <code>Countdown</code>, <code>Title</code> e <code>Artist</code>. <code>Pop</code> e <code>Box</code> só existem quando as opções pedem (#L62-L91).</span></li>
+    <li><b>Abertura e posição das linhas</b><span><code>plan_title</code> calcula o deslocamento, e todas as linhas andam junto. <code>layout_events</code> decide quando cada linha aparece e em que <a class="termo" href="#termo-slot">slot</a> (#L98-L102). As contas estão em <a href="#linha-do-tempo">Linha do tempo</a>.</span></li>
+    <li><b>Um evento por linha</b><span>Cada linha recebe a redução para caber, o <code>\fad</code>, o escurecimento da próxima linha e o texto com <code>\kf</code>. No modo <code>jump</code>, há eventos por palavra. Com <code>word_pop</code>, entra a palavra que cresce (#L103-L123).</span></li>
+    <li><b>Faixa atrás da letra</b><span>Um desenho por trecho contínuo de letra (#L125-L126).</span></li>
+    <li><b>Contagem</b><span>A <a class="termo" href="#termo-contagem">contagem</a> antes dos trechos cantados (#L128).</span></li>
+    <li><b>Tela final e contadores de pausa</b><span>Roda <code>plan_outro</code>. Com <code>pause_counter</code> ligado, entram <code>INTRODUÇÃO</code>, <code>INSTRUMENTAL</code> e <code>FIM DA LETRA</code> (#L129-L138).</span></li>
+    <li><b>Marca e marca d'água</b><span>A marca aparece no centro e depois vira a <a class="termo" href="#termo-marca-dagua">marca d'água</a> no canto, até a tela final ou até o fim do vídeo (#L140-L150).</span></li>
+    <li><b>Cartão de título e tela final</b><span>O cartão só entra com título ou artista. A tela final só entra com <code>outro</code> ligado (#L151-L156).</span></li>
+    <li><b>Grava</b><span>Escreve <code>output/&lt;nome&gt; - karaoke.ass</code>, na mesma pasta onde o vídeo vai ficar (#L158-L161).</span></li>
+  </ol>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>O <code>\kf</code> é arredondado de forma acumulada</h3>
+      <p>Cada palavra é preenchida do início dela até o início da seguinte. A última vai até o próprio fim. Os instantes são contados a partir do começo da linha e arredondados para centésimos, que é a unidade do ASS. As durações saem da diferença entre esses instantes. Assim, a soma bate exatamente com o fim da linha, sem acumular erro. A pausa antes de uma palavra entra no preenchimento da palavra anterior (<a class="arquivo" href="gh:docs/decisoes.md#L213">decisoes.md#L213</a>).</p>
+      <p>O primeiro <code>\k</code>, sem <code>f</code>, é a espera sem pintar entre a linha aparecer e a primeira palavra. O modo <code>word</code> troca <code>\kf</code> por <code>\k</code>, e a palavra acende de uma vez.</p>
+    </div>
+    <div class="ci-c">
+      <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>evento real · tests/test_subtitles.py</span></div>
+<pre>{\an5\pos(960,615)}{\k300}{\kf10}My {\kf290}mind {\kf50}doth {\kf132}protest</pre>
+        <figcaption>A quarta linha do teste, "My mind doth protest", na resolução e na fonte padrão, no slot de baixo. O teste <a class="arquivo" href="gh:tests/test_subtitles.py#L80-L87">test_subtitles.py#L80</a> confere as durações. O prefixo com <code>\pos</code> vem de <a class="arquivo" href="gh:onemoresong/ass/build.py#L117">build.py#L117</a>.</figcaption>
+      </figure>
+      <dl class="campos">
+        <div><dt>\an5\pos(…)</dt><dd>Centro da linha no slot de baixo, calculado por <code>slot_positions</code>.</dd></div>
+        <div><dt>\k300</dt><dd>A linha aparece antes de ser cantada e espera, sem pintar, até "My".</dd></div>
+        <div><dt>\kf290 mind</dt><dd>"mind" é pintada até "doth" começar, então a pausa do meio entra nela.</dd></div>
+        <div><dt>\kf132 protest</dt><dd>A última palavra vai até o próprio fim, e a soma de tudo dá o fim da linha.</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>A largura é medida como o libass mede</h3>
+      <p>No ASS, o tamanho da fonte é a altura da linha, não o "em". O libass escala a fonte para que <code>usWinAscent + usWinDescent</code>, da tabela OS/2, dê o tamanho pedido. O Pillow mede pelo em. Por isso <code>text_width</code> converte pela mesma métrica do libass e soma o <code>\fsp</code> de cada caractere (<a class="arquivo" href="gh:onemoresong/ass/measure.py#L26-L49">measure.py#L26</a>).</p>
+      <p>Com essa medida, uma linha larga é reduzida com <code>\fscx</code>/<code>\fscy</code> só o necessário. A palavra que cresce e a bolinha da contagem caem exatamente sobre a palavra de baixo.</p>
+    </div>
+    <ol class="lista-num blocos">
+      <li><b>Escape do texto do usuário</b><span><code>escape</code> troca <code>{</code> e <code>}</code> por parênteses e põe um espaço invisível (U+200B) depois de cada barra invertida. Assim, um <code>\N</code> ou <code>\h</code> digitado aparece como texto e não vira comando (<a class="arquivo" href="gh:onemoresong/ass/measure.py#L14-L17">measure.py#L14</a>).</span></li>
+      <li><b>A palavra que cresce é um evento próprio</b><span>Um <code>\t</code> dentro da linha afetaria as palavras seguintes e moveria o texto. Por isso, cada palavra que cresce é desenhada por cima, na posição medida (<a class="arquivo" href="gh:docs/decisoes.md#L255">decisoes.md#L255</a>). O modo <code>jump</code> faz o mesmo e substituiu o contorno que acende (<code>\ko</code>), que ficava pouco visível (<a class="arquivo" href="gh:docs/decisoes.md#L287">decisoes.md#L287</a>).</span></li>
+      <li><b>Cenas na legenda, não no FFmpeg</b><span>Sobrepor o logo com o filtro <code>overlay</code> foi recusado. As animações ficariam divididas entre o filtro e a legenda, e a prévia teria de imitar as duas (<a class="arquivo" href="gh:docs/decisoes.md#L280">decisoes.md#L280</a>).</span></li>
+      <li><b>Desenhos só com coordenadas não negativas</b><span>O libass alinha um desenho a partir da origem. Um ponto negativo desloca o desenho inteiro em relação ao <code>\pos</code> (<a class="arquivo" href="gh:docs/decisoes.md#L279">decisoes.md#L279</a>).</span></li>
+    </ol>
+  </div>
+
+  <table class="tabela">
+    <thead><tr><th scope="col"><a class="termo" href="#termo-camada">Camada</a></th><th scope="col">O que vai nela</th><th scope="col">Efeito</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>LAYER_BOX</code></th><td data-r="O que vai nela">A faixa semitransparente atrás das linhas, o trilho dos contadores de pausa e os fundos da contagem.</td><td data-r="Efeito">Fica atrás de tudo, então a letra nunca é coberta pela faixa.</td></tr>
+      <tr><th scope="row"><code>LAYER_TEXT</code></th><td data-r="O que vai nela">A letra com <code>\kf</code>, a contagem, os contadores e o cartão de título.</td><td data-r="Efeito">É a camada principal.</td></tr>
+      <tr><th scope="row"><code>LAYER_POP</code></th><td data-r="O que vai nela">A palavra que cresce, o pulo do modo <code>jump</code> e a bolinha da contagem.</td><td data-r="Efeito">É desenhada por cima da linha, na mesma posição.</td></tr>
+      <tr><th scope="row"><code>LAYER_SCENE</code> e as de cima</th><td data-r="O que vai nela">A marca e o escurecimento do fim da tela final, que é o último.</td><td data-r="Efeito">Ficam por cima da letra, da faixa e das palavras que crescem.</td></tr>
+    </tbody>
+  </table>
+  <p class="fonte">As camadas estão em <a class="arquivo" href="gh:onemoresong/ass/styles.py#L23-L24">styles.py#L23</a>. A de número maior é desenhada por cima.</p>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que a legenda não faz</h3>
+    <ul>
+      <li><b>Quebrar uma linha em duas</b><span>Uma linha larga é reduzida, nunca quebrada. Cada linha da letra é uma linha na tela.</span></li>
+      <li><b>Decidir o tempo das palavras</b><span>Os tempos chegam prontos da etapa 2. Aqui, tudo só é deslocado pelo silêncio da abertura.</span></li>
+      <li><b>Desenhar o fundo e o visualizador</b><span>Os dois são filtros do FFmpeg, na etapa 4 (<a href="#video">Vídeo</a>).</span></li>
+      <li><b>Tirar a marca</b><span><code>brand=False</code> existe só para os testes que desenham apenas a letra. <code>pipeline.run</code> nunca o passa (<a href="#quem-define">Quem define</a>).</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="secao shell" id="video" aria-labelledby="h-video">
+  <div class="sec-h">
+    <p class="kick">Vídeo</p>
+    <h2 id="h-video">Um único filter_complex monta o vídeo, e a placa NVIDIA é tentada antes da CPU</h2>
+    <p>A etapa 4 não desenha quadro a quadro em Python. <code>render.py</code> monta um comando FFmpeg com um só <code>-filter_complex</code>, e cada opção acrescenta ou tira um filtro. O fundo não tem fim (cor, gradiente, imagem ou vídeo em loop), então a duração vem do áudio. Ela é o instrumental mais o <a class="termo" href="#termo-silencio-acrescentado">silêncio acrescentado</a> na abertura e na tela final, e vai no parâmetro <code>-t</code>. O progresso vem do próprio FFmpeg, pelo <code>-progress</code>, e esta é a única fatia da barra que anda aos poucos. Os encoders são tentados em ordem. Se todos falham, o MP4 incompleto é apagado. A função de entrada é <a class="arquivo" href="gh:onemoresong/render.py#L225-L244">render.render_video</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b data-conta="#video .x-video-enc">{{fato:render.encoders}}</b>encoders, tentados em ordem</span>
+    <span><b>{{fato:render.fps}}</b>quadros por segundo</span>
+    <span><b>{{fato:render.audio_kbps}}</b>de áudio AAC</span>
+    <span><b>{{fato:pipeline.fatia_video}}</b>da barra, preenchida pelo <code>-progress</code></span>
+  </div>
+  <p class="fonte">Do código: <code>ENCODERS</code>, <code>FPS</code> e <code>AUDIO_BITRATE</code> em <a class="arquivo" href="gh:onemoresong/render.py#L20-L27">render.py#L20</a>.</p>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>O comando tem sempre a mesma forma</h3>
+      <p>A entrada 0 é o fundo, e a 1 é o instrumental. O grafo termina em <code>[v]</code>. O áudio sai de <code>[aout]</code> quando há filtro de áudio, ou direto da entrada 1 quando não há. <code>-y</code> sobrescreve um vídeo de mesmo nome.</p>
+      <p>Os argumentos de cada encoder vêm de <code>ENCODERS</code>. Os testes reduzem a lista a <code>libx264</code>, para que o resultado não dependa da placa.</p>
+    </div>
+    <div class="ci-c">
+      <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>render.build_command</span></div>
+<pre>ffmpeg -y -hide_banner -nostats -v error -progress pipe:1
+  &lt;entrada do fundo&gt; -i &lt;instrumental.wav&gt;
+  -filter_complex &lt;grafo&gt;
+  -map [v] -map [aout]
+  &lt;argumentos do encoder&gt; -pix_fmt yuv420p
+  -c:a aac -b:a {{fato:render.audio_kbps}}
+  -t &lt;instrumental + abertura + tela final&gt;
+  -movflags +faststart &lt;nome&gt; - karaoke.mp4</pre>
+        <figcaption>Formato de <a class="arquivo" href="gh:onemoresong/render.py#L192-L208">render.py#L192</a>. Os trechos entre os sinais de menor e maior dependem das opções.</figcaption>
+      </figure>
+      <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>render.ENCODERS</span></div>
+<pre><span class="x-video-enc">h264_nvenc  -c:v h264_nvenc -preset p5 -tune hq -rc vbr -cq 23 -b:v 0</span>
+<span class="x-video-enc">libx264     -c:v libx264 -preset medium -crf 20</span></pre>
+        <figcaption>Texto literal de <a class="arquivo" href="gh:onemoresong/render.py#L23-L27">render.py#L23</a>: a placa NVIDIA primeiro, a CPU como plano B.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <h3 class="sub-h">Cada opção vira um filtro</h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Opção</th><th scope="col">Filtro ou entrada</th><th scope="col">Efeito no vídeo</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Fundo, entrada 0</th></tr>
+      <tr><th scope="row"><code>background_type</code> <code>solid</code></th><td data-r="Filtro ou entrada"><code>color</code> do lavfi.</td><td data-r="Efeito no vídeo">Cor lisa.</td></tr>
+      <tr><th scope="row"><code>gradient</code></th><td data-r="Filtro ou entrada"><code>gradients</code> do lavfi, com o tipo e a velocidade escolhidos.</td><td data-r="Efeito no vídeo">Gradiente animado. Exige um FFmpeg recente, com o filtro <code>gradients</code> e o parâmetro <code>type</code>.</td></tr>
+      <tr><th scope="row"><code>image</code></th><td data-r="Filtro ou entrada"><code>-loop 1</code>, depois <code>scale</code> e <code>crop</code>. Com <code>background_motion</code>, entra o <code>zoompan</code> numa cópia maior que o vídeo.</td><td data-r="Efeito no vídeo">Imagem preenchendo o quadro. O zoom trabalha numa imagem maior porque, na resolução final, o arredondamento do <code>zoompan</code> faz a imagem tremer (<a class="arquivo" href="gh:docs/decisoes.md#L259">decisoes.md#L259</a>).</td></tr>
+      <tr><th scope="row"><code>video</code></th><td data-r="Filtro ou entrada"><code>-stream_loop -1</code>, <code>fps</code>, <code>scale</code> e <code>crop</code>.</td><td data-r="Efeito no vídeo">Vídeo em loop, sem zoom.</td></tr>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Efeitos do fundo, nesta ordem</th></tr>
+      <tr><th scope="row"><code>background_blur</code></th><td data-r="Filtro ou entrada"><code>gblur</code>, com o raio escalado pela resolução.</td><td data-r="Efeito no vídeo">Desfoque igual em qualquer resolução.</td></tr>
+      <tr><th scope="row"><code>background_dim</code></th><td data-r="Filtro ou entrada"><code>drawbox</code> preto translúcido.</td><td data-r="Efeito no vídeo">Escurece o fundo.</td></tr>
+      <tr><th scope="row"><code>vignette</code>, <code>grain</code></th><td data-r="Filtro ou entrada"><code>vignette</code> e <code>noise</code>.</td><td data-r="Efeito no vídeo">Bordas escuras e grão animado. A cadeia sempre termina em <code>format=yuv420p</code>.</td></tr>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Visualizador</th></tr>
+      <tr><th scope="row"><code>visualizer</code> <code>waves</code></th><td data-r="Filtro ou entrada"><code>showwaves</code> sobre uma cópia do áudio (<code>asplit</code>).</td><td data-r="Efeito no vídeo">Onda que reage ao instrumental.</td></tr>
+      <tr><th scope="row"><code>bars</code></th><td data-r="Filtro ou entrada"><code>showcqt</code> transformado numa máscara de {{fato:render.barras}} colunas, espelhada e pintada na cor escolhida.</td><td data-r="Efeito no vídeo">Barras com os graves no meio. O <code>showfreqs</code> foi recusado porque as barras ficavam quase paradas e concentradas à esquerda (<a class="arquivo" href="gh:docs/decisoes.md#L260">decisoes.md#L260</a>).</td></tr>
+      <tr><th scope="row"><code>visualizer_position</code></th><td data-r="Filtro ou entrada">O visualizador é sempre montado como faixa horizontal. No alto, ganha um <code>vflip</code>. Nas laterais, um <code>transpose</code>.</td><td data-r="Efeito no vídeo">Em <code>auto</code>, fica embaixo, ou no alto quando a letra está embaixo.</td></tr>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Legenda e áudio</th></tr>
+      <tr><th scope="row">A legenda da etapa 3</th><td data-r="Filtro ou entrada"><code>ass=…:fontsdir=assets/fonts</code>, com o caminho escapado em dois níveis.</td><td data-r="Efeito no vídeo">As fontes vão junto, então o vídeo fica igual em qualquer computador, com ou sem a fonte instalada (<a class="arquivo" href="gh:onemoresong/fonts.py#L1-L2">fonts.py#L1</a>). O escape protege caminhos com <code>'</code>, <code>:</code>, colchetes e vírgula (<a class="arquivo" href="gh:onemoresong/render.py#L43-L50">render.py#L43</a>).</td></tr>
+      <tr><th scope="row">Silêncio da abertura</th><td data-r="Filtro ou entrada"><code>adelay</code> no instrumental.</td><td data-r="Efeito no vídeo">A música começa depois da marca e do título. A legenda já vem deslocada (<a href="#linha-do-tempo">Linha do tempo</a>).</td></tr>
+      <tr><th scope="row">Silêncio da tela final</th><td data-r="Filtro ou entrada"><code>apad</code> no instrumental.</td><td data-r="Efeito no vídeo">O vídeo continua depois da música até a tela final acabar.</td></tr>
+    </tbody>
+  </table>
+  <p class="fonte">Os filtros estão em <a class="arquivo" href="gh:onemoresong/render.py#L55-L189">render.py#L55</a>.</p>
+
+  <h3 class="sub-h"><code>render_video</code>, do primeiro encoder ao último</h3>
+  <ol class="ciclo">
+    <li><span class="num" aria-hidden="true">1</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">timer</span>Calcula a duração</h4><p>Mede o instrumental com o <code>ffprobe</code> e soma o silêncio da abertura e o da tela final.</p><a class="arquivo" href="gh:onemoresong/render.py#L229-L231">render.py#L229</a></div></li>
+    <li><span class="num" aria-hidden="true">2</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>Roda o FFmpeg e lê o progresso</h4><p>Lê a saída linha a linha. <code>out_time_us</code> dividido pela duração dá a fração da fatia, com limite no fim. O stderr vai para um arquivo temporário, do qual são guardados os últimos {{fato:render.log_chars}} caracteres.</p><a class="arquivo" href="gh:onemoresong/render.py#L211-L222">render._run</a></div></li>
+    <li><span class="num" aria-hidden="true">3</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">swap_horiz</span>Falhou? Próximo encoder</h4><p>Se o código de saída não for zero, guarda <code>[nome] &lt;fim do log&gt;</code> e tenta o próximo encoder da lista. Uma falha só do NVENC não aparece para o usuário.</p><a class="arquivo" href="gh:tests/test_render.py#L89-L96">test_render.py#L89</a></div><div class="ciclo-s"><span class="chip aviso mono">libx264</span></div></li>
+    <li><span class="num cheio" aria-hidden="true">4</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">delete</span>Todos falharam</h4><p>Apaga o MP4 incompleto e levanta <code>RuntimeError</code> com o log de cada encoder. O <code>.ass</code> da etapa 3 continua em <code>output/</code>.</p><a class="arquivo" href="gh:tests/test_render.py#L97-L105">test_render.py#L97</a></div><div class="ciclo-s"><span class="chip ok mono">done</span><span class="chip erro mono">error</span></div></li>
+  </ol>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que o render não faz</h3>
+    <ul>
+      <li><b>Mexer na legenda</b><span>O <code>.ass</code> chega pronto da etapa 3. O FFmpeg só o desenha por cima do fundo.</span></li>
+      <li><b>Decidir quanto silêncio acrescentar</b><span>Os dois valores chegam prontos de <code>ass.audio_offset</code> e <code>ass.audio_padding</code>.</span></li>
+      <li><b>Deixar escolher o encoder pela tela</b><span>A ordem é fixa em <code>ENCODERS</code>, e nenhuma opção a muda.</span></li>
+      <li><b>Guardar versões</b><span>Gerar de novo a mesma música sobrescreve o MP4 e o ASS de mesmo nome.</span></li>
+    </ul>
+  </div>
+</section>

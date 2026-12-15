@@ -1,0 +1,1329 @@
+{
+ "sha": "4dbced8f06edf46f937dae05b3dabe3b3494c76f",
+ "fatos": {
+  "repo.arquivos": {
+   "valor": 132,
+   "origem": "git ls-tree -r --name-only 4dbced8 | wc -l"
+  },
+  "repo.lidos": {
+   "valor": 96,
+   "origem": "varredura: arquivos de código, teste, config e docs lidos inteiros"
+  },
+  "repo.fora": {
+   "valor": 36,
+   "origem": "binários, fontes .ttf/.woff2, SVG da marca, uv.lock e textos de licença das fontes"
+  },
+  "area.ass.arquivos": {
+   "valor": 11,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.ass.linhas": {
+   "valor": 1330,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.lyrics.arquivos": {
+   "valor": 7,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.lyrics.linhas": {
+   "valor": 864,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.audio.arquivos": {
+   "valor": 3,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.audio.linhas": {
+   "valor": 158,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.web.arquivos": {
+   "valor": 9,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.web.linhas": {
+   "valor": 737,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.publish.arquivos": {
+   "valor": 5,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.publish.linhas": {
+   "valor": 815,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.nucleo.arquivos": {
+   "valor": 10,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.nucleo.linhas": {
+   "valor": 928,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.js.arquivos": {
+   "valor": 13,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.js.linhas": {
+   "valor": 2401,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.css.arquivos": {
+   "valor": 4,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.css.linhas": {
+   "valor": 1147,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "area.tests.arquivos": {
+   "valor": 21,
+   "origem": "git ls-tree no SHA 4dbced8, por pasta"
+  },
+  "area.tests.linhas": {
+   "valor": 2908,
+   "origem": "git show <sha>:<arquivo> | wc -l, somado por pasta"
+  },
+  "testes.total": {
+   "valor": 343,
+   "origem": "uv run pytest --collect-only -qq (19 arquivos)"
+  },
+  "testes.arquivos": {
+   "valor": 19,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "api.rotas": {
+   "valor": 17,
+   "origem": "decorators @r.get/@r.post em onemoresong/web/routes/*.py"
+  },
+  "api.rotas_gerar": {
+   "valor": 8,
+   "origem": "onemoresong/web/routes/generate.py:27-105"
+  },
+  "api.rotas_publicar": {
+   "valor": 7,
+   "origem": "onemoresong/web/routes/publish.py:93-151"
+  },
+  "api.rotas_armazenamento": {
+   "valor": 2,
+   "origem": "onemoresong/web/routes/storage.py:16-20"
+  },
+  "api.host": {
+   "valor": "127.0.0.1",
+   "origem": "server.py"
+  },
+  "cfg.opcoes": {
+   "valor": 48,
+   "origem": "len(dataclasses.fields(KaraokeOptions)), onemoresong/config.py"
+  },
+  "cfg.variaveis": {
+   "valor": 3,
+   "origem": "os.environ em onemoresong/paths.py:25 e server.py:30-32"
+  },
+  "cfg.porta": {
+   "valor": 7860,
+   "origem": "server.py:30"
+  },
+  "cfg.fonte_padrao": {
+   "valor": 100,
+   "origem": "onemoresong/config.py:16 FONT_SIZE_DEFAULT"
+  },
+  "cfg.fonte_min": {
+   "valor": 40,
+   "origem": "onemoresong/config.py:14"
+  },
+  "cfg.fonte_max": {
+   "valor": 150,
+   "origem": "onemoresong/config.py:15"
+  },
+  "pipeline.etapas": {
+   "valor": 4,
+   "origem": "onemoresong/pipeline.py:22-27 STAGES"
+  },
+  "pipeline.fatia_separacao": {
+   "valor": "55%",
+   "origem": "onemoresong/pipeline.py:23"
+  },
+  "pipeline.fatia_letra": {
+   "valor": "20%",
+   "origem": "onemoresong/pipeline.py:24"
+  },
+  "pipeline.fatia_legenda": {
+   "valor": "3%",
+   "origem": "onemoresong/pipeline.py:25"
+  },
+  "pipeline.fatia_video": {
+   "valor": "22%",
+   "origem": "onemoresong/pipeline.py:26"
+  },
+  "render.encoders": {
+   "valor": 2,
+   "origem": "onemoresong/render.py:24-27 ENCODERS"
+  },
+  "render.fps": {
+   "valor": 30,
+   "origem": "onemoresong/render.py:20"
+  },
+  "render.audio_kbps": {
+   "valor": "192k",
+   "origem": "onemoresong/render.py:21"
+  },
+  "render.barras": {
+   "valor": 64,
+   "origem": "onemoresong/render.py:36 BARS"
+  },
+  "fontes.legenda": {
+   "valor": 8,
+   "origem": "len(onemoresong.fonts.FONTS)"
+  },
+  "cache.versao": {
+   "valor": 4,
+   "origem": "onemoresong/lyrics/timed.py:19 CACHE_VERSION"
+  },
+  "cache.chave_hex": {
+   "valor": 16,
+   "origem": "onemoresong/lyrics/timed.py:49"
+  },
+  "qualidade.sinais": {
+   "valor": 4,
+   "origem": "onemoresong/lyrics/quality.py:14-17"
+  },
+  "qualidade.ctc_mediana": {
+   "valor": 0.15,
+   "origem": "onemoresong/lyrics/quality.py:14"
+  },
+  "qualidade.whisper_mediana": {
+   "valor": 0.5,
+   "origem": "onemoresong/lyrics/quality.py:15"
+  },
+  "qualidade.idioma": {
+   "valor": 0.6,
+   "origem": "onemoresong/lyrics/quality.py:16"
+  },
+  "qualidade.cobertura": {
+   "valor": 0.4,
+   "origem": "onemoresong/lyrics/quality.py:17"
+  },
+  "voz.db_abaixo_pico": {
+   "valor": 25,
+   "origem": "onemoresong/audio/activity.py:11"
+  },
+  "align.quadro_ms": {
+   "valor": 20,
+   "origem": "onemoresong/lyrics/align.py:21-23"
+  },
+  "align.nota_max_s": {
+   "valor": 3.0,
+   "origem": "onemoresong/lyrics/align.py:33"
+  },
+  "align.score_baixo": {
+   "valor": 0.1,
+   "origem": "onemoresong/lyrics/align.py:32"
+  },
+  "transcricao.linha_max": {
+   "valor": 42,
+   "origem": "onemoresong/lyrics/transcribe.py:17"
+  },
+  "tempo.marca_s": {
+   "valor": 2.5,
+   "origem": "onemoresong/ass/timeline.py:16 BRAND_SECONDS"
+  },
+  "tempo.contagem_pausa_s": {
+   "valor": 5.0,
+   "origem": "onemoresong/ass/timeline.py:18 COUNTDOWN_MIN_GAP"
+  },
+  "tempo.titulo_min_s": {
+   "valor": 3.0,
+   "origem": "onemoresong/ass/timeline.py:22"
+  },
+  "tempo.titulo_mostra_s": {
+   "valor": 4.0,
+   "origem": "onemoresong/ass/timeline.py:23"
+  },
+  "tempo.titulo_max_s": {
+   "valor": 6.0,
+   "origem": "onemoresong/ass/timeline.py:24"
+  },
+  "tempo.final_min_s": {
+   "valor": 6.0,
+   "origem": "onemoresong/ass/timeline.py:29 OUTRO_SHOW"
+  },
+  "tempo.final_max_s": {
+   "valor": 10.0,
+   "origem": "onemoresong/ass/timeline.py:30 OUTRO_MAX"
+  },
+  "tempo.pausa_contador_s": {
+   "valor": 10.0,
+   "origem": "onemoresong/ass/pauses.py:17 PAUSE_MIN"
+  },
+  "tempo.linha_antes_s": {
+   "valor": 3.0,
+   "origem": "onemoresong/ass/layout.py:14 LEAD_IN_MAX"
+  },
+  "tempo.linha_depois_s": {
+   "valor": 0.5,
+   "origem": "onemoresong/ass/layout.py:16 LINGER"
+  },
+  "stems.tolerancia_s": {
+   "valor": 0.5,
+   "origem": "onemoresong/audio/separation.py:85 MAX_DURATION_DIFF"
+  },
+  "sync.segurar_ms": {
+   "valor": 400,
+   "origem": "frontend/js/sync.js:38 HOLD_MS"
+  },
+  "sync.tremida_ms": {
+   "valor": 150,
+   "origem": "frontend/js/sync.js:39 MIN_GAP_MS"
+  },
+  "sync.passo_s": {
+   "valor": 0.05,
+   "origem": "frontend/js/sync.js:40 MIN_STEP"
+  },
+  "jobs.guardados": {
+   "valor": 50,
+   "origem": "onemoresong/web/jobs.py:14 KEEP_FINISHED"
+  },
+  "jobs.polling_ms": {
+   "valor": 700,
+   "origem": "frontend/js/job.js:52-67"
+  },
+  "log.mb": {
+   "valor": 2,
+   "origem": "onemoresong/log.py:14"
+  },
+  "log.copias": {
+   "valor": 3,
+   "origem": "onemoresong/log.py:15"
+  },
+  "publicar.estilos": {
+   "valor": 4,
+   "origem": "onemoresong/publish/thumbnail.py (palco, capa, neon, faixa)"
+  },
+  "publicar.titulo_max": {
+   "valor": 100,
+   "origem": "onemoresong/publish/text.py:12"
+  },
+  "publicar.tags_max": {
+   "valor": 500,
+   "origem": "onemoresong/publish/text.py:13"
+  },
+  "publicar.thumb_mb": {
+   "valor": 2,
+   "origem": "onemoresong/publish/thumbnail.py:28"
+  },
+  "publicar.oauth_s": {
+   "valor": 180,
+   "origem": "onemoresong/publish/youtube.py:26"
+  },
+  "modelos.gb": {
+   "valor": 4.7,
+   "origem": "README.md, seção de instalação (doc do projeto)"
+  },
+  "stack.pacotes": {
+   "valor": 131,
+   "origem": "entradas [[package]] em uv.lock"
+  },
+  "stack.python": {
+   "valor": "3.11",
+   "origem": "pyproject.toml requires-python ==3.11.*"
+  },
+  "stack.torch": {
+   "valor": "2.11.0+cu128",
+   "origem": "uv.lock"
+  },
+  "stack.fastapi": {
+   "valor": "0.162.5",
+   "origem": "uv.lock"
+  },
+  "stack.uvicorn": {
+   "valor": "0.54.0",
+   "origem": "uv.lock"
+  },
+  "stack.audio_separator": {
+   "valor": "0.48.0",
+   "origem": "uv.lock"
+  },
+  "stack.faster_whisper": {
+   "valor": "1.2.1",
+   "origem": "uv.lock"
+  },
+  "stack.stable_ts": {
+   "valor": "2.19.1",
+   "origem": "uv.lock"
+  },
+  "stack.ctranslate2": {
+   "valor": "4.8.5",
+   "origem": "uv.lock"
+  },
+  "stack.pysubs2": {
+   "valor": "1.8.1",
+   "origem": "uv.lock"
+  },
+  "stack.pillow": {
+   "valor": "12.3.0",
+   "origem": "uv.lock"
+  },
+  "stack.numpy": {
+   "valor": "2.4.6",
+   "origem": "uv.lock"
+  },
+  "stack.onnxruntime_gpu": {
+   "valor": "1.31.1",
+   "origem": "uv.lock"
+  },
+  "stack.google_api": {
+   "valor": "2.202.0",
+   "origem": "uv.lock"
+  },
+  "stack.ffmpeg_testado": {
+   "valor": "7.1 e 9.0",
+   "origem": "CLAUDE.md e README.md"
+  },
+  "repo.subpacotes": {
+   "valor": 5,
+   "origem": "onemoresong/{ass,audio,lyrics,publish,web}/__init__.py"
+  },
+  "casos.total": {
+   "valor": 9,
+   "origem": "docs/paginas/.fonte/casos.json"
+  },
+  "stack.versao": {
+   "valor": "0.1.0",
+   "origem": "pyproject.toml:3"
+  },
+  "upload.ext_audio": {
+   "valor": 7,
+   "origem": "onemoresong/web/uploads.py:17"
+  },
+  "upload.ext_imagem": {
+   "valor": 5,
+   "origem": "onemoresong/web/uploads.py:18"
+  },
+  "upload.ext_video": {
+   "valor": 5,
+   "origem": "onemoresong/web/uploads.py:19"
+  },
+  "upload.bloco_mb": {
+   "valor": 1,
+   "origem": "onemoresong/web/uploads.py:67 (1 << 20)"
+  },
+  "sync.soltura_s": {
+   "valor": 8,
+   "origem": "frontend/js/sync.js:324"
+  },
+  "sync.pulo_s": {
+   "valor": 3,
+   "origem": "frontend/js/sync.js:333-334"
+  },
+  "sync.ajuste_s": {
+   "valor": 0.1,
+   "origem": "frontend/js/sync.js:348-350 e events.js:48"
+  },
+  "sync.velocidade_lenta": {
+   "valor": 0.75,
+   "origem": "frontend/js/sync.js:99"
+  },
+  "sync.recuo_s": {
+   "valor": 2,
+   "origem": "frontend/js/sync.js:290"
+  },
+  "sync.preroll_n": {
+   "valor": 3,
+   "origem": "frontend/js/sync.js:297"
+  },
+  "sync.letra_espera_ms": {
+   "valor": 400,
+   "origem": "frontend/js/events.js:165"
+  },
+  "cfg.cores": {
+   "valor": 9,
+   "origem": "onemoresong/config.py:140-141"
+  },
+  "cfg.faixas": {
+   "valor": 9,
+   "origem": "onemoresong/config.py:145-153"
+  },
+  "cfg.listas": {
+   "valor": 12,
+   "origem": "onemoresong/config.py:155-163"
+  },
+  "cfg.ligadesliga": {
+   "valor": 9,
+   "origem": "onemoresong/config.py:176-177"
+  },
+  "cfg.limites": {
+   "valor": 10,
+   "origem": "onemoresong/web/payloads.py:86-93"
+  },
+  "cfg.escolhas": {
+   "valor": 13,
+   "origem": "onemoresong/web/payloads.py:94-101"
+  },
+  "cfg.idiomas": {
+   "valor": 9,
+   "origem": "onemoresong/web/payloads.py:17-20"
+  },
+  "cfg.resolucoes": {
+   "valor": 2,
+   "origem": "onemoresong/config.py:18-21"
+  },
+  "cfg.contorno_padrao": {
+   "valor": 6.0,
+   "origem": "onemoresong/config.py:88"
+  },
+  "cfg.contorno_max": {
+   "valor": 10.0,
+   "origem": "onemoresong/config.py:10"
+  },
+  "cfg.velocidade_padrao": {
+   "valor": 1.0,
+   "origem": "onemoresong/config.py:100"
+  },
+  "cfg.velocidade_max": {
+   "valor": 10.0,
+   "origem": "onemoresong/config.py:29"
+  },
+  "cfg.desfoque_max": {
+   "valor": 40.0,
+   "origem": "onemoresong/config.py:30"
+  },
+  "cfg.escurecer_max": {
+   "valor": 0.8,
+   "origem": "onemoresong/config.py:31"
+  },
+  "cfg.espacamento_min": {
+   "valor": -5.0,
+   "origem": "onemoresong/config.py:38"
+  },
+  "cfg.espacamento_max": {
+   "valor": 30.0,
+   "origem": "onemoresong/config.py:38"
+  },
+  "cfg.sombra_max": {
+   "valor": 15.0,
+   "origem": "onemoresong/config.py:39"
+  },
+  "cfg.brilho_max": {
+   "valor": 20.0,
+   "origem": "onemoresong/config.py:40"
+  },
+  "cfg.faixa_max": {
+   "valor": 0.9,
+   "origem": "onemoresong/config.py:41"
+  },
+  "cfg.gradiente_cores_min": {
+   "valor": 2,
+   "origem": "onemoresong/config.py:28"
+  },
+  "cfg.gradiente_cores_max": {
+   "valor": 4,
+   "origem": "onemoresong/config.py:28"
+  },
+  "cfg.gradiente_cores_padrao": {
+   "valor": 3,
+   "origem": "onemoresong/config.py:98"
+  },
+  "testes.test_customization": {
+   "valor": 61,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_alignment": {
+   "valor": 37,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_config": {
+   "valor": 28,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_scenes": {
+   "valor": 28,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_web": {
+   "valor": 28,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_marks": {
+   "valor": 22,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_title": {
+   "valor": 22,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_subtitles": {
+   "valor": 21,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_lyrics": {
+   "valor": 20,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_thumbnail": {
+   "valor": 12,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_cache": {
+   "valor": 9,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_provided_stems": {
+   "valor": 9,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_render": {
+   "valor": 9,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_youtube": {
+   "valor": 9,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_pipeline": {
+   "valor": 8,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_publish": {
+   "valor": 7,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_publish_text": {
+   "valor": 5,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_paths": {
+   "valor": 4,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "testes.test_separation": {
+   "valor": 4,
+   "origem": "uv run pytest --collect-only -qq"
+  },
+  "server.sonda_s": {
+   "valor": 0.5,
+   "origem": "server.py:25"
+  },
+  "server.navegador_s": {
+   "valor": 1.5,
+   "origem": "server.py:50"
+  },
+  "hw.testado_sistemas": {
+   "valor": "Windows 11 e Fedora 44",
+   "origem": "README.md:923"
+  },
+  "hw.testado_gpu": {
+   "valor": "RTX 5060 Ti de 16 GB",
+   "origem": "README.md:927"
+  },
+  "hw.disco_gb": {
+   "valor": 6,
+   "origem": "README.md:926 (~6 GB)"
+  },
+  "hw.cache_mb_musica": {
+   "valor": "25–80",
+   "origem": "README.md:926"
+  },
+  "testes.duracao_s": {
+   "valor": 30,
+   "origem": "README.md:934 e CLAUDE.md (~30 s)"
+  },
+  "align.margem_ancora_s": {
+   "valor": 0.5,
+   "origem": "onemoresong/lyrics/align.py:26"
+  },
+  "voz.quadro_cobertura_s": {
+   "valor": 0.1,
+   "origem": "onemoresong/lyrics/quality.py:21-25"
+  },
+  "tempo.contagem_s": {
+   "valor": 3,
+   "origem": "onemoresong/ass/timeline.py:63-64"
+  },
+  "stack.torchaudio": {
+   "valor": "2.11.0+cu128",
+   "origem": "uv.lock"
+  },
+  "stack.torchvision": {
+   "valor": "0.26.0+cu128",
+   "origem": "uv.lock"
+  },
+  "stack.soundfile": {
+   "valor": "0.14.0",
+   "origem": "uv.lock"
+  },
+  "stack.multipart": {
+   "valor": "0.0.33",
+   "origem": "uv.lock"
+  },
+  "stack.google_oauthlib": {
+   "valor": "1.5.0",
+   "origem": "uv.lock"
+  },
+  "stack.google_httplib2": {
+   "valor": "0.4.4",
+   "origem": "uv.lock"
+  },
+  "stack.pytest": {
+   "valor": "9.2.0",
+   "origem": "uv.lock"
+  },
+  "stack.httpx": {
+   "valor": "0.28.1",
+   "origem": "uv.lock"
+  },
+  "stack.ctranslate2_teto": {
+   "valor": "4.9",
+   "origem": "pyproject.toml:45"
+  },
+  "stack.pillow_teto": {
+   "valor": "13",
+   "origem": "pyproject.toml:19"
+  },
+  "linhas.nucleo.pipeline": {
+   "valor": 156,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.render": {
+   "valor": 244,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.config": {
+   "valor": 219,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.cache": {
+   "valor": 121,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.paths": {
+   "valor": 30,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.fonts": {
+   "valor": 56,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.log": {
+   "valor": 37,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.media": {
+   "valor": 15,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.nucleo.timing": {
+   "valor": 49,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.audio.separation": {
+   "valor": 135,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.audio.activity": {
+   "valor": 22,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.lyrics.init": {
+   "valor": 9,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.lyrics.timed": {
+   "valor": 99,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.lyrics.align": {
+   "valor": 439,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.lyrics.transcribe": {
+   "valor": 126,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.lyrics.clean": {
+   "valor": 67,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.lyrics.marks": {
+   "valor": 67,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.lyrics.quality": {
+   "valor": 57,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.init": {
+   "valor": 13,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.draw": {
+   "valor": 75,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.measure": {
+   "valor": 63,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.styles": {
+   "valor": 50,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.layout": {
+   "valor": 77,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.timeline": {
+   "valor": 122,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.karaoke": {
+   "valor": 151,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.countdown": {
+   "valor": 101,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.pauses": {
+   "valor": 117,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.scenes": {
+   "valor": 400,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.ass.build": {
+   "valor": 161,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.publish.state": {
+   "valor": 105,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.publish.text": {
+   "valor": 95,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.publish.thumbnail": {
+   "valor": 417,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.publish.youtube": {
+   "valor": 197,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.init": {
+   "valor": 5,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.app": {
+   "valor": 52,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.jobs": {
+   "valor": 113,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.payloads": {
+   "valor": 113,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.uploads": {
+   "valor": 118,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.routes_generate": {
+   "valor": 115,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.routes_publish": {
+   "valor": 187,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.web.routes_storage": {
+   "valor": 33,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.front.index": {
+   "valor": 210,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.main": {
+   "valor": 39,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.state": {
+   "valor": 34,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.util": {
+   "valor": 112,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.nav": {
+   "valor": 162,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.events": {
+   "valor": 197,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.source": {
+   "valor": 92,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.sync": {
+   "valor": 384,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.panels": {
+   "valor": 267,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.preview": {
+   "valor": 361,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.job": {
+   "valor": 220,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.publish": {
+   "valor": 217,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.storage": {
+   "valor": 53,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.js.ui": {
+   "valor": 263,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.css.app": {
+   "valor": 364,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.css.video": {
+   "valor": 99,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.css.flow": {
+   "valor": 641,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.css.publish": {
+   "valor": 43,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.conftest": {
+   "valor": 17,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.helpers": {
+   "valor": 51,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_pipeline": {
+   "valor": 82,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_render": {
+   "valor": 108,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_config": {
+   "valor": 114,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_cache": {
+   "valor": 69,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_paths": {
+   "valor": 49,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_separation": {
+   "valor": 61,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_provided_stems": {
+   "valor": 140,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_alignment": {
+   "valor": 268,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_lyrics": {
+   "valor": 221,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_marks": {
+   "valor": 48,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_subtitles": {
+   "valor": 206,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_customization": {
+   "valor": 435,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_title": {
+   "valor": 152,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_scenes": {
+   "valor": 190,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_web": {
+   "valor": 359,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_publish": {
+   "valor": 82,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_publish_text": {
+   "valor": 43,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_thumbnail": {
+   "valor": 75,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.tests.test_youtube": {
+   "valor": 138,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.raiz.server": {
+   "valor": 57,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.raiz.bat": {
+   "valor": 27,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.raiz.sh": {
+   "valor": 13,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "linhas.raiz.pyproject": {
+   "valor": 59,
+   "origem": "git show 4dbced8:<arquivo> | wc -l"
+  },
+  "qualidade.cal_musicas": {
+   "valor": 2,
+   "origem": "quality.py:12-13; README.md:1816"
+  },
+  "qualidade.cal_idioma_dificil": {
+   "valor": "0,37–0,40",
+   "origem": "quality.py:16"
+  },
+  "qualidade.cal_idioma_clara": {
+   "valor": 0.95,
+   "origem": "quality.py:16"
+  },
+  "qualidade.cal_cobertura_dificil": {
+   "valor": "12%",
+   "origem": "quality.py:17"
+  },
+  "qualidade.cal_cobertura_clara": {
+   "valor": "79%",
+   "origem": "quality.py:17"
+  },
+  "qualidade.cal_ctc_dificil": {
+   "valor": "~0,05",
+   "origem": "quality.py:14"
+  },
+  "qualidade.cal_ctc_clara": {
+   "valor": "~0,29",
+   "origem": "quality.py:14"
+  },
+  "qualidade.cal_whisper_clara": {
+   "valor": "~0,9",
+   "origem": "quality.py:15"
+  },
+  "qualidade.cal_voz_db": {
+   "valor": 22,
+   "origem": "docs/decisoes.md:419"
+  },
+  "qualidade.cal_auto_dificil_s": {
+   "valor": 8,
+   "origem": "docs/decisoes.md:427"
+  },
+  "qualidade.cal_colada_dificil_s": {
+   "valor": 2.5,
+   "origem": "docs/decisoes.md:428"
+  },
+  "qualidade.cal_colada_certos": {
+   "valor": "2 de 3",
+   "origem": "docs/decisoes.md:428"
+  },
+  "qualidade.cal_meio_erro": {
+   "valor": "0–2 s",
+   "origem": "docs/decisoes.md:421"
+  },
+  "qualidade.cal_inicio_erro_s": {
+   "valor": 15,
+   "origem": "docs/decisoes.md:421"
+  },
+  "qualidade.cal_marcas": {
+   "valor": 3,
+   "origem": "docs/decisoes.md:429"
+  },
+  "qualidade.cal_marcas_s": {
+   "valor": 1.2,
+   "origem": "docs/decisoes.md:429"
+  },
+  "qualidade.cal_marcas_erro": {
+   "valor": "+0,38 / −0,02 / +0,32 s",
+   "origem": "docs/decisoes.md:429"
+  },
+  "qualidade.cal_auto_clara_s": {
+   "valor": 5.4,
+   "origem": "docs/decisoes.md:430"
+  },
+  "qualidade.cal_auto_clara_linhas": {
+   "valor": 28,
+   "origem": "docs/decisoes.md:430"
+  },
+  "voz.percentil_pico": {
+   "valor": 95,
+   "origem": "audio/activity.py:22"
+  },
+  "voz.buraco_s": {
+   "valor": 0.25,
+   "origem": "lyrics/align.py:30"
+  },
+  "align.silencio_s": {
+   "valor": 1.0,
+   "origem": "lyrics/align.py:31"
+  },
+  "align.queda_s": {
+   "valor": 0.5,
+   "origem": "lyrics/align.py:34"
+  },
+  "align.cal_erro_stablets_s": {
+   "valor": 50,
+   "origem": "docs/decisoes.md:55"
+  },
+  "transcricao.cal_conf_voz": {
+   "valor": 0.89,
+   "origem": "docs/decisoes.md:54"
+  },
+  "cfg.opcoes_marca": {
+   "valor": 3,
+   "origem": "config.py:130-132"
+  },
+  "publicar.token_dias": {
+   "valor": 7,
+   "origem": "publish/youtube.py:9"
+  },
+  "publicar.tags_padrao": {
+   "valor": 8,
+   "origem": "publish/text.py:87-88"
+  },
+  "tempo.titulo_respiro_s": {
+   "valor": 0.3,
+   "origem": "ass/timeline.py:25"
+  },
+  "testes.titulo_introducoes": {
+   "valor": 14,
+   "origem": "tests/test_title.py:141"
+  },
+  "sync.soltura_ms": {
+   "valor": 8000,
+   "origem": "frontend/js/sync.js:324"
+  },
+  "modelos.total": {
+   "valor": 3,
+   "origem": "README.md:737-741"
+  },
+  "modelos.separador_mb": {
+   "valor": 610,
+   "origem": "docs/decisoes.md:330"
+  },
+  "modelos.whisper_gb": {
+   "valor": 2.9,
+   "origem": "docs/decisoes.md:330"
+  },
+  "modelos.mms_gb": {
+   "valor": 1.2,
+   "origem": "docs/decisoes.md:330"
+  },
+  "fontes.arquivos": {
+   "valor": 9,
+   "origem": "git ls-tree 4dbced8 assets/fonts"
+  },
+  "direitos.avisos_canal": {
+   "valor": 3,
+   "origem": "docs/direitos-autorais.md:23"
+  },
+  "armadilha.yeah_cantado": {
+   "valor": "49–51 s",
+   "origem": "docs/decisoes.md:182"
+  },
+  "armadilha.yeah_errado_s": {
+   "valor": 70.32,
+   "origem": "docs/decisoes.md:198"
+  },
+  "armadilha.yeah_silencio_s": {
+   "valor": 19,
+   "origem": "docs/decisoes.md:182"
+  },
+  "armadilha.yeah_score": {
+   "valor": "~0,01",
+   "origem": "docs/decisoes.md:181"
+  },
+  "armadilha.yeah_corrigido": {
+   "valor": "49,34–50,76 s",
+   "origem": "docs/decisoes.md:198"
+  },
+  "armadilha.yeah2_errado_s": {
+   "valor": 168.36,
+   "origem": "docs/decisoes.md:199"
+  },
+  "armadilha.yeah2_corrigido": {
+   "valor": "163,16–165,72 s",
+   "origem": "docs/decisoes.md:199"
+  },
+  "armadilha.final_continuo": {
+   "valor": "257–282 s",
+   "origem": "docs/decisoes.md:201"
+  },
+  "cache.pasta_hex": {
+   "valor": 64,
+   "origem": "onemoresong/cache.py:15"
+  },
+  "publicar.thumb_px": {
+   "valor": "1280×720",
+   "origem": "publish/thumbnail.py:27"
+  },
+  "publicar.capa_px": {
+   "valor": 1024,
+   "origem": "publish/thumbnail.py:29"
+  },
+  "publicar.pedaco_mb": {
+   "valor": 8,
+   "origem": "publish/youtube.py:28"
+  },
+  "jobs.polling_envio_ms": {
+   "valor": 800,
+   "origem": "frontend/js/publish.js:145-156"
+  },
+  "separacao.sdr": {
+   "valor": "16.5",
+   "origem": "onemoresong/audio/separation.py:16-17"
+  },
+  "separacao.fp16_ganho": {
+   "valor": "2x",
+   "origem": "onemoresong/audio/separation.py:45"
+  },
+  "separacao.fp16_dif_db": {
+   "valor": "-92 dB",
+   "origem": "onemoresong/audio/separation.py:45"
+  },
+  "readme.tempo_separacao": {
+   "valor": "1 min",
+   "origem": "README.md:1187 (medição do autor, RTX 5060 Ti)"
+  },
+  "readme.tempo_total": {
+   "valor": "1,5 min",
+   "origem": "README.md:1191"
+  },
+  "transcricao.trechos_idioma": {
+   "valor": 4,
+   "origem": "lyrics/transcribe.py:117"
+  },
+  "transcricao.pausa_fraca_s": {
+   "valor": "1,0",
+   "origem": "lyrics/transcribe.py:18"
+  },
+  "transcricao.pausa_forte_s": {
+   "valor": "3,0",
+   "origem": "lyrics/transcribe.py:19"
+  },
+  "align.bloco_s": {
+   "valor": 20,
+   "origem": "lyrics/align.py:24"
+  },
+  "align.contexto_s": {
+   "valor": 2,
+   "origem": "lyrics/align.py:25"
+  },
+  "align.margem_s": {
+   "valor": 0.5,
+   "origem": "lyrics/align.py:26"
+  },
+  "align.buraco_s": {
+   "valor": 0.25,
+   "origem": "lyrics/align.py:30"
+  },
+  "align.score_troca": {
+   "valor": 0.2,
+   "origem": "lyrics/align.py:~356 (2 × LOW_SCORE)"
+  },
+  "incidente.yeah_cantado": {
+   "valor": "49–51 s",
+   "origem": "docs/decisoes.md:182"
+  },
+  "incidente.yeah_errado": {
+   "valor": "70,3 s",
+   "origem": "docs/decisoes.md:182"
+  },
+  "incidente.silencio_s": {
+   "valor": 19,
+   "origem": "docs/decisoes.md:182"
+  },
+  "incidente.yeah_corrigido": {
+   "valor": "49,34–50,76 s",
+   "origem": "docs/decisoes.md:198"
+  },
+  "legenda.largura_max": {
+   "valor": "90%",
+   "origem": "ass/layout.py:12"
+  },
+  "legenda.medida_dif": {
+   "valor": "0,3%",
+   "origem": "ass/measure.py:26-40"
+  },
+  "render.log_chars": {
+   "valor": 2000,
+   "origem": "render.py:222"
+  },
+  "tempo.marca_move_s": {
+   "valor": "1,65",
+   "origem": "ass/scenes.py:160-164"
+  },
+  "tempo.respiro_s": {
+   "valor": "0,3",
+   "origem": "ass/timeline.py:25"
+  },
+  "tempo.linha_min_s": {
+   "valor": "0,5",
+   "origem": "ass/layout.py:15"
+  },
+  "tempo.contador_min_s": {
+   "valor": 2,
+   "origem": "ass/pauses.py:79"
+  },
+  "tempo.fim_letra_min_s": {
+   "valor": 3,
+   "origem": "ass/pauses.py:18"
+  },
+  "tempo.final_atraso_s": {
+   "valor": 1,
+   "origem": "ass/timeline.py:28"
+  },
+  "tempo.final_escurece_s": {
+   "valor": "0,6",
+   "origem": "ass/scenes.py:34"
+  }
+ }
+}

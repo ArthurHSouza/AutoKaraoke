@@ -1,0 +1,77 @@
+<section class="secao shell" id="armazenamento" aria-labelledby="h-armazenamento">
+  <div class="sec-h">
+    <p class="kick">Armazenamento e log</p>
+    <h2 id="h-armazenamento">{{h2}}</h2>
+    <p>Nada no One More Song apaga arquivo por idade, tamanho ou quantidade. O <a class="termo" href="#termo-cache">cache</a> guarda os <a class="termo" href="#termo-stem">stems</a> e os tempos de cada música para a próxima geração sair em segundos, e <code>output/</code> guarda cada vídeo; os dois só encolhem quando alguém aperta um botão na tela Armazenamento. A limpeza é um <a class="termo" href="#termo-job">job</a> da mesma <a class="termo" href="#termo-fila">fila</a> das gerações, e por isso nunca apaga uma pasta que uma geração está usando. Ela reconhece só os nomes que o próprio programa grava; o resto fica. As regras estão em <a class="arquivo" href="gh:onemoresong/cache.py#L68-L111">cache.py#L68</a>, e a rota em <a class="arquivo" href="gh:onemoresong/web/routes/storage.py#L20-L31">routes/storage.py#L20</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:hw.cache_mb_musica}} MB</b>de cache por música, segundo o README</span>
+    <span><b>{{fato:modelos.gb}} GB</b>de modelos, que a tela não apaga</span>
+    <span><b>{{fato:log.mb}} MB</b>por arquivo de log, com {{fato:log.copias}} anteriores guardados</span>
+  </div>
+  <p class="fonte">O cache por música e os modelos são o que o README declara (<a class="arquivo" href="gh:README.md#L926">README.md#L926</a>); o uso real de um computador aparece na tela Armazenamento, lido por <code>storage_info</code>, e não foi medido nesta varredura. O log vem de <code>MAX_BYTES</code> e <code>BACKUPS</code> em <a class="arquivo" href="gh:onemoresong/log.py#L13-L15">log.py#L13</a>.</p>
+
+  <h3 class="sub-h">O que cresce, e quem apaga <small>dentro da pasta de dados</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Pasta</th><th scope="col">O que entra</th><th scope="col">Cresce quando</th><th scope="col">Quem apaga</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>cache/&lt;sha256&gt;/</code><small>uma pasta por música</small></th><td data-r="O que entra"><code>vocals.wav</code> e <code>instrumental.wav</code>; um <code>timings_&lt;chave&gt;.json</code> por combinação de letra, idioma e marcações; no modo de faixas, o <code>mix.mp3</code> da <a class="termo" href="#termo-sincronizacao-assistida">sincronização assistida</a>.</td><td data-r="Cresce quando">Cada música nova. A mesma música com outra letra ou outras marcações acrescenta um <code>timings_*.json</code> na mesma pasta.</td><td data-r="Quem apaga"><span class="faz">“Apagar cache”: a pasta inteira de cada música.</span><span class="nao"><b>Não:</b> apaga arquivo solto em <code>cache/</code> nem pasta com outro nome.</span></td></tr>
+      <tr><th scope="row"><code>output/</code><small>arquivos na raiz da pasta</small></th><td data-r="O que entra"><code>&lt;nome&gt; - karaoke.mp4</code>, o <code>.ass</code>, e do Publicar o <code>.publicar.json</code>, o <code>.thumb.jpg</code> e o <code>.capa.jpg</code> (<a href="#no-disco">No disco</a>).</td><td data-r="Cresce quando">Cada geração com um nome novo. O mesmo nome sobrescreve o vídeo anterior.</td><td data-r="Quem apaga"><span class="faz">“Apagar vídeos”: só esses sufixos.</span><span class="nao"><b>Não:</b> desce em subpastas nem apaga outro tipo de arquivo.</span></td></tr>
+      <tr><th scope="row"><code>models/</code><small>separator, whisper, mms_fa</small></th><td data-r="O que entra">Os pesos baixados na primeira geração que usa cada modelo.</td><td data-r="Cresce quando">Uma vez por modelo; depois fica parado.</td><td data-r="Quem apaga"><span class="faz">Ninguém pela tela: aparece como “Protegidos”.</span><span class="nao"><b>Não:</b> há rota que apague modelo.</span></td></tr>
+      <tr><th scope="row"><code>logs/</code><small>onemoresong.log</small></th><td data-r="O que entra">Avisos e erros dos jobs, com traceback.</td><td data-r="Cresce quando">Cada falha. O arquivo gira ao passar de {{fato:log.mb}} MB.</td><td data-r="Quem apaga"><span class="faz">A rotação descarta o mais antigo além dos {{fato:log.copias}} anteriores.</span><span class="nao"><b>Não:</b> entra na conta da tela.</span></td></tr>
+      <tr><th scope="row"><code>credenciais/</code><small>Google</small></th><td data-r="O que entra"><code>client_secret*.json</code>, <code>token.json</code>, <code>youtube.json</code>.</td><td data-r="Cresce quando">Não cresce: são arquivos pequenos e fixos.</td><td data-r="Quem apaga"><span class="faz">Só à mão.</span><span class="nao"><b>Não:</b> a limpeza nunca toca nesta pasta.</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="ci" style="--esq: .8fr">
+    <div class="ci-t">
+      <h3>Uma limpeza espera a geração terminar</h3>
+      <p>O <code>POST /api/storage/clear</code> não apaga na hora: põe um job <code>clear</code> na fila e espera por ele. Se há uma geração rodando, a limpeza fica atrás dela; a tela avisa “Esperando a geração em andamento terminar para apagar…”. Sem isso, apagar o cache no meio da etapa 2 tiraria o <code>vocals.wav</code> de baixo do alinhamento.</p>
+      <p>O corpo é <code>{"kind": "cache"}</code> ou <code>{"kind": "output"}</code>. Outro valor devolve 400 com <code>Escolha o que apagar: cache ou vídeos.</code>; uma falha ao apagar devolve 500 com a mensagem do job, ou <code>Não consegui apagar.</code>. A conta dos bytes é feita antes de apagar, e é ela que volta em <code>freed</code>. A resposta ao lado é simulada.</p>
+      <a class="arquivo" href="gh:frontend/js/storage.js#L34-L51">frontend/js/storage.js#L34</a>
+    </div>
+    <div class="ci-c">
+      <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>POST /api/storage/clear · resposta simulada</span></div>
+<pre class="json">{
+  <span class="jk">"freed"</span>: <span class="jnum">152043520</span>,
+  <span class="jk">"storage"</span>: {
+    <span class="jk">"cache"</span>:  { <span class="jk">"count"</span>: <span class="jnum">0</span>, <span class="jk">"bytes"</span>: <span class="jnum">0</span> },
+    <span class="jk">"output"</span>: { <span class="jk">"count"</span>: <span class="jnum">5</span>, <span class="jk">"bytes"</span>: <span class="jnum">8126464</span> },
+    <span class="jk">"models"</span>: { <span class="jk">"bytes"</span>: <span class="jnum">5046586573</span> }
+  }
+}</pre>
+        <figcaption>Dado simulado, com o formato de <a class="arquivo" href="gh:onemoresong/web/payloads.py#L70-L77">payloads.storage_info</a>: o cache apagado, os vídeos e os modelos intactos.</figcaption></figure>
+      <dl class="campos">
+        <div><dt>freed</dt><dd>Bytes da categoria apagada, medidos sem seguir links simbólicos.</dd></div>
+        <div><dt>cache.count</dt><dd>Pastas cujo nome é um SHA-256 (o padrão <code>_SONG_DIR</code>), uma por música ou par de faixas.</dd></div>
+        <div><dt>output.count</dt><dd>Arquivos na raiz de <code>output/</code> com um sufixo do programa.</dd></div>
+        <div><dt>models.bytes</dt><dd>Tamanho de <code>models/</code>; só informa, nenhuma rota apaga.</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="nota" style="--c: var(--warning)"><span class="material-symbols-rounded" aria-hidden="true">history</span><div><p><b>Os tempos de uma versão antiga ficam no disco.</b> Quando <code>CACHE_VERSION</code> sobe (hoje {{fato:cache.versao}}), a chave muda e o programa passa a gravar um <code>timings_&lt;chave&gt;.json</code> novo ao lado do antigo. Nenhum código apaga o antigo: ele fica na pasta da música até alguém apagar o cache inteiro. O mesmo vale para cada letra ou conjunto de marcações já usado. A chave está em <a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L39-L49">timed.py#L39</a>.</p></div></div>
+
+  <h3 class="sub-h">O log <small>um arquivo, com rotação</small></h3>
+  <p class="sub-p">As duas linhas são simuladas; o formato e as frases são os do código.</p>
+  <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>logs/onemoresong.log · linhas simuladas</span></div>
+<pre>2026-11-12 21:04:17,532 WARNING onemoresong: Trabalho 3f2a9c0d5e6b47a1b8c9d0e1f2a3b4c5 (generate) falhou: O vocal (3:41) e o instrumental (3:38) têm durações diferentes. As duas faixas precisam vir da mesma versão da música e começar no mesmo ponto; senão a letra fica fora de sincronia.
+2026-11-12 21:09:02,118 ERROR onemoresong: Erro inesperado no trabalho 7d41e2b09c3f4a5e8b1d2c3e4f5a6b7c (generate)
+Traceback (most recent call last):</pre>
+    <figcaption>Linhas simuladas no formato de <a class="arquivo" href="gh:onemoresong/log.py#L25">log.py#L25</a>, com as mensagens de <a class="arquivo" href="gh:onemoresong/web/jobs.py#L103-L108">jobs.py#L103</a>. A primeira é o mesmo caso de faixas desiguais de <a href="#origem">O que entra</a>; na segunda, o traceback completo ocupa as linhas seguintes do arquivo.</figcaption></figure>
+  <dl class="campos">
+    <div><dt>asctime</dt><dd>Data e hora local da máquina, com milissegundos depois da vírgula.</dd></div>
+    <div><dt>levelname</dt><dd><code>WARNING</code> para falha prevista (<code>ValueError</code> ou <code>RuntimeError</code>, a frase que o usuário leu); <code>ERROR</code> para erro inesperado, sempre com traceback.</dd></div>
+    <div><dt>name</dt><dd>Sempre <code>onemoresong</code>: há um logger só.</dd></div>
+    <div><dt>message</dt><dd>O id do job (um <code>uuid4</code> em hexadecimal), o tipo (<code>generate</code>, <code>clear</code> ou <code>upload</code>) e o erro. Uma terceira frase, <code>Não consegui preparar a etapa Publicar de …</code>, sai como <code>ERROR</code> quando o vídeo ficou pronto mas o estado do Publicar falhou (<a class="arquivo" href="gh:onemoresong/web/routes/generate.py#L85">generate.py#L85</a>).</dd></div>
+  </dl>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que não acontece</h3>
+    <ul>
+      <li><b>Limpeza automática</b><span>Nenhum limite de disco, idade ou quantidade. O cache cresce até alguém apagar pela tela.</span></li>
+      <li><b>Apagar uma música só</b><span>A tela e a rota têm duas opções: todo o cache ou todos os vídeos.</span></li>
+      <li><b>Seguir links simbólicos</b><span>Pasta ou arquivo que é link fica fora da conta e da limpeza; um teste prova (<a class="arquivo" href="gh:tests/test_cache.py">tests/test_cache.py</a>).</span></li>
+      <li><b>Log de sucesso</b><span>Gerações que terminam bem não escrevem nada no arquivo; o log só tem falhas.</span></li>
+    </ul>
+  </div>
+</section>

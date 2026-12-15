@@ -1,0 +1,171 @@
+<section class="secao shell" id="no-disco" aria-labelledby="h-no-disco">
+  <div class="sec-h">
+    <p class="kick">No disco</p>
+    <h2 id="h-no-disco">{{h2}}</h2>
+    <p>O programa não tem banco de dados: tudo o que ele guarda são arquivos em cinco pastas, e o nome de cada arquivo diz de onde ele veio. O <a class="termo" href="#termo-cache">cache</a> guarda o trabalho pesado de cada música (os <a class="termo" href="#termo-stem">stems</a> e os tempos da letra) numa pasta batizada pelo hash do conteúdo, então a mesma música enviada com outro nome reaproveita tudo. Em <code>output/</code> fica o que se entrega: o MP4, a legenda ASS e, ao lado deles, o estado do passo <a href="#publicar">Publicar</a>, com o mesmo nome-base. Nada aqui é apagado sozinho: quem apaga é a tela de <a href="#armazenamento">Armazenamento</a>. As pastas ficam na raiz do projeto ou na pasta de <code>ONEMORESONG_DATA_DIR</code> (ver <a href="#configuracao">Configuração</a>), e todas são lidas de <a class="arquivo" href="gh:onemoresong/paths.py#L25-L30">paths.py</a> na hora do uso.</p>
+    <button class="btn sec abrir" type="button" data-alvo="pastas-disco" data-nome="pastas" aria-pressed="false"><span class="material-symbols-rounded" aria-hidden="true">unfold_more</span><span class="abrir-t">Abrir todas as pastas</span></button>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:modelos.gb}} GB</b>de modelos, baixados no primeiro uso</span>
+    <span><b>{{fato:cache.versao}}</b>é a versão do cache de tempos, que entra na chave</span>
+    <span><b>{{fato:cache.chave_hex}}</b>caracteres hexadecimais na chave do <code>timings_*.json</code></span>
+    <span><b>{{fato:log.mb}} MB</b>por arquivo de log, com {{fato:log.copias}} cópias antigas</span>
+  </div>
+  <p class="fonte">Do código: <code>CACHE_VERSION</code> e a chave em <a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L19-L49">lyrics/timed.py#L19</a>, rotação em <a class="arquivo" href="gh:onemoresong/log.py#L13-L15">log.py#L13</a>. O tamanho dos modelos é o que o README declara para a instalação.</p>
+
+  <div class="pastas" id="pastas-disco">
+    <details class="pasta" id="p-disco-cache" style="--c: var(--dv1)" open>
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">cached</span></span><span class="pasta-t"><b><code>cache/&lt;sha256&gt;/</code></b><span>Uma pasta por música: as duas faixas e os tempos da letra.</span></span><span class="chip">por música</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo">
+        <p>O nome da pasta tem {{fato:cache.pasta_hex}} caracteres hexadecimais. No modo <code>mix</code> é o SHA-256 do arquivo de música; no modo <code>stems</code> é o SHA-256 do texto <code>stems:&lt;sha do vocal&gt;:&lt;sha do instrumental&gt;</code>, então trocar as faixas de lugar cria outra pasta (<a class="arquivo" href="gh:onemoresong/cache.py#L28-L45">cache.py#L28</a>). O hash é do conteúdo, não do nome: o mesmo MP3 renomeado cai na mesma pasta e pula as etapas 1 e 2.</p>
+        <table class="tabela">
+          <thead><tr><th scope="col">Arquivo</th><th scope="col">Quem grava</th><th scope="col">Quando muda</th><th scope="col">Quem apaga</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>vocals.wav</code><small>só a voz</small></th><td data-r="Quem grava">A etapa 1: <a class="arquivo" href="gh:onemoresong/audio/separation.py#L56-L80">separation.separate</a> no modo <code>mix</code>, ou <code>use_provided_stems</code>, que converte a faixa enviada para WAV, no modo <code>stems</code>.</td><td data-r="Quando muda">Nunca. Se os dois WAV existem, a etapa 1 é pulada. A separação escreve numa pasta temporária <code>.sep-*</code> e só move no fim, para não deixar a pasta pela metade.</td><td data-r="Quem apaga">Apagar cache, na tela de Armazenamento.</td></tr>
+            <tr><th scope="row"><code>instrumental.wav</code><small>o áudio do vídeo</small></th><td data-r="Quem grava">A etapa 1, junto com o vocal.</td><td data-r="Quando muda">Nunca, pela mesma regra.</td><td data-r="Quem apaga">Apagar cache.</td></tr>
+            <tr><th scope="row"><code>mix.mp3</code><small>só no modo <code>stems</code></small></th><td data-r="Quem grava"><a class="arquivo" href="gh:onemoresong/audio/separation.py#L123-L135">separation.mix_stems</a>, quando a <a class="termo" href="#termo-sincronizacao-assistida">sincronização assistida</a> carrega: é o que o player toca para marcar.</td><td data-r="Quando muda">Nunca: se existe, é reaproveitado. Grava num <code>.tmp-mix.mp3</code> e renomeia.</td><td data-r="Quem apaga">Apagar cache.</td></tr>
+            <tr><th scope="row"><code>timings_&lt;chave&gt;.json</code><small>a letra com tempo</small></th><td data-r="Quem grava">A etapa 2, <a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L79-L99">get_timed_lyrics</a>, só quando termina sem erro.</td><td data-r="Quando muda">Nunca é regravado: uma combinação nova vira outro arquivo. A chave é o SHA-256, cortado em {{fato:cache.chave_hex}} caracteres, de: versão {{fato:cache.versao}}, caminho, tamanho e data do <code>vocals.wav</code>, letra limpa, idioma, <a class="termo" href="#termo-ancora">âncoras</a> e <a class="termo" href="#termo-fim-de-linha">fins de linha</a>.</td><td data-r="Quem apaga">Apagar cache. Os arquivos de versões antigas da chave ficam até lá.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="pasta" id="p-disco-output" style="--c: var(--dv3)" open>
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">movie</span></span><span class="pasta-t"><b><code>output/</code></b><span>O vídeo, a legenda e o estado do Publicar, com o mesmo nome-base.</span></span><span class="chip">por vídeo</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo">
+        <p>O nome-base é o nome do arquivo enviado, sem a extensão, mais <code> - karaoke</code>: <code>Noite Clara.mp3</code> vira <code>Noite Clara - karaoke.mp4</code>. No modo <code>stems</code>, quem batiza é o instrumental. Os caracteres proibidos no Windows viram <code>_</code> (<a class="arquivo" href="gh:onemoresong/pipeline.py#L84-L94">pipeline.safe_filename</a>). Os três arquivos do Publicar seguem o nome do MP4 (<a class="arquivo" href="gh:onemoresong/publish/state.py#L42-L51">publish/state.py#L42</a>).</p>
+        <table class="tabela">
+          <thead><tr><th scope="col">Arquivo</th><th scope="col">Quem grava</th><th scope="col">Quando muda</th><th scope="col">Quem apaga</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>&lt;nome&gt; - karaoke.ass</code><small>a legenda</small></th><td data-r="Quem grava">A etapa 3, <code>build_ass</code> (<a class="arquivo" href="gh:onemoresong/pipeline.py#L145-L149">pipeline.py#L145</a>).</td><td data-r="Quando muda">A cada geração com o mesmo nome-base. Se o vídeo falhar, ela fica.</td><td data-r="Quem apaga">Apagar vídeos.</td></tr>
+            <tr><th scope="row"><code>&lt;nome&gt; - karaoke.mp4</code><small>o vídeo</small></th><td data-r="Quem grava">A etapa 4, o FFmpeg com <code>-y</code>.</td><td data-r="Quando muda">A cada geração com o mesmo nome-base. Se todos os encoders falham, o MP4 parcial é apagado (<a class="arquivo" href="gh:onemoresong/render.py#L243-L244">render.py#L243</a>).</td><td data-r="Quem apaga">Apagar vídeos.</td></tr>
+            <tr><th scope="row"><code>&lt;nome&gt; - karaoke.publicar.json</code><small>o estado do Publicar</small></th><td data-r="Quem grava"><code>create_state</code> logo depois de cada geração; as edições do Publicar; o fim de um envio (o <code>youtube_id</code>). Grava num temporário e troca, nunca pela metade (<a class="arquivo" href="gh:onemoresong/publish/state.py#L71-L92">state.py#L71</a>).</td><td data-r="Quando muda">Cada geração com o mesmo nome cria um estado novo: as edições e o <code>youtube_id</code> anteriores se perdem.</td><td data-r="Quem apaga">Apagar vídeos.</td></tr>
+            <tr><th scope="row"><code>&lt;nome&gt; - karaoke.thumb.jpg</code><small>a thumbnail</small></th><td data-r="Quem grava">A rota do Publicar: desenhada na primeira abertura, se não existe, e de novo a cada mudança salva.</td><td data-r="Quando muda">Só quando o Publicar salva. Uma geração nova não a refaz.</td><td data-r="Quem apaga">Apagar vídeos.</td></tr>
+            <tr><th scope="row"><code>&lt;nome&gt; - karaoke.capa.jpg</code><small>a capa, em quadrado</small></th><td data-r="Quem grava"><code>create_state</code>, se o MP3 tem capa embutida; ou o envio de capa no Publicar.</td><td data-r="Quando muda">Quando uma geração acha capa no MP3, ou quando uma capa é enviada.</td><td data-r="Quem apaga">Apagar vídeos.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="pasta" id="p-disco-models" style="--c: var(--dv5)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">neurology</span></span><span class="pasta-t"><b><code>models/</code></b><span>Os três modelos de IA, baixados na primeira geração que precisa de cada um.</span></span><span class="chip">baixado uma vez</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo">
+        <table class="tabela">
+          <thead><tr><th scope="col">Subpasta</th><th scope="col">Quem baixa</th><th scope="col">Quando muda</th><th scope="col">Quem apaga</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>separator/</code><small>BS-RoFormer</small></th><td data-r="Quem baixa">A <a href="#separacao">separação</a>, na primeira música sem faixas próprias.</td><td data-r="Quando muda">Nunca, depois de baixado.</td><td data-r="Quem apaga">Ninguém: a tela de Armazenamento mostra os modelos como protegidos.</td></tr>
+            <tr><th scope="row"><code>whisper/</code><small>Whisper large-v3</small></th><td data-r="Quem baixa">A <a class="termo" href="#termo-transcricao">transcrição</a>, na primeira música sem letra. É um cache do Hugging Face: não mova pastas <code>models--X</code> para fora dela.</td><td data-r="Quando muda">Nunca, depois de baixado.</td><td data-r="Quem apaga">Ninguém.</td></tr>
+            <tr><th scope="row"><code>mms_fa/</code><small>MMS de alinhamento</small></th><td data-r="Quem baixa">O <a class="termo" href="#termo-alinhamento">alinhamento</a>, na primeira música com letra colada.</td><td data-r="Quando muda">Nunca, depois de baixado.</td><td data-r="Quem apaga">Ninguém.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="pasta" id="p-disco-logs" style="--c: var(--dv4)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">receipt_long</span></span><span class="pasta-t"><b><code>logs/</code></b><span><code>onemoresong.log</code>, com o traceback de cada erro inesperado.</span></span><span class="chip">rotativo</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo">
+        <p>Ligado por <code>server.py</code> ao subir. Cada arquivo vai até {{fato:log.mb}} MB; ao encher, vira <code>onemoresong.log.1</code> e as {{fato:log.copias}} cópias mais antigas são mantidas (<a class="arquivo" href="gh:onemoresong/log.py#L13-L28">log.py#L13</a>). <b>Não:</b> nenhuma tela mostra ou apaga o log. O que cai nele está em <a href="#falhas">Quando dá errado</a>.</p>
+      </div>
+    </details>
+
+    <details class="pasta" id="p-disco-credenciais" style="--c: var(--dv7)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">key</span></span><span class="pasta-t"><b><code>credenciais/</code></b><span>A credencial do Google, a autorização do canal e a chave que liga o envio direto.</span></span><span class="chip">fora do Git</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo">
+        <p><code>client_secret*.json</code>, <code>token.json</code> e <code>youtube.json</code>. Quem grava, quem lê e o que vaza de cada um está em <a href="#publicar">Publicar</a>. A pasta e qualquer <code>client_secret*.json</code> estão no <a class="arquivo" href="gh:.gitignore#L12-L14">.gitignore</a>. <b>Não:</b> a tela de Armazenamento não toca nesta pasta; só o envio direto apaga o <code>token.json</code>, quando a autorização vence.</p>
+      </div>
+    </details>
+
+    <details class="pasta" id="p-disco-envios" style="--c: var(--warning)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">upload_file</span></span><span class="pasta-t"><b><code>onemoresong-uploads-*/</code></b><span>Os arquivos enviados pela tela, na pasta temporária do sistema.</span></span><span class="chip">da sessão</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo">
+        <p>Não fica em <code>ONEMORESONG_DATA_DIR</code>: é criada na pasta temporária do sistema a cada vez que o servidor sobe, com uma subpasta por envio (<code>&lt;id&gt;/&lt;nome seguro&gt;</code>), e apagada quando o servidor encerra (<a class="arquivo" href="gh:onemoresong/web/app.py#L31-L39">web/app.py#L31</a>). Por isso um id de envio não sobrevive a reiniciar o servidor, e o pedido de geração responde <code>Arquivo enviado não encontrado. Envie de novo.</code>; ver <a href="#origem">O que entra</a>.</p>
+      </div>
+    </details>
+  </div>
+
+  <h3 class="sub-h">O estado do Publicar, campo a campo <small><code>Noite Clara - karaoke.publicar.json</code></small></h3>
+  <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>output/Noite Clara - karaoke.publicar.json · simulado</span></div>
+<pre class="json">{
+  <span class="jk">"video"</span>: <span class="js">"Noite Clara - karaoke.mp4"</span>,
+  <span class="jk">"song"</span>: <span class="js">"Noite Clara"</span>,
+  <span class="jk">"artist"</span>: <span class="js">"Os Exemplos"</span>,
+  <span class="jk">"style"</span>: <span class="js">"palco"</span>,
+  <span class="jk">"cover"</span>: <span class="js">"Noite Clara - karaoke.capa.jpg"</span>,
+  <span class="jk">"title"</span>: <span class="jn">null</span>,
+  <span class="jk">"description"</span>: <span class="jn">null</span>,
+  <span class="jk">"tags"</span>: <span class="jn">null</span>,
+  <span class="jk">"youtube_id"</span>: <span class="jn">null</span>
+}</pre>
+  <figcaption>Dado simulado: música e banda inventadas. O formato é o que <a class="arquivo" href="gh:onemoresong/publish/state.py#L71-L92">save_state</a> grava (<code>indent=2</code>, acentos sem escape), no estado em que <code>create_state</code> o deixa logo depois de gerar um MP3 com capa.</figcaption></figure>
+  <dl class="campos">
+    <div><dt>video</dt><dd>O nome do MP4 em <code>output/</code>. É por ele que as rotas do Publicar acham o estado; um <code>.publicar.json</code> sem o MP4 ao lado responde 404.</dd></div>
+    <div><dt>song, artist</dt><dd>Vêm do título e do artista digitados no passo Música e letra. Vazios, o Publicar não desenha a thumbnail e recusa salvar até alguém preencher os dois. Mudar aqui não muda o vídeo.</dd></div>
+    <div><dt>style</dt><dd>O estilo da thumbnail: <code>palco</code> (o padrão), <code>capa</code>, <code>neon</code> ou <code>faixa</code>. <code>capa</code> só é aceito com <code>cover</code> preenchido.</dd></div>
+    <div><dt>cover</dt><dd>O nome do <code>.capa.jpg</code>, ou <code>null</code> se o MP3 não tinha capa e nenhuma foi enviada.</dd></div>
+    <div><dt>title, description, tags</dt><dd><code>null</code> quer dizer "use o texto padrão", montado na hora de <code>song</code> e <code>artist</code>. Um texto editado fica aqui; o botão Voltar ao padrão grava <code>null</code> de novo (<a class="arquivo" href="gh:onemoresong/publish/state.py#L95-L105">state.texts</a>).</dd></div>
+    <div><dt>youtube_id</dt><dd>Preenchido quando o <a class="termo" href="#termo-envio-direto">envio direto</a> termina. Com ele, um novo envio só sai com confirmação, porque cria outro vídeo no canal.</dd></div>
+  </dl>
+
+  <h3 class="sub-h">A letra com tempo <small><code>timings_&lt;chave&gt;.json</code></small></h3>
+  <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>cache/&lt;sha256&gt;/timings_&lt;chave&gt;.json · valores ilustrativos</span></div>
+<pre class="json">{
+ <span class="jk">"lines"</span>: [
+  [
+   {
+    <span class="jk">"text"</span>: <span class="js">"Noite"</span>,
+    <span class="jk">"start"</span>: <span class="jnum">21.34</span>,
+    <span class="jk">"end"</span>: <span class="jnum">21.8</span>,
+    <span class="jk">"score"</span>: <span class="jnum">0.41</span>
+   },
+   {
+    <span class="jk">"text"</span>: <span class="js">"clara"</span>,
+    <span class="jk">"start"</span>: <span class="jnum">21.8</span>,
+    <span class="jk">"end"</span>: <span class="jnum">23.06</span>,
+    <span class="jk">"score"</span>: <span class="jnum">0.37</span>
+   }
+  ],
+  [
+   {
+    <span class="jk">"text"</span>: <span class="js">"amanhece"</span>,
+    <span class="jk">"start"</span>: <span class="jnum">24.12</span>,
+    <span class="jk">"end"</span>: <span class="jnum">25.9</span>,
+    <span class="jk">"score"</span>: <span class="jnum">0.29</span>
+   }
+  ]
+ ],
+ <span class="jk">"mode"</span>: <span class="js">"alignment"</span>,
+ <span class="jk">"language"</span>: <span class="jn">null</span>,
+ <span class="jk">"language_prob"</span>: <span class="jn">null</span>,
+ <span class="jk">"coverage"</span>: <span class="jn">null</span>,
+ <span class="jk">"warning"</span>: <span class="jn">null</span>
+}</pre>
+  <figcaption>O formato é o do código, <a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L52-L55">timed._save</a> com <code>indent=1</code>; os valores são ilustrativos, de uma letra colada com idioma automático.</figcaption></figure>
+  <dl class="campos">
+    <div><dt>lines</dt><dd>Uma lista por linha do karaokê, e dentro dela uma entrada por palavra (<a class="arquivo" href="gh:onemoresong/timing.py#L8-L13">timing.Word</a>): texto, início e fim em segundos do áudio da música (sem o <a class="termo" href="#termo-silencio-acrescentado">silêncio acrescentado</a>), e a confiança de 0 a 1. <code>score</code> nulo quer dizer que a confiança não se aplica àquela palavra.</dd></div>
+    <div><dt>mode</dt><dd><code>alignment</code> (letra colada) ou <code>transcription</code> (Whisper). Ver <a href="#letra">Letra com tempo</a>.</dd></div>
+    <div><dt>language, language_prob</dt><dd>No alinhamento, o idioma escolhido na tela (<code>null</code> no automático). Na transcrição, o idioma detectado e a certeza da detecção; <code>language_prob</code> fica <code>null</code> quando o idioma foi escolhido.</dd></div>
+    <div><dt>coverage</dt><dd>A fração da <a class="termo" href="#termo-voz-ativa">voz ativa</a> coberta pelas linhas. Só existe na transcrição.</dd></div>
+    <div><dt>warning</dt><dd>O texto do <a class="termo" href="#termo-aviso-de-qualidade">aviso de qualidade</a>, ou <code>null</code>. Com marcações, é sempre <code>null</code>. Ver <a href="#aviso">Aviso de qualidade</a>.</dd></div>
+  </dl>
+
+  <h3 class="sub-h">O que sobrescreve o quê <small>uma geração nova sobre arquivos que já existem</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Quando acontece</th><th scope="col">O que muda no disco</th><th scope="col">Efeito para quem usa</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Gerar de novo a mesma música<small>mesmo arquivo, outro visual</small></th><td data-r="O que muda no disco">Etapas 1 e 2 vêm do cache. O <code>.ass</code>, o <code>.mp4</code> e o <code>.publicar.json</code> são regravados.</td><td data-r="Efeito para quem usa">O vídeo antigo some. O Publicar volta ao estilo padrão, aos textos padrão e sem <code>youtube_id</code>; a thumbnail antiga continua até a próxima mudança salva.</td></tr>
+      <tr><th scope="row">Outra música com o mesmo nome de arquivo<small>dois <code>faixa01.mp3</code> diferentes</small></th><td data-r="O que muda no disco">Duas pastas de cache, porque o conteúdo difere. Em <code>output/</code>, os mesmos nomes são regravados.</td><td data-r="Efeito para quem usa">O vídeo da primeira se perde sem aviso. Renomeie o arquivo antes de enviar.</td></tr>
+      <tr><th scope="row">A mesma música com outro nome</th><td data-r="O que muda no disco">A mesma pasta de cache; em <code>output/</code>, arquivos novos.</td><td data-r="Efeito para quem usa">A geração é rápida e os dois vídeos ficam.</td></tr>
+      <tr><th scope="row">A mesma música com outra letra, idioma ou marcação</th><td data-r="O que muda no disco">Um <code>timings_&lt;chave&gt;.json</code> novo na mesma pasta; o anterior fica.</td><td data-r="Efeito para quem usa">Só a etapa 2 roda de novo. Voltar à letra anterior reaproveita o arquivo antigo.</td></tr>
+      <tr><th scope="row">O vídeo falha em todos os encoders</th><td data-r="O que muda no disco">O <code>.mp4</code> parcial é apagado; o <code>.ass</code> da etapa 3 fica.</td><td data-r="Efeito para quem usa">Sobra uma legenda sem vídeo em <code>output/</code>, contada na tela de Armazenamento.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que nunca é apagado sozinho</h3>
+    <ul>
+      <li><b>O cache e os vídeos</b><span>Crescem uma pasta e um vídeo por música. Só os botões Apagar cache e Apagar vídeos removem, e cada um apaga só nomes que o programa reconhece: pastas de {{fato:cache.pasta_hex}} caracteres hexadecimais em <code>cache/</code>, e <code>.mp4</code>, <code>.ass</code> e os três arquivos do Publicar na raiz de <code>output/</code>, sem seguir links (<a class="arquivo" href="gh:onemoresong/cache.py#L92-L111">cache.py#L92</a>). Ver <a href="#armazenamento">Armazenamento</a>.</span></li>
+      <li><b>Tempos de versões antigas</b><span>Subir <code>CACHE_VERSION</code> muda todas as chaves; os <code>timings_*.json</code> antigos continuam na pasta até alguém apagar o cache.</span></li>
+      <li><b>Os modelos e as credenciais</b><span>Nenhum código apaga <code>models/</code>. Em <code>credenciais/</code>, só o <code>token.json</code> sai, quando o Google recusa a autorização.</span></li>
+      <li><b>A música original</b><span>O MP3 enviado não é copiado para o cache nem para <code>output/</code>: ele vive só na pasta temporária da sessão.</span></li>
+    </ul>
+  </div>
+</section>

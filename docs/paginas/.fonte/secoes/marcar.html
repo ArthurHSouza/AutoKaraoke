@@ -1,0 +1,129 @@
+<section class="secao shell" id="marcar" aria-labelledby="h-marcar">
+  <div class="sec-h">
+    <p class="kick">Marcar linhas</p>
+    <h2 id="h-marcar">{{h2}}</h2>
+    <p>Quando o alinhamento automático erra, quem usa não corrige palavra por palavra: ouve a música e aperta Enter no começo de cada linha. Essa é a <a class="termo" href="#termo-sincronizacao-assistida">sincronização assistida</a>. Cada Enter vira uma <a class="termo" href="#termo-ancora">âncora</a>, e segurar o Enter por {{fato:sync.segurar_ms}} ms ou mais grava também o <a class="termo" href="#termo-fim-de-linha">fim da linha</a> no instante em que a tecla é solta. O navegador só junta os tempos numa tabela. Quem decide se valem é <a class="arquivo" href="gh:onemoresong/lyrics/marks.py#L40-L67">marks_from_rows</a>, no servidor. Com as âncoras, o <a class="termo" href="#termo-alinhamento">alinhamento</a> procura cada trecho da letra só entre duas marcações, e não na música inteira; o detalhe fica em <a href="#letra">Sincronia da letra</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:sync.segurar_ms}} ms</b>de Enter segurado marcam também o fim</span>
+    <span><b>{{fato:sync.tremida_ms}} ms</b>entre dois apertos, abaixo disso é tremida</span>
+    <span><b>{{fato:sync.passo_s}} s</b>de distância mínima da linha marcada antes</span>
+    <span><b>{{fato:sync.soltura_s}} s</b>de Enter “preso” até a marcação destravar</span>
+  </div>
+  <p class="fonte">Do código: <code>HOLD_MS</code>, <code>MIN_GAP_MS</code> e <code>MIN_STEP</code> em <a class="arquivo" href="gh:frontend/js/sync.js#L38-L40">sync.js#L38</a>; a soltura perdida em <a class="arquivo" href="gh:frontend/js/sync.js#L324">sync.js#L324</a>. Nenhum teste automatizado roda esse JavaScript.</p>
+
+  <h3 class="sub-h">Do carregamento ao vídeo <small>na ordem em que acontece</small></h3>
+  <ol class="ciclo">
+    <li><span class="num" aria-hidden="true">1</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">upload_file</span>Carregar a música e a letra</h4><p>Entrar na etapa Marcar linhas chama <code>POST /api/sync/load</code> sozinho. O servidor limpa a letra com <code>clean_lyrics</code> e devolve as linhas já limpas, o endereço do áudio e a <code>source_key</code>, que identifica os arquivos. No modo <code>mix</code>, o player toca a música original. No modo <code>stems</code>, o servidor confere e converte as duas faixas e toca a mistura delas.</p><a class="arquivo" href="gh:onemoresong/web/routes/generate.py#L46-L57">routes/generate.py#L46</a></div><div class="ciclo-s"><span class="chip mono">lines</span><span class="chip mono">audio_url</span><span class="chip mono">source_key</span></div></li>
+    <li><span class="num" aria-hidden="true">2</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>Tocar</h4><p>Com o player parado, o primeiro Enter só dá o play e não marca nada. Espaço toca e pausa. O botão <code>0,75×</code> desacelera a música para {{fato:sync.velocidade_lenta}} da velocidade. O tempo marcado é sempre o da música, então a velocidade não muda o resultado.</p><a class="arquivo" href="gh:frontend/js/sync.js#L322-L330">sync.js#L322</a></div><div class="ciclo-s"><span class="chip neutro">nada gravado</span></div></li>
+    <li><span class="num" aria-hidden="true">3</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">keyboard_return</span>Enter: o início</h4><p>Apertar o Enter grava o tempo atual, arredondado ao centésimo de segundo, como início da linha da vez. A linha fica na tela com uma barra que enche enquanto a tecla está apertada.</p><a class="arquivo" href="gh:frontend/js/sync.js#L255-L267">sync.js#L255</a></div><div class="ciclo-s"><span class="chip ok mono">marks[i]</span></div></li>
+    <li style="--c: var(--dv5)"><span class="num" aria-hidden="true">4</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">timer</span>Soltar: o fim, se segurou</h4><p>Soltar antes de {{fato:sync.segurar_ms}} ms só passa a vez para a próxima linha. Soltar depois disso grava também o fim, no instante da soltura, e a barra avisa “solte para marcar o fim”. É o caso da nota longa seguida de silêncio: o fim marcado fecha a janela da linha ali.</p><a class="arquivo" href="gh:frontend/js/sync.js#L268-L280">sync.js#L268</a></div><div class="ciclo-s"><span class="chip ok mono">ends[i]</span></div></li>
+    <li><span class="num" aria-hidden="true">5</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">table_rows</span>Conferir na tabela</h4><p>Cada linha tem início e fim editáveis, aceitos como <code>83.5</code>, <code>83,5</code> ou <code>1:23.5</code>, e botões de {{fato:sync.ajuste_s}} s para mais e para menos. Apagar a célula remove a marcação. “Ouvir esta linha” toca do início até o fim marcado ou até a próxima marcação. Clicar numa linha volta {{fato:sync.recuo_s}} s antes dela, mostra uma contagem de {{fato:sync.preroll_n}} na tela e toca, para remarcar.</p><a class="arquivo" href="gh:frontend/js/sync.js#L286-L363">sync.js#L286</a></div><div class="ciclo-s"><span class="chip mono">sync.errors</span></div></li>
+    <li style="--c: var(--dv1)"><span class="num cheio" aria-hidden="true">6</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">send</span>Gerar</h4><p>O navegador manda a tabela em <code>sync.rows</code>, uma linha por verso: número, início, fim e letra, com célula vazia onde não houve marcação. O servidor confere se a música e a letra são as mesmas do carregamento, passa as linhas por <code>marks_from_rows</code> e entrega <code>anchors</code> e <code>ends</code> ao <a class="termo" href="#termo-job">job</a>. Linha sem marcação não é erro: o alinhamento a encaixa entre as vizinhas marcadas.</p><a class="arquivo" href="gh:onemoresong/web/routes/generate.py#L64-L72">routes/generate.py#L64</a></div><div class="ciclo-s"><span class="chip ok mono">anchors</span><span class="chip ok mono">ends</span></div></li>
+  </ol>
+
+  <h3 class="sub-h">As teclas <small>só valem com o foco fora de campos de texto</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Tecla</th><th scope="col">Efeito</th><th scope="col">Ignorada quando</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>Enter</code><small>ou o Enter do teclado numérico</small></th><td data-r="Efeito">Com a música tocando, marca o início da linha da vez. Parada, só dá o play.</td><td data-r="Ignorada quando">Outro Enter ainda está apertado, a contagem de remarcar está na tela, o aperto é repetição automática da tecla ou vem menos de {{fato:sync.tremida_ms}} ms depois do anterior.</td></tr>
+      <tr><th scope="row"><code>Enter</code> segurado<small>{{fato:sync.segurar_ms}} ms ou mais</small></th><td data-r="Efeito">Ao soltar, grava também o fim da linha.</td><td data-r="Ignorada quando">O fim cairia antes do início, ou depois do início de uma linha de baixo já marcada. Nesse caso só o início fica.</td></tr>
+      <tr><th scope="row"><code>Espaço</code></th><td data-r="Efeito">Toca ou pausa.</td><td data-r="Ignorada quando">Foco num campo de texto, num menu aberto ou numa janela sobreposta.</td></tr>
+      <tr><th scope="row"><code>⌫</code> ou Desfazer</th><td data-r="Efeito">Volta a vez uma linha e apaga o início e o fim dela.</td><td data-r="Ignorada quando">A vez já está na primeira linha.</td></tr>
+      <tr><th scope="row"><code>Esc</code></th><td data-r="Efeito">Pausa e cancela a contagem de remarcar.</td><td data-r="Ignorada quando">Mesmas condições do Espaço.</td></tr>
+      <tr><th scope="row"><code>←</code> <code>→</code></th><td data-r="Efeito">Volta ou avança {{fato:sync.pulo_s}} s. Segurar repete.</td><td data-r="Ignorada quando">Mesmas condições do Espaço.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t"><h3>Um Enter errado nunca apaga o trabalho feito</h3><p>As regras de proteção são silenciosas: o aperto que não vale é descartado, sem mensagem, e a vez não anda. Elas existem porque marcar no ritmo da música gera apertos duplos, apertos atrasados e teclas que o navegador perde. Os comentários de <a class="arquivo" href="gh:frontend/js/sync.js#L253-L343">sync.js</a> dão o porquê de cada uma.</p></div>
+    <ol class="lista-num blocos">
+      <li><b>Tremida da tecla</b><span>Um aperto menos de {{fato:sync.tremida_ms}} ms depois do anterior é ignorado. Sem isso, um toque duplo marcaria duas linhas no mesmo instante.</span></li>
+      <li><b>Distância mínima da linha anterior</b><span>O início precisa ficar pelo menos {{fato:sync.passo_s}} s depois da maior marcação das linhas de cima. Um aperto que empata ou passa para trás “não vale, em vez de apagar a anterior”, diz o comentário de <a class="arquivo" href="gh:frontend/js/sync.js#L258-L260">sync.js#L258</a>.</span></li>
+      <li><b>Um Enter de cada vez</b><span>Enquanto um Enter está apertado, outro não marca, e a repetição automática da tecla segurada também não. Sem isso, segurar para marcar o fim geraria várias marcações.</span></li>
+      <li><b>Soltura perdida</b><span>Se o navegador perde a soltura e o Enter parece apertado há mais de {{fato:sync.soltura_s}} s, o próximo Enter fecha a linha anterior sem fim e segue. Trocar de janela com o Enter apertado faz o mesmo: o início vale e a vez passa adiante.</span></li>
+      <li><b>Remarcar limpa o que ficaria fora de ordem</b><span>Uma marcação nova apaga os inícios das linhas de baixo que ficariam antes dela e os fins que passariam por cima dela.</span></li>
+    </ol>
+  </div>
+
+  <h3 class="sub-h">O que o servidor recebe <small>dado simulado</small></h3>
+  <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>POST /api/jobs · campo sync · simulado</span></div>
+<pre class="json">{
+  <span class="jk">"source_key"</span><span class="jp">:</span> [<span class="js">"/tmp/envios/musica.mp3"</span>, <span class="js">"None"</span>, <span class="js">"None"</span>],
+  <span class="jk">"lines"</span><span class="jp">:</span> [<span class="js">"Primeira linha simulada"</span>, <span class="js">"Segunda linha, nota longa"</span>, <span class="js">"Terceira linha sem marcação"</span>],
+  <span class="jk">"rows"</span><span class="jp">:</span> [
+    [<span class="jnum">1</span>, <span class="js">"0:12.40"</span>, <span class="js">""</span>, <span class="js">"Primeira linha simulada"</span>],
+    [<span class="jnum">2</span>, <span class="js">"0:15.85"</span>, <span class="js">"0:21.10"</span>, <span class="js">"Segunda linha, nota longa"</span>],
+    [<span class="jnum">3</span>, <span class="js">""</span>, <span class="js">""</span>, <span class="js">"Terceira linha sem marcação"</span>]
+  ]
+}</pre>
+  <figcaption>Dado simulado: a letra e os tempos são inventados. O corpo do pedido também traz a origem, a letra e as <code>options</code> (<a href="#opcoes">Opções</a>). Montado em <a class="arquivo" href="gh:frontend/js/job.js#L36-L40">job.js#L36</a>.</figcaption></figure>
+  <dl class="campos">
+    <div><dt>source_key</dt><dd>Os caminhos de <code>mix</code>, <code>vocals</code> e <code>instrumental</code>, nessa ordem, com <code>"None"</code> no que não existe. Se não bate com a origem do pedido, a geração é recusada.</dd></div>
+    <div><dt>lines</dt><dd>As linhas devolvidas pelo carregamento. O servidor compara com <code>clean_lyrics</code> da letra atual; os índices das âncoras apontam para elas.</dd></div>
+    <div><dt>rows</dt><dd>Número, início, fim e letra. <code>marks_from_rows</code> lê só a segunda e a terceira coluna e ignora célula vazia. Neste caso simulado, saem <code>anchors = {0: 12.4, 1: 15.85}</code> e <code>ends = {1: 21.1}</code>, e a linha 3 fica para o alinhamento encaixar depois da 2.</dd></div>
+  </dl>
+
+  <h3 class="sub-h">Quando a marcação é recusada <small>na ordem em que o código confere; números de linha e tempos ilustrativos</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Mensagem literal</th><th scope="col">Quando</th><th scope="col">O que corrigir</th><th scope="col">Onde aparece</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Antes de carregar, no navegador (<code>stepError('musica')</code>)</th></tr>
+      <tr><th scope="row"><code>Espere o envio dos arquivos terminar.</code><small>nav.js#L26</small></th><td data-r="Quando">Um envio ainda está em andamento.</td><td data-r="O que corrigir">Esperar.</td><td data-r="Onde aparece">aviso na tela</td></tr>
+      <tr><th scope="row"><code>Cole a letra: na sincronização assistida é ela que você marca.</code><small>nav.js#L28</small></th><td data-r="Quando">Letra vazia depois da limpeza básica do navegador.</td><td data-r="O que corrigir">Colar a letra na etapa Música e letra.</td><td data-r="Onde aparece">aviso na tela</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Ao carregar, no servidor (<code>POST /api/sync/load</code>)</th></tr>
+      <tr><th scope="row"><code>Cole a letra na etapa Música e letra: a sincronização assistida precisa dela.</code><small>generate.py#L50-L52</small></th><td data-r="Quando">A letra ficou vazia depois de <code>clean_lyrics</code>, que remove mais coisas que a limpeza do navegador.</td><td data-r="O que corrigir">Colar a letra de verdade, não só cabeçalhos ou marcas de seção.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row">As recusas de arquivo e de duração das faixas</th><td data-r="Quando">Arquivo sumido da sessão, ou faixas com durações diferentes no modo <code>stems</code>.</td><td data-r="O que corrigir">Ver a tabela de <a href="#origem">O que entra</a>.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Ao editar a tabela, no navegador</th></tr>
+      <tr><th scope="row"><code>Tempo inválido: “1m23”. Use segundos (83.5) ou minutos:segundos (1:23.5).</code><small>util.js#L75</small></th><td data-r="Quando">O texto da célula não é segundos nem minutos:segundos.</td><td data-r="O que corrigir">Reescrever no formato aceito.</td><td data-r="Onde aparece">célula e linha em vermelho</td></tr>
+      <tr><th scope="row"><code>Tempo negativo na linha 4.</code><small>events.js#L178</small></th><td data-r="Quando">Tempo digitado abaixo de zero.</td><td data-r="O que corrigir">Corrigir o tempo.</td><td data-r="Onde aparece">célula e linha em vermelho</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Ao sair da etapa, no navegador (<code>syncReadyError</code>)</th></tr>
+      <tr><th scope="row"><code>Espere o áudio carregar.</code><small>sync.js#L73</small></th><td data-r="Quando">O carregamento ainda não respondeu.</td><td data-r="O que corrigir">Esperar.</td><td data-r="Onde aparece">aviso; não avança</td></tr>
+      <tr><th scope="row"><code>Carregue a letra e a música para marcar as linhas.</code><small>sync.js#L74</small></th><td data-r="Quando">O carregamento falhou.</td><td data-r="O que corrigir">Clicar em “Tentar de novo”.</td><td data-r="Onde aparece">aviso; não avança</td></tr>
+      <tr><th scope="row"><code>A música ou a letra mudou depois de carregar. Carregue de novo para marcar a versão atual.</code><small>sync.js#L75</small></th><td data-r="Quando">Outro arquivo, outro modo ou outra letra depois do carregamento.</td><td data-r="O que corrigir">“Carregar de novo”, que apaga as marcações.</td><td data-r="Onde aparece">aviso; não avança</td></tr>
+      <tr><th scope="row"><code>A linha 4 tem fim, mas não tem início.</code><small>sync.js#L371</small></th><td data-r="Quando">O início foi apagado na tabela e o fim ficou.</td><td data-r="O que corrigir">Dar um início ou apagar o fim.</td><td data-r="Onde aparece">faixa vermelha com a primeira mensagem e “(+N)”</td></tr>
+      <tr><th scope="row"><code>O fim da linha 4 (0:41.00) precisa ficar depois do início (0:41.20).</code><small>sync.js#L372</small></th><td data-r="Quando">Edição deixou o fim antes do início ou igual a ele.</td><td data-r="O que corrigir">Ajustar um dos dois.</td><td data-r="Onde aparece">faixa vermelha</td></tr>
+      <tr><th scope="row"><code>A linha 5 (0:40.90) não pode começar antes da linha 4 (0:41.20).</code><small>sync.js#L376</small></th><td data-r="Quando">Edição pôs um início antes do início de uma linha de cima.</td><td data-r="O que corrigir">Corrigir a ordem.</td><td data-r="Onde aparece">faixa vermelha</td></tr>
+      <tr><th scope="row"><code>O fim da linha 4 passa do início da linha 5.</code><small>sync.js#L377</small></th><td data-r="Quando">O fim de uma linha ficou depois do início da seguinte marcada.</td><td data-r="O que corrigir">Encurtar o fim.</td><td data-r="Onde aparece">faixa vermelha</td></tr>
+      <tr><th scope="row"><code>Marque o início de pelo menos uma linha (de preferência de todas).</code><small>sync.js#L78</small></th><td data-r="Quando">Nenhuma marcação.</td><td data-r="O que corrigir">Marcar pelo menos uma linha.</td><td data-r="Onde aparece">aviso; não avança</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Ao gerar, no servidor (<code>POST /api/jobs</code>, depois das opções)</th></tr>
+      <tr><th scope="row"><code>A música ou a letra mudou depois de carregar. Clique em “Carregar letra e música” de novo.</code><small>generate.py#L67-L69</small></th><td data-r="Quando"><code>source_key</code> ou <code>lines</code> não batem com a origem e a letra do pedido.</td><td data-r="O que corrigir">Voltar à etapa Marcar linhas e carregar de novo.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row"><code>Tempo inválido: '1m23'. Use segundos (83.5) ou minutos:segundos (1:23.5).</code><small>marks.py#L28</small></th><td data-r="Quando">Célula ilegível. Confere linha a linha, de cima para baixo, o início antes do fim.</td><td data-r="O que corrigir">Corrigir o tempo.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row"><code>Tempo negativo na linha 4.</code><small>marks.py#L36</small></th><td data-r="Quando">Tempo abaixo de zero.</td><td data-r="O que corrigir">Corrigir o tempo.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row"><code>A linha 4 tem fim, mas não tem início.</code><small>marks.py#L47</small></th><td data-r="Quando">Fim sem início na mesma linha.</td><td data-r="O que corrigir">Dar um início ou apagar o fim.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row"><code>O fim da linha 4 (0:41.00) precisa ficar depois do início (0:41.20).</code><small>marks.py#L51-L53</small></th><td data-r="Quando">Fim antes do início ou igual a ele.</td><td data-r="O que corrigir">Ajustar um dos dois.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row"><code>As marcações precisam estar em ordem: a linha 5 (0:40.90) não pode começar antes da linha 4 (0:41.20).</code><small>marks.py#L57-L61</small></th><td data-r="Quando">Depois de ler todas as linhas, um início não cresce em relação ao da linha marcada antes.</td><td data-r="O que corrigir">Corrigir a ordem.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row"><code>O fim da linha 4 (0:43.00) passa do início da linha 5 (0:42.10).</code><small>marks.py#L62-L66</small></th><td data-r="Quando">Um fim invade a linha marcada seguinte.</td><td data-r="O que corrigir">Encurtar o fim.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+      <tr><th scope="row"><code>Marque o início de pelo menos uma linha (de preferência de todas).</code><small>generate.py#L71-L72</small></th><td data-r="Quando">A tabela chegou sem nenhum início.</td><td data-r="O que corrigir">Marcar pelo menos uma linha.</td><td data-r="Onde aparece">400 e aviso</td></tr>
+    </tbody>
+  </table>
+  <div class="nota barra" style="--c: var(--info)"><span class="material-symbols-rounded" aria-hidden="true">info</span><div><p><b>Duas listas, uma regra.</b> O navegador repete as regras de <code>marks_from_rows</code> só para avisar antes de enviar; a conferência que vale é a do servidor. As mensagens não são iguais: o navegador confere primeiro todos os fins, depois a ordem, depois os tempos ilegíveis, e mostra só a primeira mensagem com a contagem das outras. O servidor confere linha a linha e para no primeiro erro.</p></div></div>
+
+  <h3 class="sub-h">Quando a música ou a letra muda depois de carregar</h3>
+  <div class="grade" style="--cols: 2; --min: 280px">
+    <article class="cartao" style="--c: var(--warning)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">sync_problem</span>no navegador</span>
+      <h3>A etapa avisa e trava</h3>
+      <p>Trocar o modo, remover ou trocar um arquivo, ou editar a letra compara os ids dos envios e a letra limpa com os do carregamento. A letra é comparada {{fato:sync.letra_espera_ms}} ms depois da última tecla. Se algo mudou, a etapa mostra “A música ou a letra mudou depois de carregar” com o botão “Carregar de novo”, e não deixa avançar.</p>
+      <p class="nao"><b>Não:</b> aproveita as marcações. Carregar de novo zera todas, porque os índices das linhas podem ter mudado.</p>
+      <a class="arquivo" href="gh:frontend/js/sync.js#L51-L53">sync.js#L51</a>
+    </article>
+    <article class="cartao" style="--c: var(--danger)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">gpp_bad</span>no servidor</span>
+      <h3>A geração é recusada</h3>
+      <p>Mesmo que o aviso do navegador falhe, <code>POST /api/jobs</code> compara a <code>source_key</code> com a origem do pedido e as linhas com <code>clean_lyrics</code> da letra enviada. Qualquer diferença devolve 400 antes de o job entrar na <a class="termo" href="#termo-fila">fila</a>.</p>
+      <p class="nao"><b>Não:</b> tenta remapear as marcações para a letra nova.</p>
+      <a class="arquivo" href="gh:onemoresong/web/routes/generate.py#L66-L69">routes/generate.py#L66</a>
+    </article>
+  </div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que a marcação não faz</h3>
+    <ul>
+      <li><b>Marcar palavras</b><span>Só linhas. O tempo de cada palavra dentro da linha continua vindo do alinhamento, agora restrito à janela entre as marcações (<a href="#letra">Sincronia da letra</a>).</span></li>
+      <li><b>Funcionar sem letra</b><span>A sincronização assistida exige letra colada. Sem letra, o caminho é a <a class="termo" href="#termo-transcricao">transcrição</a>, sem marcação.</span></li>
+      <li><b>Guardar as marcações</b><span>Elas vivem só na memória da página. Recarregar a página ou carregar de novo apaga tudo. No disco, entram apenas na chave do <a class="termo" href="#termo-cache">cache</a> da etapa 2, e por isso remarcar refaz o alinhamento, mas não a separação (<a href="#no-disco">No disco</a>).</span></li>
+      <li><b>Mostrar o aviso de qualidade</b><span>Com marcações, quem usa já conferiu o tempo das linhas, e o <a class="termo" href="#termo-aviso-de-qualidade">aviso de qualidade</a> não aparece (<a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L88-L89">timed.py#L88</a>; ver <a href="#aviso">Aviso</a>).</span></li>
+      <li><b>Explicar o aperto descartado</b><span>As proteções do Enter não mostram mensagem: o aperto some e a vez fica na mesma linha.</span></li>
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,1351 @@
+{
+ "abertura": "Casos que juntos passam por todos os arquivos centrais. O primeiro vai do envio ao player; os outros dizem só o que muda.",
+ "fonte": "Dado simulado: nomes, ids, tamanhos, horários e tempos de cada etapa foram inventados. Mensagens, rótulos de progresso, chaves de cache e formatos são os que o código gera no commit 4dbced8.",
+ "atores": [
+  {
+   "id": "usuario",
+   "nome": "Quem usa",
+   "papel": "envia e escolhe",
+   "familia": "borda",
+   "icone": "person"
+  },
+  {
+   "id": "tela",
+   "nome": "Interface",
+   "papel": "frontend/",
+   "familia": "borda",
+   "icone": "web"
+  },
+  {
+   "id": "api",
+   "nome": "API local",
+   "papel": "FastAPI em 127.0.0.1",
+   "familia": "processamento",
+   "icone": "api"
+  },
+  {
+   "id": "fila",
+   "nome": "Fila",
+   "papel": "Worker de uma thread",
+   "familia": "processamento",
+   "icone": "queue"
+  },
+  {
+   "id": "separador",
+   "nome": "Separador",
+   "papel": "BS-RoFormer",
+   "familia": "processamento",
+   "icone": "call_split"
+  },
+  {
+   "id": "letra",
+   "nome": "Sincronia",
+   "papel": "Whisper ou CTC",
+   "familia": "processamento",
+   "icone": "lyrics"
+  },
+  {
+   "id": "legenda",
+   "nome": "Legenda",
+   "papel": "ass.build_ass",
+   "familia": "processamento",
+   "icone": "subtitles"
+  },
+  {
+   "id": "ffmpeg",
+   "nome": "FFmpeg",
+   "papel": "programa externo",
+   "familia": "fora",
+   "icone": "movie"
+  },
+  {
+   "id": "cache",
+   "nome": "cache/",
+   "papel": "etapas 1 e 2",
+   "familia": "armazenamento",
+   "icone": "database"
+  },
+  {
+   "id": "output",
+   "nome": "output/",
+   "papel": "vídeo e legenda",
+   "familia": "armazenamento",
+   "icone": "folder"
+  },
+  {
+   "id": "youtube",
+   "nome": "YouTube Studio",
+   "papel": "fora do programa",
+   "familia": "fora",
+   "icone": "upload"
+  }
+ ],
+ "casos": [
+  {
+   "id": "sem-letra",
+   "titulo": "MP3 sem letra: o Whisper transcreve e o vídeo sai",
+   "grupo": "Como termina",
+   "resumo": "O caminho inteiro: do envio de uma música misturada, sem letra colada, até o player com o MP4 pronto. É o caso de referência; os outros dizem só o que muda.",
+   "termina_em": [
+    {
+     "rotulo": "job",
+     "valor": "done",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "mode",
+     "valor": "transcription",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "warning",
+     "valor": "null",
+     "tom": "ok"
+    }
+   ],
+   "chip": "caso completo",
+   "e_se": [
+    {
+     "titulo": "a mesma música for gerada de novo com outra cor?",
+     "texto": "As etapas 1 e 2 saem do cache: a pasta pelo SHA-256 já tem as faixas e o timings_<chave>.json bate. Só a legenda e o vídeo são refeitos."
+    },
+    {
+     "titulo": "a placa não for NVIDIA?",
+     "texto": "O h264_nvenc falha e o libx264 assume; ver o caso sem-nvidia."
+    },
+    {
+     "titulo": "o Whisper não achar nada?",
+     "texto": "O job termina em erro pedindo a letra; ver o caso sem-reconhecer."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "20:14:03",
+     "dia": "ter 15/12",
+     "delta": "início",
+     "falha": false,
+     "titulo": "A música sobe para a pasta temporária",
+     "rotulo": "POST /api/uploads",
+     "de": [
+      "usuario",
+      "tela"
+     ],
+     "para": [
+      "api"
+     ],
+     "narrativa": [
+      "Quem usa arrasta o MP3 para a etapa Música e letra. A interface manda o arquivo com kind=audio.",
+      "A API confere a extensão contra UPLOAD_KINDS, copia em blocos de 1 MB para uma pasta com id aleatório e pede a duração ao ffprobe."
+     ],
+     "tempo": [
+      {
+       "tipo": "regra",
+       "texto": "sem limite de tamanho no código"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "pasta temporária da sessão",
+       "estado": "1 pasta nova com o MP3"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/web/uploads.py#L55-L76",
+      "gh:onemoresong/web/routes/generate.py#L31-L37"
+     ],
+     "entra": {
+      "tipo": "texto",
+      "rotulo": "multipart",
+      "conteudo": "kind=audio\nfile=Canção de Exemplo.mp3"
+     },
+     "sai": {
+      "tipo": "json",
+      "conteudo": {
+       "id": "4b07d2…",
+       "kind": "audio",
+       "name": "Canção de Exemplo.mp3",
+       "size": 8412331,
+       "duration": 214.6,
+       "url": "/api/uploads/4b07d2…/file"
+      }
+     }
+    },
+    {
+     "hora": "20:14:41",
+     "dia": "ter 15/12",
+     "delta": "+38 s",
+     "falha": false,
+     "titulo": "O pedido de geração entra na fila",
+     "rotulo": "POST /api/jobs",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api",
+      "fila"
+     ],
+     "narrativa": [
+      "Sem letra e sem marcações, o corpo leva só o modo, o id do envio e as opções de visual. payloads.make_source e make_options validam; qualquer ValueError volta como 400.",
+      "Validado, o Worker recebe a tarefa e a resposta já é o job em queued."
+     ],
+     "tempo": [
+      {
+       "tipo": "espera",
+       "texto": "a vez na fila: uma geração por vez"
+      }
+     ],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/web/routes/generate.py#L59-L90",
+      "gh:onemoresong/web/jobs.py#L41-L48"
+     ],
+     "entra": {
+      "tipo": "json",
+      "rotulo": "corpo",
+      "conteudo": {
+       "mode": "mix",
+       "audio": "4b07d2…",
+       "lyrics": "",
+       "options": {
+        "resolution": "1080p",
+        "fill_mode": "sweep",
+        "countdown": "dots"
+       }
+      }
+     },
+     "sai": {
+      "tipo": "json",
+      "conteudo": {
+       "id": "9f3c1e…",
+       "kind": "generate",
+       "state": "queued",
+       "progress": 0.0,
+       "label": "Na fila",
+       "result": null,
+       "error": null,
+       "queue_position": 0
+      }
+     }
+    },
+    {
+     "hora": "20:14:41",
+     "dia": "ter 15/12",
+     "delta": "+0,2 s",
+     "falha": false,
+     "titulo": "A separação grava as duas faixas no cache",
+     "rotulo": "label: Separando a voz do instrumental",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "separador",
+      "cache"
+     ],
+     "narrativa": [
+      "A pasta do cache tem o nome do SHA-256 do conteúdo do MP3. Vazia, o separador escreve numa pasta .sep- temporária e só move vocals.wav e instrumental.wav no fim.",
+      "A barra fica em 0% até o fim desta etapa: a separação não informa progresso interno."
+     ],
+     "tempo": [
+      {
+       "tipo": "regra",
+       "texto": "fatia 0 → 55% da barra"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "cache/<sha256>/",
+       "estado": "vocals.wav e instrumental.wav novos"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/pipeline.py#L138-L139",
+      "gh:onemoresong/audio/separation.py#L56-L80",
+      "gh:onemoresong/cache.py#L28-L32"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "conteudo": "cache/1d821eae4392f233db5037eb84f95aa369a10fa484367c0bc8a8a1d783ef9ca9/vocals.wav\ncache/1d821eae4392f233db5037eb84f95aa369a10fa484367c0bc8a8a1d783ef9ca9/instrumental.wav"
+     }
+    },
+    {
+     "hora": "20:15:49",
+     "dia": "ter 15/12",
+     "delta": "+68 s",
+     "falha": false,
+     "titulo": "O Whisper transcreve e o resultado vira cache",
+     "rotulo": "label: Sincronizando a letra",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "letra",
+      "cache"
+     ],
+     "narrativa": [
+      "Sem letra colada, get_timed_lyrics calcula a chave (versão do cache, identidade do vocals.wav, letra, idioma, marcações) e não acha o arquivo. O Whisper large-v3 transcreve a voz separada e o agrupamento próprio quebra em linhas de até 42 caracteres.",
+      "assess_quality confere o idioma (0,97 ≥ 0,6), a cobertura da voz ativa e a mediana de confiança: nada acende, warning fica null."
+     ],
+     "tempo": [
+      {
+       "tipo": "regra",
+       "texto": "fatia 55 → 75%"
+      },
+      {
+       "tipo": "limite",
+       "texto": "idioma ≥ 0,6; cobertura ≥ 0,4; mediana ≥ 0,5"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "cache/<sha256>/",
+       "estado": "timings_7a548a37e89f8a0a.json novo"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/lyrics/timed.py#L68-L99",
+      "gh:onemoresong/lyrics/quality.py#L37-L57"
+     ],
+     "sai": {
+      "tipo": "json",
+      "rotulo": "timings_7a548a37e89f8a0a.json (trecho)",
+      "conteudo": {
+       "lines": [
+        [
+         {
+          "text": "Primeira",
+          "start": 12.41,
+          "end": 12.9
+         },
+         {
+          "text": "linha",
+          "start": 12.9,
+          "end": 13.52
+         }
+        ]
+       ],
+       "mode": "transcription",
+       "language": "pt",
+       "language_prob": 0.97,
+       "coverage": 0.88,
+       "warning": null
+      }
+     }
+    },
+    {
+     "hora": "20:15:57",
+     "dia": "ter 15/12",
+     "delta": "+8 s",
+     "falha": false,
+     "titulo": "A legenda ASS é escrita em output/",
+     "rotulo": "label: Gerando a legenda",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "legenda",
+      "output"
+     ],
+     "narrativa": [
+      "O pipeline pede a duração do instrumental (para a marca d'água e a tela final) e chama build_ass. A abertura de 2,5 s cabe antes da primeira linha (12,41 s), então nada de silêncio é acrescentado antes.",
+      "Cada linha vira um evento com \\kf em centésimos arredondados de forma acumulada."
+     ],
+     "tempo": [
+      {
+       "tipo": "regra",
+       "texto": "fatia 75 → 78%"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "output/",
+       "estado": "Canção de Exemplo - karaoke.ass novo"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/pipeline.py#L144-L149",
+      "gh:onemoresong/ass/build.py#L35-L161"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "rotulo": "um evento do .ass",
+      "conteudo": "{\\an5\\pos(960,615)}{\\k300}{\\kf10}My {\\kf290}mind {\\kf50}doth {\\kf132}protest"
+     }
+    },
+    {
+     "hora": "20:15:58",
+     "dia": "ter 15/12",
+     "delta": "+1 s",
+     "falha": false,
+     "titulo": "O FFmpeg queima a legenda e grava o MP4",
+     "rotulo": "label: Gerando o vídeo",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "ffmpeg",
+      "output"
+     ],
+     "narrativa": [
+      "render_video monta um único -filter_complex (fundo, ass, áudio) e tenta o h264_nvenc. O progresso vem do out_time_us que o FFmpeg imprime.",
+      "Código de saída 0 no primeiro encoder: o libx264 nem é tentado."
+     ],
+     "tempo": [
+      {
+       "tipo": "regra",
+       "texto": "fatia 78 → 100%, pelo -progress"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "output/",
+       "estado": "Canção de Exemplo - karaoke.mp4 novo"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/render.py#L226-L244"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "conteudo": "output/Canção de Exemplo - karaoke.mp4"
+     }
+    },
+    {
+     "hora": "20:16:18",
+     "dia": "ter 15/12",
+     "delta": "+20 s",
+     "falha": false,
+     "titulo": "O job termina e o Publicar ganha o estado",
+     "rotulo": "state: done",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "api",
+      "output"
+     ],
+     "narrativa": [
+      "A tarefa devolve summarize(result): número de linhas, modo, idioma, aviso e os links dos arquivos. Antes, publish.create_state grava o .publicar.json ao lado do vídeo; se falhar, o vídeo continua valendo e o erro vai para o log."
+     ],
+     "tempo": [],
+     "tabelas": [
+      {
+       "tabela": "output/",
+       "estado": "Canção de Exemplo - karaoke.publicar.json novo"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/web/routes/generate.py#L76-L87",
+      "gh:onemoresong/web/payloads.py#L54-L67"
+     ],
+     "sai": {
+      "tipo": "json",
+      "conteudo": {
+       "state": "done",
+       "progress": 1.0,
+       "label": "Pronto",
+       "result": {
+        "seconds": 97,
+        "lines": 31,
+        "mode": "transcription",
+        "language": "pt",
+        "language_name": "Português",
+        "language_prob": 0.97,
+        "anchors": 0,
+        "ends": 0,
+        "provided_stems": false,
+        "warning": null,
+        "video": {
+         "name": "Canção de Exemplo - karaoke.mp4",
+         "url": "/api/output/Canção de Exemplo - karaoke.mp4"
+        },
+        "subtitles": {
+         "name": "Canção de Exemplo - karaoke.ass"
+        },
+        "publish": "Canção de Exemplo - karaoke.mp4"
+       }
+      }
+     }
+    },
+    {
+     "hora": "20:16:18",
+     "dia": "ter 15/12",
+     "delta": "+0,7 s",
+     "falha": false,
+     "titulo": "A interface vê o fim e mostra o player",
+     "rotulo": "GET /api/jobs/{id}",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api",
+      "usuario"
+     ],
+     "narrativa": [
+      "A interface pergunta pelo job a cada 700 ms. Com done, troca a barra pelo player, os botões de baixar o MP4 e o ASS e o botão Publicar."
+     ],
+     "tempo": [
+      {
+       "tipo": "regra",
+       "texto": "polling a cada 700 ms"
+      }
+     ],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:frontend/js/job.js#L52-L67"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letra-colada",
+   "titulo": "Letra colada numa voz difícil: o aviso acende",
+   "grupo": "Como termina",
+   "resumo": "Mesmo caminho do caso sem-letra até a etapa 2. Com a letra colada, o alinhamento CTC acha os tempos, mas a mediana de confiança fica baixa e o vídeo sai com aviso.",
+   "termina_em": [
+    {
+     "rotulo": "job",
+     "valor": "done",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "mode",
+     "valor": "alignment",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "warning",
+     "valor": "preenchido",
+     "tom": "aviso"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "quem usa seguir o aviso?",
+     "texto": "Marca as linhas ouvindo a música e gera de novo; ver o caso assistida. A separação não se repete."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "21:02:10",
+     "dia": "ter 15/12",
+     "delta": "início",
+     "falha": false,
+     "titulo": "A letra entra limpa",
+     "rotulo": "clean_lyrics",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api"
+     ],
+     "narrativa": [
+      "O corpo de POST /api/jobs leva lyrics. clean_lyrics tira o cabeçalho do Genius e troca letras cirílicas disfarçadas, como o е de um texto copiado."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/lyrics/clean.py#L34"
+     ],
+     "entra": {
+      "tipo": "antes_depois",
+      "conteudo": {
+       "antes_rotulo": "colado",
+       "antes": "12 Contributors\nCanção de Exemplo Lyrics\n[Refrão]\nNo mеio da noite",
+       "depois": "No meio da noite"
+      }
+     }
+    },
+    {
+     "hora": "21:02:11",
+     "dia": "ter 15/12",
+     "delta": "+1 s",
+     "falha": false,
+     "titulo": "O CTC alinha e a confiança fica baixa",
+     "rotulo": "label: Sincronizando a letra",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "letra",
+      "cache"
+     ],
+     "narrativa": [
+      "O alinhamento forçado com o MMS e o Viterbi próprio acha um tempo para cada palavra. Na voz abafada, a mediana das confianças por linha fica em 0,06, abaixo de 0,15.",
+      "Sem marcações, assess_quality devolve o aviso que sugere a sincronização assistida."
+     ],
+     "tempo": [
+      {
+       "tipo": "limite",
+       "texto": "mediana do CTC ≥ 0,15"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "cache/<sha256>/",
+       "estado": "timings_<chave>.json novo, com o aviso"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/lyrics/timed.py#L80-L84",
+      "gh:onemoresong/lyrics/quality.py#L52-L54"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "rotulo": "warning",
+      "conteudo": "A voz desta música é difícil de reconhecer e a sincronização pode estar errada. Use a sincronização assistida: marque o início das linhas ouvindo a música."
+     }
+    },
+    {
+     "hora": "21:02:40",
+     "dia": "ter 15/12",
+     "delta": "+29 s",
+     "falha": false,
+     "titulo": "O vídeo sai, e o aviso aparece ao lado do player",
+     "rotulo": "state: done",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "tela",
+      "usuario"
+     ],
+     "narrativa": [
+      "As etapas 3 e 4 seguem iguais ao caso completo. O aviso não bloqueia nada: vai em result.warning e a interface o mostra junto do vídeo."
+     ],
+     "tempo": [],
+     "tabelas": [
+      {
+       "tabela": "output/",
+       "estado": "MP4 e ASS novos"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/web/payloads.py#L62-L66"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "assistida",
+   "titulo": "Sincronia assistida: Enter marca, segurar marca o fim",
+   "grupo": "Como termina",
+   "resumo": "Depois do aviso, quem usa marca o início de cada linha ouvindo a música. As marcações viram âncoras, o alinhamento roda em janelas entre elas e o aviso não é calculado.",
+   "termina_em": [
+    {
+     "rotulo": "job",
+     "valor": "done",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "anchors",
+     "valor": "31",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "warning",
+     "valor": "null",
+     "tom": "ok"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "a letra mudar depois de carregar?",
+     "texto": "A interface pede para carregar de novo e apaga as marcações. Se o pedido chegar mesmo assim, a API recusa com 400: a source_key ou as linhas não batem."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "21:05:02",
+     "dia": "ter 15/12",
+     "delta": "início",
+     "falha": false,
+     "titulo": "A interface carrega o áudio e as linhas",
+     "rotulo": "POST /api/sync/load",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api"
+     ],
+     "narrativa": [
+      "A API limpa a letra, prepara o áudio do player (a música original, ou a mistura das faixas no modo stems) e devolve as linhas que serão marcadas, com a source_key que identifica a origem."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/web/routes/generate.py#L46-L57"
+     ],
+     "entra": {
+      "tipo": "json",
+      "conteudo": {
+       "mode": "mix",
+       "audio": "4b07d2…",
+       "lyrics": "No meio da noite\n…"
+      }
+     },
+     "sai": {
+      "tipo": "json",
+      "conteudo": {
+       "audio_url": "/api/uploads/4b07d2…/file",
+       "lines": [
+        "No meio da noite",
+        "…"
+       ],
+       "source_key": [
+        "…/Canção de Exemplo.mp3",
+        "None",
+        "None"
+       ]
+      }
+     }
+    },
+    {
+     "hora": "21:05:20",
+     "dia": "ter 15/12",
+     "delta": "+18 s",
+     "falha": false,
+     "titulo": "Enter marca o início; segurar marca o fim",
+     "rotulo": "Marcar linhas",
+     "de": [
+      "usuario"
+     ],
+     "para": [
+      "tela"
+     ],
+     "narrativa": [
+      "Cada Enter grava o tempo do player na linha atual. Segurado por 400 ms ou mais, o mesmo Enter também grava o fim quando é solto. Apertos a menos de 150 ms um do outro são ignorados."
+     ],
+     "tempo": [
+      {
+       "tipo": "limite",
+       "texto": "segurar ≥ 400 ms marca o fim"
+      },
+      {
+       "tipo": "limite",
+       "texto": "150 ms entre apertos"
+      }
+     ],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:frontend/js/sync.js#L38-L40",
+      "gh:frontend/js/sync.js#L266-L280"
+     ],
+     "sai": {
+      "tipo": "json",
+      "rotulo": "rows (3 primeiras)",
+      "conteudo": [
+       [
+        1,
+        "0:12.40",
+        "",
+        "No meio da noite"
+       ],
+       [
+        2,
+        "0:16.38",
+        "0:19.02",
+        "…"
+       ],
+       [
+        3,
+        "0:20.11",
+        "",
+        "…"
+       ]
+      ]
+     }
+    },
+    {
+     "hora": "21:09:47",
+     "dia": "ter 15/12",
+     "delta": "+4 min 27 s",
+     "falha": false,
+     "titulo": "A API valida as marcações e enfileira",
+     "rotulo": "POST /api/jobs com sync",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api",
+      "fila"
+     ],
+     "narrativa": [
+      "marks_from_rows converte a tabela em âncoras e fins e confere a ordem. A chave do cache muda porque as marcações entram nela; a separação vem do cache."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/web/routes/generate.py#L65-L72",
+      "gh:onemoresong/lyrics/marks.py#L40-L67"
+     ],
+     "entra": {
+      "tipo": "json",
+      "rotulo": "sync",
+      "conteudo": {
+       "source_key": [
+        "…"
+       ],
+       "lines": [
+        "…"
+       ],
+       "rows": [
+        [
+         1,
+         "0:12.40",
+         "",
+         "…"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "hora": "21:09:48",
+     "dia": "ter 15/12",
+     "delta": "+1 s",
+     "falha": false,
+     "titulo": "O alinhamento roda em janelas entre as marcações",
+     "rotulo": "label: Sincronizando a letra",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "letra",
+      "cache"
+     ],
+     "narrativa": [
+      "Cada linha marcada abre uma janela que vai até a próxima marcação (ou até o fim marcado). Com âncoras, o aviso não é calculado: quem usa já conferiu o tempo."
+     ],
+     "tempo": [
+      {
+       "tipo": "regra",
+       "texto": "janela começa 0,5 s antes da marcação"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "cache/<sha256>/",
+       "estado": "timings_b562ee15b76ed24c.json novo"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/lyrics/timed.py#L80-L84",
+      "gh:onemoresong/lyrics/align.py"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "faixas-proprias",
+   "titulo": "Faixas próprias: a separação é pulada",
+   "grupo": "Como termina",
+   "resumo": "Quem já tem o vocal e o instrumental envia os dois. A etapa 1 só confere a duração e converte para WAV; o resto é o caminho do caso completo.",
+   "termina_em": [
+    {
+     "rotulo": "job",
+     "valor": "done",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "provided_stems",
+     "valor": "true",
+     "tom": "ok"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "as durações diferirem?",
+     "texto": "A geração para; ver o caso faixas-desiguais."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "22:30:05",
+     "dia": "ter 15/12",
+     "delta": "início",
+     "falha": false,
+     "titulo": "O pedido chega com as duas faixas",
+     "rotulo": "POST /api/jobs",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api",
+      "fila"
+     ],
+     "narrativa": [
+      "Com mode=stems, make_source exige os dois ids e arquivos diferentes. O nome do vídeo sai do instrumental."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/web/payloads.py#L44-L51",
+      "gh:onemoresong/pipeline.py#L47-L61"
+     ],
+     "entra": {
+      "tipo": "json",
+      "conteudo": {
+       "mode": "stems",
+       "vocals": "a1c9…",
+       "instrumental": "e77b…",
+       "options": {}
+      }
+     }
+    },
+    {
+     "hora": "22:30:05",
+     "dia": "ter 15/12",
+     "delta": "+0,1 s",
+     "falha": false,
+     "titulo": "As faixas viram WAV no cache",
+     "rotulo": "label: Preparando as faixas enviadas",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "separador",
+      "cache"
+     ],
+     "narrativa": [
+      "A pasta do cache é o SHA-256 dos hashes das duas faixas, na ordem vocal e instrumental. As durações diferem 0,05 s, dentro da tolerância de 0,5 s; as duas viram WAV 44,1 kHz estéreo."
+     ],
+     "tempo": [
+      {
+       "tipo": "limite",
+       "texto": "diferença ≤ 0,5 s"
+      }
+     ],
+     "tabelas": [
+      {
+       "tabela": "cache/<sha256 do par>/",
+       "estado": "vocals.wav e instrumental.wav novos"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/cache.py#L35-L45",
+      "gh:onemoresong/audio/separation.py#L95-L120"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "faixas-desiguais",
+   "titulo": "Faixas de versões diferentes: a geração para",
+   "grupo": "Quando o dado chega torto",
+   "resumo": "O vocal e o instrumental vieram de exportações diferentes. A conferência de duração roda dentro do job e ele termina em erro, sem nada no cache.",
+   "termina_em": [
+    {
+     "rotulo": "job",
+     "valor": "error",
+     "tom": "erro"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "isso acontecer na sincronização assistida?",
+     "texto": "A conferência roda já ao carregar (/api/sync/load prepara o áudio do player) e a resposta é 400 com a mesma mensagem."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "22:41:30",
+     "dia": "ter 15/12",
+     "delta": "início",
+     "falha": false,
+     "titulo": "O pedido passa pela validação da API",
+     "rotulo": "POST /api/jobs",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api",
+      "fila"
+     ],
+     "narrativa": [
+      "As duas faixas existem e são diferentes: a API não tem como saber as durações sem o ffprobe, e enfileira."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/web/routes/generate.py#L59-L90"
+     ],
+     "sai": {
+      "tipo": "json",
+      "conteudo": {
+       "state": "queued",
+       "label": "Na fila"
+      }
+     }
+    },
+    {
+     "hora": "22:41:31",
+     "dia": "ter 15/12",
+     "delta": "+1 s",
+     "falha": true,
+     "titulo": "As durações diferem 3,15 s e o job termina em erro",
+     "rotulo": "state: error",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "separador",
+      "tela"
+     ],
+     "narrativa": [
+      "use_provided_stems compara as durações antes de escrever qualquer coisa no cache. O ValueError vira job.error com a mensagem limpa, que a interface mostra com o botão de tentar de novo."
+     ],
+     "tempo": [
+      {
+       "tipo": "limite",
+       "texto": "tolerância de 0,5 s"
+      }
+     ],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/audio/separation.py#L102-L111",
+      "gh:onemoresong/web/jobs.py#L66-L90"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "rotulo": "job.error",
+      "conteudo": "O vocal (3:41.20) e o instrumental (3:38.05) têm durações diferentes. As duas faixas precisam vir da mesma versão da música e começar no mesmo ponto; senão a letra fica fora de sincronia."
+     }
+    }
+   ]
+  },
+  {
+   "id": "marcas-fora-de-ordem",
+   "titulo": "Marcações fora de ordem: a tela segura, a API recusa",
+   "grupo": "Quando o dado chega torto",
+   "resumo": "Uma linha editada à mão na tabela ficou com início antes da linha anterior. A interface não deixa sair da etapa; se o pedido chegasse à API, ela responderia 400.",
+   "termina_em": [
+    {
+     "rotulo": "etapa",
+     "valor": "bloqueada",
+     "tom": "aviso"
+    },
+    {
+     "rotulo": "API",
+     "valor": "400",
+     "tom": "erro"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "o fim de uma linha passar do início da seguinte?",
+     "texto": "Também é recusado, com a mensagem própria de cada lado (JS e Python têm textos diferentes)."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "23:00:12",
+     "dia": "ter 15/12",
+     "delta": "início",
+     "falha": true,
+     "titulo": "A tabela mostra o erro e trava o avanço",
+     "rotulo": "validateMarks",
+     "de": [
+      "usuario"
+     ],
+     "para": [
+      "tela"
+     ],
+     "narrativa": [
+      "A linha 3 foi digitada como 0:15.80, antes da linha 2 (0:16.38). A linha fica marcada em vermelho e o primeiro erro aparece sobre a tabela."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:frontend/js/sync.js#L365-L381"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "rotulo": "na tela",
+      "conteudo": "A linha 3 (0:15.80) não pode começar antes da linha 2 (0:16.38)."
+     }
+    },
+    {
+     "hora": "23:00:12",
+     "dia": "ter 15/12",
+     "delta": "+0 s",
+     "falha": true,
+     "titulo": "A mesma regra no servidor, com outro texto",
+     "rotulo": "marks_from_rows",
+     "de": [
+      "api"
+     ],
+     "para": [
+      "tela"
+     ],
+     "narrativa": [
+      "marks_from_rows é a validação definitiva; o JavaScript repete as regras só para avisar antes. Pela API, a resposta é 400."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/lyrics/marks.py#L57-L62"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "rotulo": "HTTP 400 detail",
+      "conteudo": "As marcações precisam estar em ordem: a linha 3 (0:15.80) não pode começar antes da linha 2 (0:16.38)."
+     }
+    }
+   ]
+  },
+  {
+   "id": "sem-nvidia",
+   "titulo": "Sem GPU NVIDIA: o libx264 assume",
+   "grupo": "Quando o processamento não sai",
+   "resumo": "Mesmo caminho do caso completo até a etapa 4. O h264_nvenc falha, o erro é guardado, e o mesmo comando roda com o libx264.",
+   "termina_em": [
+    {
+     "rotulo": "job",
+     "valor": "done",
+     "tom": "ok"
+    },
+    {
+     "rotulo": "encoder",
+     "valor": "libx264",
+     "tom": "aviso"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "o libx264 também falhar?",
+     "texto": "O MP4 parcial é apagado, o .ass fica em output/ e o job termina com 'O FFmpeg não conseguiu gerar o vídeo:' seguido dos 2000 últimos caracteres do log de cada encoder."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "08:20:40",
+     "dia": "qua 16/12",
+     "delta": "início",
+     "falha": true,
+     "titulo": "O h264_nvenc sai com erro",
+     "rotulo": "ENCODERS[0]",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "ffmpeg"
+     ],
+     "narrativa": [
+      "Sem placa NVIDIA, o FFmpeg não abre o encoder e sai com código diferente de zero. render_video guarda '[h264_nvenc] <fim do log>' e segue."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/render.py#L24-L27",
+      "gh:onemoresong/render.py#L234-L242"
+     ]
+    },
+    {
+     "hora": "08:20:41",
+     "dia": "qua 16/12",
+     "delta": "+1 s",
+     "falha": false,
+     "titulo": "O libx264 grava o vídeo",
+     "rotulo": "ENCODERS[1]",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "ffmpeg",
+      "output"
+     ],
+     "narrativa": [
+      "O mesmo grafo de filtros roda com -preset medium -crf 20. A barra continua pelo -progress, mais devagar, porque agora é a CPU."
+     ],
+     "tempo": [],
+     "tabelas": [
+      {
+       "tabela": "output/",
+       "estado": "MP4 novo"
+      }
+     ],
+     "codigo": [
+      "gh:onemoresong/render.py#L26"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sem-reconhecer",
+   "titulo": "O Whisper não reconhece nada e pede a letra",
+   "grupo": "Quando o processamento não sai",
+   "resumo": "Uma faixa quase instrumental, sem letra colada. A transcrição devolve zero linhas e a etapa 2 para, sem gravar o cache.",
+   "termina_em": [
+    {
+     "rotulo": "job",
+     "valor": "error",
+     "tom": "erro"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "a transcrição devolver linhas, mas erradas?",
+     "texto": "O vídeo sai com aviso (idioma, cobertura ou confiança baixos), como no caso letra-colada, mas pedindo a letra."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "09:12:05",
+     "dia": "qua 16/12",
+     "delta": "início",
+     "falha": true,
+     "titulo": "A separação vem do cache, a transcrição volta vazia",
+     "rotulo": "label: Sincronizando a letra",
+     "de": [
+      "fila"
+     ],
+     "para": [
+      "letra"
+     ],
+     "narrativa": [
+      "transcribe_lyrics devolve uma lista vazia. get_timed_lyrics levanta o erro antes de calcular a cobertura e antes de gravar o timings_<chave>.json."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/lyrics/timed.py#L86-L89"
+     ],
+     "sai": {
+      "tipo": "texto",
+      "rotulo": "job.error",
+      "conteudo": "Não foi possível reconhecer a letra. Cole a letra para sincronizá-la."
+     }
+    }
+   ]
+  },
+  {
+   "id": "envio-manual",
+   "titulo": "Publicar com o envio direto desligado",
+   "grupo": "Publicar",
+   "resumo": "O vídeo está pronto. O passo Publicar entrega título, descrição, tags e thumbnail; sem a auditoria do Google, o envio é feito à mão no YouTube Studio.",
+   "termina_em": [
+    {
+     "rotulo": "youtube.enabled",
+     "valor": "false",
+     "tom": "aviso"
+    },
+    {
+     "rotulo": "youtube_id",
+     "valor": "null",
+     "tom": "aviso"
+    }
+   ],
+   "e_se": [
+    {
+     "titulo": "o envio direto estiver ligado?",
+     "texto": "POST /api/publish/{name}/upload entra na mesma fila, envia em pedaços de 8 MB e grava o youtube_id; ver Publicar."
+    }
+   ],
+   "etapas": [
+    {
+     "hora": "20:17:02",
+     "dia": "ter 15/12",
+     "delta": "início",
+     "falha": false,
+     "titulo": "A tela carrega os textos e a thumbnail",
+     "rotulo": "GET /api/publish/{name}",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api",
+      "output"
+     ],
+     "narrativa": [
+      "O estado lido do .publicar.json traz música, banda, estilo da thumbnail e os textos. A thumbnail é redesenhada pelo Pillow no estilo escolhido."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/web/routes/publish.py#L43-L51",
+      "gh:onemoresong/web/routes/publish.py#L93-L101"
+     ],
+     "sai": {
+      "tipo": "json",
+      "conteudo": {
+       "state": {
+        "video": "Canção de Exemplo - karaoke.mp4",
+        "song": "Canção de Exemplo",
+        "artist": "Banda Fictícia",
+        "style": "palco",
+        "cover": null,
+        "title": null,
+        "description": null,
+        "tags": null,
+        "youtube_id": null
+       },
+       "texts": {
+        "title": "Canção de Exemplo - Banda Fictícia (Karaoke)"
+       },
+       "thumb_url": "/api/output/Canção de Exemplo - karaoke.thumb.jpg",
+       "youtube": {
+        "audited": false,
+        "has_secret": false,
+        "connected": false,
+        "enabled": false
+       }
+      }
+     }
+    },
+    {
+     "hora": "20:17:02",
+     "dia": "ter 15/12",
+     "delta": "+0 s",
+     "falha": false,
+     "titulo": "O envio direto aparece desligado",
+     "rotulo": "youtube.status()",
+     "de": [
+      "tela"
+     ],
+     "para": [
+      "api"
+     ],
+     "narrativa": [
+      "O mesmo payload traz youtube.status(). Sem auditado: true em credenciais/youtube.json e sem um client_secret*.json, enabled é false e a tela mostra o caminho manual."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:onemoresong/publish/youtube.py#L61-L66"
+     ],
+     "sai": {
+      "tipo": "json",
+      "conteudo": {
+       "audited": false,
+       "has_secret": false,
+       "connected": false,
+       "enabled": false
+      }
+     }
+    },
+    {
+     "hora": "20:19:40",
+     "dia": "ter 15/12",
+     "delta": "+2 min 38 s",
+     "falha": false,
+     "titulo": "Quem usa sobe o vídeo à mão",
+     "rotulo": "YouTube Studio",
+     "de": [
+      "usuario"
+     ],
+     "para": [
+      "youtube"
+     ],
+     "narrativa": [
+      "Baixa o MP4 e a thumbnail, copia título, descrição e tags da tela e cola no Studio. O programa não sabe que o vídeo subiu: youtube_id continua null."
+     ],
+     "tempo": [],
+     "tabelas": "nada muda",
+     "codigo": [
+      "gh:frontend/js/publish.js"
+     ]
+    }
+   ]
+  }
+ ]
+}

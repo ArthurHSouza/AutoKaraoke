@@ -1,0 +1,510 @@
+{
+ "projeto": {
+  "nome": "One More Song",
+  "titulo_pagina": "Documentação técnica · One More Song",
+  "frase": "Karaokê automático, feito no seu computador.",
+  "repo_web": "https://github.com/ArthurHSouza/AutoKaraoke",
+  "icone_logo": "mic",
+  "voz": "direta, de quem mostra o arquivo que sai; sem adjetivo de venda",
+  "ideia": "a barra de progresso de uma geração, em quatro fatias fixas",
+  "imagem": "o job passando pelos quatro rótulos literais de pipeline.py com as fatias de STAGES; tempos simulados"
+ },
+ "carimbo": {
+  "sha": "4dbced8f06edf46f937dae05b3dabe3b3494c76f",
+  "data": "2026-11-12",
+  "versao": "0.1.0",
+  "cobertura": "96 de 96 arquivos de código, teste, config e docs (36 binários e licenças fora)",
+  "producao": ""
+ },
+ "grupos": [
+  {
+   "id": "entrada",
+   "nome": "Entrada",
+   "descricao": "a música, a letra, as marcações e as opções",
+   "cor": "dv1"
+  },
+  {
+   "id": "processamento",
+   "nome": "Processamento",
+   "descricao": "as quatro etapas, os tempos e as falhas",
+   "cor": "primary"
+  },
+  {
+   "id": "decisao",
+   "nome": "Decisão",
+   "descricao": "o que o programa decide sozinho e quem define o resto",
+   "cor": "success"
+  },
+  {
+   "id": "saida",
+   "nome": "Saída",
+   "descricao": "os arquivos, o Publicar, a API e a interface",
+   "cor": "dv3"
+  },
+  {
+   "id": "exemplos",
+   "nome": "Exemplos",
+   "descricao": "casos de ponta a ponta",
+   "cor": "dv4"
+  },
+  {
+   "id": "operacao",
+   "nome": "Operação",
+   "descricao": "rodar, configurar, limpar, testar e mudar",
+   "cor": "dv5"
+  },
+  {
+   "id": "referencia",
+   "nome": "Referência",
+   "descricao": "estrutura, pacotes e vocabulário",
+   "cor": "dv7"
+  }
+ ],
+ "secoes": [
+  {
+   "id": "origem",
+   "grupo": "entrada",
+   "kick": "O que entra",
+   "h2": "Uma música chega de três jeitos, e a letra é opcional",
+   "icone": "input",
+   "arquivo": "secoes/origem.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/web/uploads.py",
+    "onemoresong/web/routes/generate.py",
+    "onemoresong/pipeline.py",
+    "onemoresong/audio/separation.py",
+    "frontend/js/source.js",
+    "frontend/js/job.js"
+   ]
+  },
+  {
+   "id": "marcar",
+   "grupo": "entrada",
+   "kick": "Marcar linhas",
+   "h2": "Enter marca o início, segurar Enter marca o fim",
+   "icone": "keyboard",
+   "arquivo": "secoes/marcar.html",
+   "filhas": [],
+   "origem": [
+    "frontend/js/sync.js",
+    "onemoresong/lyrics/marks.py",
+    "onemoresong/web/routes/generate.py"
+   ]
+  },
+  {
+   "id": "opcoes",
+   "grupo": "entrada",
+   "kick": "Opções",
+   "h2": "{{fato:cfg.opcoes}} opções validadas num lugar só, e cada uma tem um padrão",
+   "icone": "tune",
+   "arquivo": "secoes/opcoes.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/config.py",
+    "onemoresong/web/payloads.py",
+    "frontend/js/panels.js"
+   ]
+  },
+  {
+   "id": "geracao",
+   "grupo": "processamento",
+   "kick": "Uma geração",
+   "h2": "Uma fila de uma thread roda as {{fato:pipeline.etapas|extensa}} etapas, com a barra dividida em fatias fixas",
+   "icone": "account_tree",
+   "arquivo": "secoes/geracao.html",
+   "filhas": [
+    {
+     "id": "separacao",
+     "kick": "Separação"
+    },
+    {
+     "id": "letra",
+     "kick": "Letra com tempo"
+    },
+    {
+     "id": "legenda",
+     "kick": "Legenda"
+    },
+    {
+     "id": "video",
+     "kick": "Vídeo"
+    }
+   ],
+   "origem": [
+    "onemoresong/pipeline.py",
+    "onemoresong/web/jobs.py",
+    "onemoresong/audio/separation.py",
+    "onemoresong/lyrics/",
+    "onemoresong/ass/",
+    "onemoresong/render.py"
+   ]
+  },
+  {
+   "id": "linha-do-tempo",
+   "grupo": "processamento",
+   "kick": "Linha do tempo",
+   "h2": "O vídeo pode durar mais que a música: há silêncio antes do título e depois da tela final",
+   "icone": "timeline",
+   "arquivo": "secoes/linha-do-tempo.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/ass/timeline.py",
+    "onemoresong/ass/layout.py",
+    "onemoresong/ass/pauses.py",
+    "onemoresong/render.py"
+   ]
+  },
+  {
+   "id": "falhas",
+   "grupo": "processamento",
+   "kick": "Quando dá errado",
+   "h2": "Toda falha vira um job em erro com a frase que o usuário lê",
+   "icone": "error",
+   "arquivo": "secoes/falhas.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/web/jobs.py",
+    "onemoresong/pipeline.py",
+    "onemoresong/render.py",
+    "onemoresong/lyrics/timed.py",
+    "server.py",
+    "frontend/js/job.js"
+   ]
+  },
+  {
+   "id": "aviso",
+   "grupo": "decisao",
+   "kick": "Aviso de qualidade",
+   "h2": "O programa não finge certeza: {{fato:qualidade.sinais|extenso}} sinais acendem o aviso",
+   "icone": "report",
+   "arquivo": "secoes/aviso.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/lyrics/quality.py",
+    "onemoresong/audio/activity.py",
+    "docs/decisoes.md"
+   ]
+  },
+  {
+   "id": "quem-define",
+   "grupo": "decisao",
+   "kick": "Quem define",
+   "h2": "O usuário escolhe o visual, o código fixa os tempos, e a marca ninguém desliga",
+   "icone": "rule",
+   "arquivo": "secoes/quem-define.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/config.py",
+    "onemoresong/ass/timeline.py",
+    "onemoresong/ass/build.py",
+    "onemoresong/publish/youtube.py"
+   ]
+  },
+  {
+   "id": "licencas",
+   "grupo": "decisao",
+   "kick": "Licenças",
+   "h2": "O MMS é não comercial e só entra quando há letra colada",
+   "icone": "gavel",
+   "arquivo": "secoes/licencas.html",
+   "filhas": [],
+   "origem": [
+    "README.md",
+    "docs/direitos-autorais.md",
+    "assets/fonts/"
+   ]
+  },
+  {
+   "id": "armadilhas",
+   "grupo": "decisao",
+   "kick": "Decisões e armadilhas",
+   "h2": "Cada desvio do caminho óbvio tem um teste que o segura",
+   "icone": "psychology",
+   "arquivo": "secoes/armadilhas.html",
+   "filhas": [],
+   "origem": [
+    "docs/decisoes.md",
+    "onemoresong/lyrics/align.py",
+    "frontend/js/sync.js"
+   ]
+  },
+  {
+   "id": "no-disco",
+   "grupo": "saida",
+   "kick": "No disco",
+   "h2": "Um MP4, o ASS e o estado do Publicar, lado a lado em output/",
+   "icone": "folder",
+   "arquivo": "secoes/no-disco.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/paths.py",
+    "onemoresong/cache.py",
+    "onemoresong/publish/state.py",
+    "onemoresong/lyrics/timed.py"
+   ]
+  },
+  {
+   "id": "publicar",
+   "grupo": "saida",
+   "kick": "Publicar",
+   "h2": "Título, descrição bilíngue e thumbnail prontos; o envio direto fica desligado até a auditoria",
+   "icone": "publish",
+   "arquivo": "secoes/publicar.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/publish/",
+    "onemoresong/web/routes/publish.py",
+    "frontend/js/publish.js"
+   ]
+  },
+  {
+   "id": "api",
+   "grupo": "saida",
+   "kick": "API",
+   "h2": "{{fato:api.rotas}} rotas em 127.0.0.1, e nenhuma pede login",
+   "icone": "api",
+   "arquivo": "secoes/api.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/web/"
+   ]
+  },
+  {
+   "id": "interface",
+   "grupo": "saida",
+   "kick": "Interface",
+   "h2": "Um guia em passos que não deixa avançar faltando dado",
+   "icone": "web",
+   "arquivo": "secoes/interface.html",
+   "filhas": [],
+   "origem": [
+    "frontend/"
+   ]
+  },
+  {
+   "id": "exemplos",
+   "grupo": "exemplos",
+   "kick": "Exemplos",
+   "h2": "Do envio ao vídeo, em {{fato:casos.total|extensa}} músicas",
+   "icone": "play_circle",
+   "arquivo": "secoes/exemplos.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/"
+   ]
+  },
+  {
+   "id": "rodar",
+   "grupo": "operacao",
+   "kick": "Rodar",
+   "h2": "uv sync, FFmpeg no PATH e {{fato:modelos.gb}} GB de modelos no primeiro uso",
+   "icone": "terminal",
+   "arquivo": "secoes/rodar.html",
+   "filhas": [],
+   "origem": [
+    "pyproject.toml",
+    "server.py",
+    "Abrir One More Song.bat",
+    "abrir-one-more-song.sh",
+    "CLAUDE.md"
+   ]
+  },
+  {
+   "id": "configuracao",
+   "grupo": "operacao",
+   "kick": "Configuração",
+   "h2": "São {{fato:cfg.variaveis|extensa}} variáveis de ambiente, e nenhuma é obrigatória",
+   "icone": "settings",
+   "arquivo": "secoes/configuracao.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/paths.py",
+    "server.py"
+   ]
+  },
+  {
+   "id": "armazenamento",
+   "grupo": "operacao",
+   "kick": "Armazenamento e log",
+   "h2": "Cache e vídeos crescem até alguém apagar pela tela",
+   "icone": "storage",
+   "arquivo": "secoes/armazenamento.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/cache.py",
+    "onemoresong/web/routes/storage.py",
+    "onemoresong/log.py",
+    "frontend/js/storage.js"
+   ]
+  },
+  {
+   "id": "testes",
+   "grupo": "operacao",
+   "kick": "Testes",
+   "h2": "{{fato:testes.total}} testes, e nenhum carrega modelo de IA",
+   "icone": "science",
+   "arquivo": "secoes/testes.html",
+   "filhas": [],
+   "origem": [
+    "tests/"
+   ]
+  },
+  {
+   "id": "como-mudar",
+   "grupo": "operacao",
+   "kick": "Como mudar sem quebrar",
+   "h2": "As regras que nenhum teste confere sozinho",
+   "icone": "build",
+   "arquivo": "secoes/como-mudar.html",
+   "filhas": [],
+   "origem": [
+    "CLAUDE.md",
+    "onemoresong/lyrics/timed.py",
+    "onemoresong/paths.py",
+    "pyproject.toml"
+   ]
+  },
+  {
+   "id": "estado",
+   "grupo": "operacao",
+   "kick": "Estado do projeto",
+   "h2": "Pronto para gerar; o envio ao YouTube espera o Google",
+   "icone": "flag",
+   "arquivo": "secoes/estado.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/publish/youtube.py",
+    "README.md"
+   ]
+  },
+  {
+   "id": "estrutura",
+   "grupo": "referencia",
+   "kick": "Estrutura",
+   "h2": "Um pacote Python em {{fato:repo.subpacotes|extenso}} subpacotes, e uma interface sem build",
+   "icone": "folder_open",
+   "arquivo": "secoes/estrutura.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/",
+    "frontend/",
+    "tests/"
+   ]
+  },
+  {
+   "id": "stack",
+   "grupo": "referencia",
+   "kick": "Stack",
+   "h2": "{{fato:stack.pacotes}} pacotes, e o torch vem de um índice próprio",
+   "icone": "layers",
+   "arquivo": "secoes/stack.html",
+   "filhas": [],
+   "origem": [
+    "pyproject.toml",
+    "uv.lock"
+   ]
+  },
+  {
+   "id": "glossario",
+   "grupo": "referencia",
+   "kick": "Glossário",
+   "h2": "Slot, âncora, stem: o vocabulário do karaokê",
+   "icone": "menu_book",
+   "arquivo": "secoes/glossario.html",
+   "filhas": [],
+   "origem": [
+    "onemoresong/",
+    "README.md"
+   ]
+  }
+ ],
+ "caminhos": [
+  {
+   "perfil": "Quem usa",
+   "icone": "mic",
+   "links": [
+    "origem",
+    "marcar",
+    "aviso",
+    "publicar",
+    "exemplos"
+   ]
+  },
+  {
+   "perfil": "Quem opera",
+   "icone": "terminal",
+   "links": [
+    "rodar",
+    "configuracao",
+    "armazenamento",
+    "falhas",
+    "estado"
+   ]
+  },
+  {
+   "perfil": "Quem mexe no código",
+   "icone": "code",
+   "links": [
+    "geracao",
+    "linha-do-tempo",
+    "armadilhas",
+    "como-mudar",
+    "testes"
+   ]
+  },
+  {
+   "perfil": "Quem consulta",
+   "icone": "menu_book",
+   "links": [
+    "opcoes",
+    "no-disco",
+    "api",
+    "interface",
+    "estrutura",
+    "stack",
+    "glossario"
+   ]
+  },
+  {
+   "perfil": "Quem define o negócio",
+   "icone": "gavel",
+   "links": [
+    "quem-define",
+    "licencas",
+    "publicar"
+   ]
+  }
+ ],
+ "casos_grupos": [
+  {
+   "nome": "Como termina",
+   "casos": [
+    "sem-letra",
+    "letra-colada",
+    "assistida",
+    "faixas-proprias"
+   ]
+  },
+  {
+   "nome": "Quando o dado chega torto",
+   "casos": [
+    "faixas-desiguais",
+    "marcas-fora-de-ordem"
+   ]
+  },
+  {
+   "nome": "Quando o processamento não sai",
+   "casos": [
+    "sem-nvidia",
+    "sem-reconhecer"
+   ]
+  },
+  {
+   "nome": "Publicar",
+   "casos": [
+    "envio-manual"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+<section class="secao shell" id="configuracao" aria-labelledby="h-configuracao">
+  <div class="sec-h">
+    <p class="kick">Configuração</p>
+    <h2 id="h-configuracao">{{h2}}</h2>
+    <p>O One More Song não tem arquivo de configuração, <code>.env</code> nem painel de administração. O que muda o comportamento do processo são variáveis de ambiente lidas uma vez, ao subir o servidor: a porta, se o navegador abre e onde ficam os dados. Todo o resto mora em outro lugar e não é configuração do processo: as opções do vídeo chegam a cada geração, validadas em <code>KaraokeOptions</code> (<a href="#opcoes">Opções</a>), e os tempos fixos estão no código (<a href="#quem-define">Quem define</a>). Mudar uma variável só vale no próximo início: <code>paths.DATA_DIR</code> é calculado no import, em <a class="arquivo" href="gh:onemoresong/paths.py#L25">paths.py#L25</a>, e a porta em <a class="arquivo" href="gh:server.py#L30-L32">server.py#L30</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b data-conta="#t-variaveis tbody tr">{{fato:cfg.variaveis}}</b>variáveis <code>ONEMORESONG_*</code></span>
+    <span><b>nenhuma</b>obrigatória: sem elas, o programa roda da pasta do projeto</span>
+    <span><b>{{fato:cfg.porta}}</b>porta quando <code>ONEMORESONG_PORT</code> falta</span>
+  </div>
+  <p class="fonte">Do código: busca por <code>os.environ</code> e <code>getenv</code> no código do programa, no SHA do carimbo, que acha só <a class="arquivo" href="gh:onemoresong/paths.py#L25">paths.py#L25</a> e <a class="arquivo" href="gh:server.py#L30-L32">server.py#L30-L32</a>.</p>
+
+  <table class="tabela" id="t-variaveis">
+    <thead><tr><th scope="col">Variável</th><th scope="col">Padrão</th><th scope="col">Sem ela</th><th scope="col">Valor errado</th><th scope="col">Quem lê</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>ONEMORESONG_PORT</code><small>a porta do servidor</small></th><td data-r="Padrão"><code>{{fato:cfg.porta}}</code></td><td data-r="Sem ela">Sobe em <code>http://{{fato:api.host}}:{{fato:cfg.porta}}</code>.</td><td data-r="Valor errado">Texto não numérico derruba o <code>server.py</code> com <code>ValueError</code> antes de qualquer conferência, sem mensagem própria. Porta ocupada por outro programa: o servidor supõe que é ele mesmo, abre o navegador nela e sai (<a href="#rodar-subida">ver a subida</a>).</td><td data-r="Quem lê"><a class="arquivo" href="gh:server.py#L30">server.main</a></td></tr>
+      <tr><th scope="row"><code>ONEMORESONG_NO_BROWSER</code><small>não abrir o navegador</small></th><td data-r="Padrão">ausente</td><td data-r="Sem ela">Abre o navegador {{fato:server.navegador_s}} s depois de subir, e também quando a instância já estava aberta.</td><td data-r="Valor errado">Só o texto exato <code>1</code> desliga. <code>true</code> ou <code>sim</code> deixam o navegador abrir.</td><td data-r="Quem lê"><a class="arquivo" href="gh:server.py#L32">server.main</a></td></tr>
+      <tr><th scope="row"><code>ONEMORESONG_DATA_DIR</code><small>onde ficam os dados</small></th><td data-r="Padrão">a pasta do projeto</td><td data-r="Sem ela"><code>models/</code>, <code>cache/</code>, <code>output/</code>, <code>logs/</code> e <code>credenciais/</code> ficam ao lado do código.</td><td data-r="Valor errado">Vazia vale como ausente. <code>~</code> é expandido; caminho relativo vira absoluto a partir da pasta de onde o servidor foi aberto (os lançadores entram na pasta do projeto). A pasta não precisa existir: cada módulo cria a sua subpasta.</td><td data-r="Quem lê"><a class="arquivo" href="gh:onemoresong/paths.py#L25-L30">paths.py</a>, no import</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-h">O que <code>ONEMORESONG_DATA_DIR</code> leva junto <small>e o que fica onde está</small></h3>
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">drive_file_move</span>Vai para a pasta de dados</span>
+      <h3>Tudo que é gerado ou baixado</h3>
+      <p><code>models/</code> (os modelos de IA), <code>cache/</code> (o <a class="termo" href="#termo-cache">cache</a> de cada música), <code>output/</code> (vídeos, legendas e o estado do Publicar), <code>logs/</code> e <code>credenciais/</code> (a credencial e o token do Google). São as mesmas pastas que o <code>.gitignore</code> deixa fora do Git.</p>
+      <p class="nao"><b>Não:</b> copia o que já existe. Quem troca a variável depois de usar o programa move as pastas à mão, ou a próxima geração baixa os modelos de novo e o cache recomeça vazio.</p>
+      <a class="arquivo" href="gh:onemoresong/paths.py#L24-L30">paths.py#L24</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>Fica no repositório</span>
+      <h3>O que vai no Git</h3>
+      <p><code>assets/fonts</code> (as fontes da legenda e das thumbnails), <code>assets/marca</code> (o logo desenhado na legenda) e <code>frontend/</code>. Todos são lidos de <code>PROJECT_ROOT</code>, a pasta do código.</p>
+      <p class="nao"><b>Não:</b> acompanham a variável. Um teste confere que <code>paths.FONT_DIR</code> continua no projeto com ela definida.</p>
+      <a class="arquivo" href="gh:tests/test_paths.py#L9-L18">test_paths.py#L9</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv3)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">folder_off</span>Nem uma nem outra</span>
+      <h3>Os envios da sessão</h3>
+      <p>Os arquivos enviados pela tela vão para uma pasta temporária do sistema (<code>onemoresong-uploads-…</code>), apagada quando o servidor fecha.</p>
+      <p class="nao"><b>Não:</b> obedecem a <code>ONEMORESONG_DATA_DIR</code>. A música, o fundo e as faixas da sessão ocupam o disco da pasta temporária do sistema.</p>
+      <a class="arquivo" href="gh:onemoresong/web/app.py#L31-L39">web/app.py#L31</a>
+    </article>
+  </div>
+
+  <div class="nota" style="--c: var(--warning)"><span class="material-symbols-rounded" aria-hidden="true">cloud_sync</span><div><p><b>Pasta sincronizada com a nuvem.</b> Se o projeto está numa pasta do OneDrive, do Dropbox ou parecida, defina <code>ONEMORESONG_DATA_DIR</code> fora dela. Sem isso, a sincronização sobe gigabytes de modelos e vídeos e pode travar um arquivo no meio de uma gravação, segundo o comentário de <a class="arquivo" href="gh:onemoresong/paths.py#L6-L8">paths.py#L6</a> e o <a class="arquivo" href="gh:CLAUDE.md#L74">CLAUDE.md#L74</a>.</p></div></div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que não é variável de ambiente</h3>
+    <ul>
+      <li><b>O endereço do servidor</b><span><code>HOST</code> é a constante <code>{{fato:api.host}}</code> em <a class="arquivo" href="gh:server.py#L19">server.py#L19</a>. Abrir para a rede exige mudar o código.</span></li>
+      <li><b>Ligar o envio ao YouTube</b><span>É o arquivo <code>credenciais/youtube.json</code>, gravado pela própria tela quando a auditoria do Google sai (<a href="#publicar">Publicar</a>).</span></li>
+      <li><b>O caminho do FFmpeg</b><span>O programa usa o que está no PATH. Só o lançador do Windows procura a instalação do winget em <code>%LOCALAPPDATA%</code>, e só para a própria janela.</span></li>
+      <li><b>GPU ou CPU</b><span>Nenhuma variável escolhe. O render tenta <code>h264_nvenc</code> e cai para <code>libx264</code>; os modelos usam a GPU quando o PyTorch a encontra.</span></li>
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,98 @@
+<section class="secao shell" id="falhas" aria-labelledby="h-falhas">
+  <div class="sec-h">
+    <p class="kick">Quando dá errado</p>
+    <h2 id="h-falhas">{{h2}}</h2>
+    <p>Uma geração falha de dois jeitos. Se o pedido está errado, o servidor responde 400 antes de criar o <a class="termo" href="#termo-job">job</a>, e a interface mostra a mensagem num toast. Se o erro acontece durante o trabalho, a thread da <a class="termo" href="#termo-fila">fila</a> captura a exceção e o job vai para <code>error</code> com a mensagem. A interface mostra essa mensagem num toast e num quadro vermelho com o botão <code>Tentar de novo</code>. Nada derruba a fila: o job seguinte roda normalmente. O detalhe técnico vai para <code>logs/onemoresong.log</code>, e só as exceções inesperadas deixam o traceback. Esta seção lista todas as falhas previstas, na ordem em que podem acontecer.</p>
+  </div>
+  <div class="hstat est">
+    <span><b data-conta="#falhas .tabela tbody tr[data-falha]">28</b>falhas mapeadas, da entrada ao servidor</span>
+    <span><b>{{fato:log.mb}} MB</b>por arquivo de log, antes de começar um novo</span>
+    <span><b>{{fato:log.copias}}</b>arquivos de log antigos guardados</span>
+  </div>
+  <p class="fonte">Do código: o tratamento está em <a class="arquivo" href="gh:onemoresong/web/jobs.py#L96-L113">jobs.py#L96</a>, o log em <a class="arquivo" href="gh:onemoresong/log.py#L13-L37">log.py#L13</a> e a tela de erro em <a class="arquivo" href="gh:frontend/js/job.js#L102-L105">job.js#L102</a>. As mensagens são literais. Os trechos entre chaves são preenchidos na hora.</p>
+
+  <div class="grade" style="--cols: 2; --min: 300px">
+    <article class="cartao" style="--c: var(--warning)">
+      <span class="rotulo">Erro previsto</span>
+      <h3><code>ValueError</code> ou <code>RuntimeError</code></h3>
+      <p>O job guarda <code>str(e)</code>, a frase escrita para o usuário, sem prefixo. O log recebe uma linha <code>WARNING</code>: <code>Trabalho {id} (generate) falhou: {mensagem}</code>.</p>
+      <p class="nao"><b>Não:</b> grava traceback. Um <code>RuntimeError</code> vindo de uma biblioteca, como a falta de memória da GPU no PyTorch, também segue este caminho: aparece a frase da própria biblioteca, em inglês, e não há traceback.</p>
+      <a class="arquivo" href="gh:onemoresong/web/jobs.py#L103-L105">jobs.py#L103</a>
+    </article>
+    <article class="cartao" style="--c: var(--danger)">
+      <span class="rotulo">Erro inesperado</span>
+      <h3>Qualquer outra exceção</h3>
+      <p>O job guarda <code>Erro inesperado: {e}</code>. O log recebe uma linha <code>ERROR</code> com <code>Erro inesperado no trabalho {id} ({tipo})</code> e o traceback completo. O teste <a class="arquivo" href="gh:tests/test_paths.py#L27-L38">test_paths.py#L27</a> confere que o traceback é gravado.</p>
+      <p class="nao"><b>Não:</b> trava a fila nem o servidor. Por este caminho aparecem as falhas do <code>ffprobe</code> e da conversão de faixas, que levantam <code>CalledProcessError</code>.</p>
+      <a class="arquivo" href="gh:onemoresong/web/jobs.py#L106-L108">jobs.py#L106</a>
+    </article>
+  </div>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>Onde olhar</h3>
+      <p>A interface mostra só a frase. O arquivo de log guarda o detalhe para investigar depois (<a class="arquivo" href="gh:onemoresong/log.py#L1-L4">log.py#L1</a>). O terminal do servidor também mostra avisos e erros, mas sem a data.</p>
+      <p>Se não houver permissão para escrever na pasta de log, o servidor segue só com o terminal. A pasta de log muda junto com <code>ONEMORESONG_DATA_DIR</code> (<a href="#configuracao">Configuração</a>).</p>
+    </div>
+    <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>logs/onemoresong.log · linhas simuladas</span></div>
+<pre>2026-11-12 21:04:05,123 WARNING onemoresong: Trabalho 3f2a…9c (generate) falhou: A letra colada ficou vazia depois da limpeza.
+2026-11-12 21:09:41,870 ERROR onemoresong: Erro inesperado no trabalho 7b10…e4 (generate)
+Traceback (most recent call last):
+  …
+subprocess.CalledProcessError: Command '['ffprobe', …]' returned non-zero exit status 1.</pre>
+      <figcaption>Formato de <a class="arquivo" href="gh:onemoresong/log.py#L25">log.py#L25</a>. Os ids e as datas são simulados.</figcaption>
+    </figure>
+  </div>
+
+  <h3 class="sub-h">Todas as falhas de uma geração <small>na ordem do fluxo</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Quando</th><th scope="col">Mensagem literal</th><th scope="col">Onde aparece</th><th scope="col">O que fazer</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Antes da fila: nenhum job é criado</th></tr>
+      <tr data-falha><th scope="row">Uma etapa da tela está incompleta<small>conferido no navegador</small></th><td data-r="Mensagem literal">Por exemplo: <code>Espere o envio dos arquivos terminar.</code> ou <code>Escolha a imagem de fundo (aba Fundo) ou outro tipo de fundo.</code></td><td data-r="Onde aparece">Toast. A interface volta para a etapa com problema.</td><td data-r="O que fazer">Completar a etapa indicada.</td></tr>
+      <tr data-falha><th scope="row">Já existe uma geração ativa<small>conferido no navegador</small></th><td data-r="Mensagem literal"><code>Já tem uma geração em andamento. Ela precisa terminar antes da próxima.</code></td><td data-r="Onde aparece">Toast de aviso.</td><td data-r="O que fazer">Esperar. O andamento aparece no topo da tela.</td></tr>
+      <tr data-falha><th scope="row">Falta a música ou uma das faixas</th><td data-r="Mensagem literal"><code>Envie uma música (MP3) primeiro.</code> · <code>Envie as duas faixas: o vocal (só a voz) e o instrumental.</code> · <code>O vocal e o instrumental precisam ser arquivos diferentes.</code> · <code>Arquivo de música não encontrado.</code></td><td data-r="Onde aparece">Toast (HTTP 400).</td><td data-r="O que fazer">Enviar os arquivos de novo. Os outros erros de envio estão em <a href="#origem">O que entra</a>.</td></tr>
+      <tr data-falha><th scope="row">O envio expirou<small>os envios ficam numa pasta temporária da sessão</small></th><td data-r="Mensagem literal"><code>Arquivo enviado não encontrado. Envie de novo.</code></td><td data-r="Onde aparece">Toast (HTTP 400).</td><td data-r="O que fazer">Enviar de novo. Isso acontece depois de reiniciar o servidor.</td></tr>
+      <tr data-falha><th scope="row">O JSON traz uma opção que não existe<small>só por chamada direta à API</small></th><td data-r="Mensagem literal"><code>Opções desconhecidas: {lista}</code></td><td data-r="Onde aparece">Resposta 400.</td><td data-r="O que fazer">Usar os nomes dos campos de <code>KaraokeOptions</code> (<a href="#api">API</a>).</td></tr>
+      <tr data-falha><th scope="row">Uma opção tem valor fora da regra</th><td data-r="Mensagem literal"><code>{rótulo} deve estar entre {mín} e {máx}, recebido {valor}</code> · <code>{rótulo} inválido: {valor}. Opções: {lista}</code> · <code>Cor inválida: {cor}. Use o formato #RRGGBB.</code> · <code>Arquivo de fundo não encontrado: {nome}</code></td><td data-r="Onde aparece">Toast (HTTP 400).</td><td data-r="O que fazer">Corrigir o valor. Os limites de cada opção estão em <a href="#opcoes">Opções</a>.</td></tr>
+      <tr data-falha><th scope="row">A música ou a letra mudou depois de marcar</th><td data-r="Mensagem literal"><code>A música ou a letra mudou depois de carregar. Clique em “Carregar letra e música” de novo.</code></td><td data-r="Onde aparece">Toast (HTTP 400).</td><td data-r="O que fazer">Voltar à sincronização assistida e carregar de novo. As marcações antigas não valem para a letra nova.</td></tr>
+      <tr data-falha><th scope="row">Sincronização assistida sem nenhuma marca</th><td data-r="Mensagem literal"><code>Marque o início de pelo menos uma linha (de preferência de todas).</code></td><td data-r="Onde aparece">Toast (HTTP 400).</td><td data-r="O que fazer">Marcar as linhas com Enter (<a href="#marcar">Marcar linhas</a>).</td></tr>
+      <tr data-falha><th scope="row">Uma marcação é inválida</th><td data-r="Mensagem literal">Por exemplo: <code>As marcações precisam estar em ordem: a linha {n} ({tempo}) …</code> ou <code>Tempo inválido: {texto}. …</code></td><td data-r="Onde aparece">Toast (HTTP 400).</td><td data-r="O que fazer">Corrigir a marca citada. Todas as regras estão em <a href="#marcar">Marcar linhas</a>.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Etapa 1: separação</th></tr>
+      <tr data-falha><th scope="row">Uma faixa enviada não abre</th><td data-r="Mensagem literal"><code>Não foi possível ler uma das faixas enviadas. Use WAV, FLAC ou MP3.</code></td><td data-r="Onde aparece">Toast e quadro vermelho. Uma linha <code>WARNING</code> no log.</td><td data-r="O que fazer">Exportar as faixas de novo num desses formatos.</td></tr>
+      <tr data-falha><th scope="row">As faixas têm durações diferentes</th><td data-r="Mensagem literal"><code>O vocal ({duração}) e o instrumental ({duração}) têm durações diferentes. …</code></td><td data-r="Onde aparece">Toast e quadro vermelho. Uma linha <code>WARNING</code> no log.</td><td data-r="O que fazer">Usar as duas faixas da mesma versão da música. O limite está em <a href="#origem">O que entra</a>.</td></tr>
+      <tr data-falha><th scope="row">A conversão de uma faixa enviada falha</th><td data-r="Mensagem literal"><code>Erro inesperado: Command '['ffmpeg', …]' returned non-zero exit status 1.</code></td><td data-r="Onde aparece">Quadro vermelho. Traceback no log.</td><td data-r="O que fazer">Abrir o log e conferir se o FFmpeg consegue ler o arquivo.</td></tr>
+      <tr data-falha><th scope="row">O separador não gerou os dois stems</th><td data-r="Mensagem literal"><code>A separação não gerou {arquivos}. Arquivos gerados: [...]</code></td><td data-r="Onde aparece">Quadro vermelho. Uma linha <code>WARNING</code> no log.</td><td data-r="O que fazer">Tentar de novo. O cache não fica pela metade (<a href="#separacao">Separação</a>). Se o erro se repetir, conferir o espaço em disco e a pasta de modelos.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Etapa 2: letra</th></tr>
+      <tr data-falha><th scope="row">Chegaram marcações sem letra</th><td data-r="Mensagem literal"><code>As marcações de linha exigem a letra colada.</code></td><td data-r="Onde aparece">Quadro vermelho.</td><td data-r="O que fazer">Colar a letra, ou gerar sem marcações.</td></tr>
+      <tr data-falha><th scope="row">A letra só tinha lixo</th><td data-r="Mensagem literal"><code>A letra colada ficou vazia depois da limpeza.</code></td><td data-r="Onde aparece">Quadro vermelho.</td><td data-r="O que fazer">Colar a letra de verdade. O que a limpeza remove está em <a href="#origem">O que entra</a>.</td></tr>
+      <tr data-falha><th scope="row">O Whisper não reconheceu nada</th><td data-r="Mensagem literal"><code>Não foi possível reconhecer a letra. Cole a letra para sincronizá-la.</code></td><td data-r="Onde aparece">Quadro vermelho.</td><td data-r="O que fazer">Colar a letra, de preferência usando a sincronização assistida.</td></tr>
+      <tr data-falha><th scope="row">Uma marcação não cabe na música<small>conferida de novo contra a duração da voz</small></th><td data-r="Mensagem literal"><code>Marcação da linha {n} ({t}s) fora da música (0–{duração}s).</code>, entre outras de <a class="arquivo" href="gh:onemoresong/lyrics/align.py#L66-L99">align.build_windows</a></td><td data-r="Onde aparece">Quadro vermelho.</td><td data-r="O que fazer">Remarcar a linha citada (<a href="#marcar">Marcar linhas</a>).</td></tr>
+      <tr data-falha><th scope="row">Letra em alfabeto não latino<small>não é erro</small></th><td data-r="Mensagem literal">Nenhuma. As palavras ficam divididas por igual, com confiança 0.</td><td data-r="Onde aparece">O vídeo sai, com o <a class="termo" href="#termo-aviso-de-qualidade">aviso de qualidade</a>.</td><td data-r="O que fazer">Gerar sem letra, com transcrição (<a href="#aviso">Aviso de qualidade</a>).</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Etapa 3: legenda</th></tr>
+      <tr data-falha><th scope="row">O <code>ffprobe</code> não consegue ler o instrumental</th><td data-r="Mensagem literal"><code>Erro inesperado: Command '['ffprobe', …]' returned non-zero exit status 1.</code></td><td data-r="Onde aparece">Quadro vermelho. Traceback no log.</td><td data-r="O que fazer">Abrir o log. Se o WAV do cache estiver corrompido, limpar o cache (<a href="#armazenamento">Armazenamento e log</a>) e gerar de novo.</td></tr>
+      <tr data-falha><th scope="row">A letra chegou sem nenhuma linha<small>proteção extra; o fluxo normal para antes</small></th><td data-r="Mensagem literal"><code>Não há letra para gerar a legenda.</code></td><td data-r="Onde aparece">Quadro vermelho.</td><td data-r="O que fazer">Conferir a letra e o arquivo de tempos no cache.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Etapa 4: vídeo</th></tr>
+      <tr data-falha><th scope="row">Todos os encoders falharam</th><td data-r="Mensagem literal"><code>O FFmpeg não conseguiu gerar o vídeo:</code>, seguida de uma linha <code>[h264_nvenc] {fim do log}</code> e outra <code>[libx264] {fim do log}</code></td><td data-r="Onde aparece">Quadro vermelho, com as quebras de linha mantidas. O MP4 incompleto é apagado, e o <code>.ass</code> fica em <code>output/</code>.</td><td data-r="O que fazer">Ler o trecho do <code>[libx264]</code>. Um erro no filtro <code>gradients</code> indica um FFmpeg antigo (<a href="#rodar">Rodar</a>). Um caminho ilegível aponta para a imagem ou o vídeo de fundo.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Em qualquer etapa</th></tr>
+      <tr data-falha><th scope="row">Uma biblioteca levanta <code>RuntimeError</code></th><td data-r="Mensagem literal">A frase da própria biblioteca, sem prefixo.</td><td data-r="Onde aparece">Quadro vermelho. Uma linha <code>WARNING</code> no log, sem traceback.</td><td data-r="O que fazer">Fechar outros programas que usam a GPU e tentar de novo. Como não há traceback, a investigação parte só da frase.</td></tr>
+      <tr data-falha><th scope="row">Qualquer outra exceção</th><td data-r="Mensagem literal"><code>Erro inesperado: {mensagem}</code></td><td data-r="Onde aparece">Quadro vermelho. Traceback no log.</td><td data-r="O que fazer">Abrir o log e seguir o traceback.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Depois do vídeo</th></tr>
+      <tr data-falha><th scope="row">O estado da etapa Publicar não foi criado</th><td data-r="Mensagem literal">Nenhuma na geração. O log recebe <code>Não consegui preparar a etapa Publicar de {vídeo}</code>, com traceback.</td><td data-r="Onde aparece">O job termina em <code>done</code> e o vídeo vale. Ao abrir Publicar, aparece <code>Vídeo não encontrado.</code></td><td data-r="O que fazer">Gerar de novo para recriar o estado (<a href="#publicar">Publicar</a>).</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Servidor</th></tr>
+      <tr data-falha><th scope="row">FFmpeg ou ffprobe fora do PATH</th><td data-r="Mensagem literal"><code>Não encontrei {ffmpeg e ffprobe} no PATH. Instale o FFmpeg; se acabou de instalar, abra um terminal novo (no VS Code, reinicie o VS Code) e rode de novo.</code></td><td data-r="Onde aparece">Terminal. O servidor não sobe. O atalho do Windows pausa a janela para a mensagem continuar visível.</td><td data-r="O que fazer">Instalar o FFmpeg e abrir um terminal novo (<a href="#rodar">Rodar</a>).</td></tr>
+      <tr data-falha><th scope="row">A porta já responde</th><td data-r="Mensagem literal"><code>O One More Song já está aberto em {url}.</code></td><td data-r="Onde aparece">Terminal. O navegador abre o endereço, e o servidor novo não sobe.</td><td data-r="O que fazer">Usar a janela que já está aberta. Se a porta for de outro programa, mudar <code>ONEMORESONG_PORT</code> (<a href="#configuracao">Configuração</a>).</td></tr>
+      <tr data-falha><th scope="row">A página não consegue falar com o servidor</th><td data-r="Mensagem literal"><code>Não consegui falar com o servidor do One More Song. Ele está aberto? Abra pelo atalho Abrir One More Song (ou rode server.py com o Python do .venv) e recarregue a página.</code></td><td data-r="Onde aparece">Quadro vermelho no topo da página.</td><td data-r="O que fazer">Abrir o servidor e recarregar a página.</td></tr>
+      <tr data-falha><th scope="row">O arquivo de log não pode ser aberto</th><td data-r="Mensagem literal"><code>Não consegui abrir o arquivo de log: {erro}</code></td><td data-r="Onde aparece">Terminal. O servidor sobe mesmo assim.</td><td data-r="O que fazer">Dar permissão de escrita à pasta de dados, ou apontar <code>ONEMORESONG_DATA_DIR</code> para outra pasta.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que o tratamento de erro não faz</h3>
+    <ul>
+      <li><b>Tentar de novo sozinho</b><span>A única nova tentativa automática é o segundo encoder. Todo o resto espera o botão <code>Tentar de novo</code>, que reaproveita o cache das etapas já concluídas.</span></li>
+      <li><b>Avisar quando a consulta falha</b><span>Se uma consulta ao job falha na rede, a interface ignora a falha e tenta de novo depois de {{fato:jobs.polling_ms}} ms.</span></li>
+      <li><b>Guardar o erro depois de reiniciar</b><span>O job e a mensagem ficam na memória. Depois de reiniciar, só a linha do log continua.</span></li>
+      <li><b>Mostrar o traceback na tela</b><span>A tela mostra só a frase. O traceback fica no log.</span></li>
+    </ul>
+  </div>
+</section>

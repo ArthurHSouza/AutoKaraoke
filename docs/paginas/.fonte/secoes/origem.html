@@ -1,0 +1,64 @@
+<section class="secao shell" id="origem" aria-labelledby="h-origem">
+  <div class="sec-h">
+    <p class="kick">O que entra</p>
+    <h2 id="h-origem">{{h2}}</h2>
+    <p>O One More Song não busca música nem letra na internet: tudo o que ele usa chega pela tela, enviado por quem está no computador. A música vem misturada, e o programa separa a voz, ou vem já em duas faixas, e a separação é pulada. A letra é opcional: sem ela, o Whisper transcreve; com ela, o alinhamento acha o tempo de cada palavra. Cada arquivo enviado vai para uma pasta temporária da sessão, apagada quando o servidor fecha, e só vira <code>AudioSource</code> quando a geração é pedida, em <a class="arquivo" href="gh:onemoresong/web/payloads.py#L44-L51">payloads.make_source</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:upload.ext_audio}}</b>extensões de áudio aceitas</span>
+    <span><b>{{fato:stems.tolerancia_s}} s</b>de diferença máxima entre voz e instrumental</span>
+    <span><b>sem</b>limite de tamanho de arquivo no código</span>
+  </div>
+  <p class="fonte">Do código: <code>UPLOAD_KINDS</code> em <a class="arquivo" href="gh:onemoresong/web/uploads.py#L16-L20">uploads.py#L16</a>, <code>MAX_DURATION_DIFF</code> em <a class="arquivo" href="gh:onemoresong/audio/separation.py#L85">separation.py#L85</a>. O envio é copiado em blocos de {{fato:upload.bloco_mb}} MB e nenhuma linha confere o tamanho.</p>
+
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">library_music</span>modo <code>mix</code></span>
+      <h3>A música misturada</h3>
+      <p>Um arquivo de áudio comum. A etapa 1 separa voz e instrumental com o BS-RoFormer e guarda as duas faixas no cache, numa pasta batizada pelo SHA-256 do conteúdo. O nome do vídeo sai do nome deste arquivo.</p>
+      <p class="nao"><b>Não:</b> lê a capa do MP3 como fundo. A capa só é extraída no passo Publicar, para a thumbnail.</p>
+      <a class="arquivo" href="gh:onemoresong/pipeline.py#L106-L112">pipeline.prepare_stems</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">call_split</span>modo <code>stems</code></span>
+      <h3>As faixas já separadas</h3>
+      <p>O vocal (só a voz) e o instrumental, em dois arquivos diferentes. O programa confere as durações, converte os dois para WAV 44,1 kHz estéreo e pula o separador. O nome do vídeo sai do nome do instrumental.</p>
+      <p class="nao"><b>Não:</b> aceita faixas de versões diferentes da música. Mais de {{fato:stems.tolerancia_s}} s de diferença e a geração para.</p>
+      <a class="arquivo" href="gh:onemoresong/audio/separation.py#L95-L120">separation.use_provided_stems</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv3)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">lyrics</span>campo <code>lyrics</code></span>
+      <h3>A letra colada, opcional</h3>
+      <p>Texto livre, uma linha por linha do karaokê. Antes de alinhar, <code>clean_lyrics</code> tira o cabeçalho e as recomendações do Genius, as marcas de seção como <code>[Refrão]</code> e as letras cirílicas e gregas disfarçadas de latinas.</p>
+      <p class="nao"><b>Não:</b> alinha alfabeto não latino. O modelo de alinhamento só conhece <code>a–z</code> e o apóstrofo; para essas músicas, deixe a letra vazia e use a transcrição.</p>
+      <a class="arquivo" href="gh:onemoresong/lyrics/clean.py#L34">lyrics/clean.py#L34</a>
+    </article>
+  </div>
+
+  <h3 class="sub-h">Quando o arquivo não serve <small>na ordem em que o código confere</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Mensagem literal</th><th scope="col">Quando</th><th scope="col">O que corrigir</th><th scope="col">Resposta</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">No envio, <code>POST /api/uploads</code></th></tr>
+      <tr><th scope="row"><code>“musica.txt” não parece ser um arquivo de áudio. Use AAC, FLAC, M4A, MP3, OGG, OPUS, WAV.</code><small>uploads.py#L59-L61</small></th><td data-r="Quando">A extensão não está em <code>UPLOAD_KINDS</code> para o tipo pedido.</td><td data-r="O que corrigir">Converter o arquivo ou escolher o tipo certo.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>Não consegui abrir “fundo.png” como imagem. Use JPG, PNG ou WEBP.</code><small>uploads.py#L97-L98</small></th><td data-r="Quando">O Pillow não reconhece a imagem de fundo.</td><td data-r="O que corrigir">Salvar a imagem de novo noutro programa.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>O FFmpeg (ffprobe) não foi encontrado. Instale o FFmpeg e reinicie o servidor num terminal novo.</code><small>uploads.py#L103-L104</small></th><td data-r="Quando">Áudio ou vídeo enviado sem <code>ffprobe</code> no PATH.</td><td data-r="O que corrigir">Ver <a href="#rodar">Rodar</a>.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>Não consegui ler “musica.mp3” como áudio.</code><small>uploads.py#L106</small></th><td data-r="Quando">O <code>ffprobe</code> não devolve uma duração.</td><td data-r="O que corrigir">O arquivo está corrompido ou não é áudio.</td><td data-r="Resposta">400</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Ao pedir a geração, <code>POST /api/jobs</code></th></tr>
+      <tr><th scope="row"><code>Arquivo enviado não encontrado. Envie de novo.</code><small>uploads.py#L111-L112</small></th><td data-r="Quando">O id não existe nesta sessão: o servidor reiniciou e a pasta temporária sumiu.</td><td data-r="O que corrigir">Enviar o arquivo outra vez.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>Envie uma música (MP3) primeiro.</code><small>pipeline.py#L55-L56</small></th><td data-r="Quando">Modo <code>mix</code> sem arquivo.</td><td data-r="O que corrigir">Enviar a música.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>Envie as duas faixas: o vocal (só a voz) e o instrumental.</code><small>pipeline.py#L49-L50</small></th><td data-r="Quando">Modo <code>stems</code> com uma faixa só.</td><td data-r="O que corrigir">Enviar a faixa que falta.</td><td data-r="Resposta">400</td></tr>
+      <tr><th scope="row"><code>O vocal e o instrumental precisam ser arquivos diferentes.</code><small>pipeline.py#L51-L52</small></th><td data-r="Quando">O mesmo arquivo nos dois campos.</td><td data-r="O que corrigir">Trocar um dos dois.</td><td data-r="Resposta">400</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Já na fila, na etapa 1</th></tr>
+      <tr><th scope="row"><code>O vocal (3:41.20) e o instrumental (3:38.05) têm durações diferentes. As duas faixas precisam vir da mesma versão da música e começar no mesmo ponto; senão a letra fica fora de sincronia.</code><small>separation.py#L106-L111 · durações ilustrativas</small></th><td data-r="Quando">As durações diferem mais de {{fato:stems.tolerancia_s}} s. A conferência roda dentro do job; na sincronização assistida, já ao carregar.</td><td data-r="O que corrigir">Usar as duas faixas da mesma exportação.</td><td data-r="Resposta">job <code>error</code>; 400 em <code>/api/sync/load</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que fica de fora, de propósito</h3>
+    <ul>
+      <li><b>Buscar letra na internet</b><span>As APIs de letra são pagas ou limitadas, e os termos não permitem o uso. A letra vem colada por quem usa (<a class="arquivo" href="gh:docs/decisoes.md#L75">decisoes.md#L75</a>).</span></li>
+      <li><b>Baixar música de um link</b><span>Nenhum código baixa áudio. Só entra o que foi enviado pela tela.</span></li>
+      <li><b>Guardar os envios entre sessões</b><span>A pasta de envios é temporária. O que fica é o cache das etapas 1 e 2 e o vídeo em <code>output/</code>; ver <a href="#no-disco">No disco</a>.</span></li>
+    </ul>
+  </div>
+</section>

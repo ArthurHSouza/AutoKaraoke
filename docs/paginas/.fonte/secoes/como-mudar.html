@@ -1,0 +1,42 @@
+<section class="secao shell" id="como-mudar" aria-labelledby="h-como-mudar">
+  <div class="sec-h">
+    <p class="kick">Como mudar sem quebrar</p>
+    <h2 id="h-como-mudar">{{h2}}</h2>
+    <p>A suíte passa verde com qualquer uma destas regras quebrada. Os testes rodam com o <a class="termo" href="#termo-cache">cache</a> vazio, sem modelo de IA, sem placa de vídeo e sem navegador, e é justamente nesses quatro lugares que as regras moram. Cada uma vem do <a class="arquivo" href="gh:CLAUDE.md#L40-L74">CLAUDE.md</a>, de um comentário no código ou do <code>pyproject.toml</code>, com o que quebra sem ela. Antes de mudar um algoritmo, leia <a class="arquivo" href="gh:docs/decisoes.md">docs/decisoes.md</a>: ele guarda as alternativas já testadas e recusadas, e é atualizado quando a decisão muda.</p>
+  </div>
+  <div class="hstat est">
+    <span><b data-conta="#como-mudar .lista-num > li">10</b>regras que dependem de quem muda</span>
+    <span><b>{{fato:cache.versao}}</b>valor de <code>CACHE_VERSION</code> no SHA do carimbo</span>
+  </div>
+  <p class="fonte">Do código e dos docs do repositório no SHA do carimbo. O “teste mais perto” de cada regra vem da leitura de <code>tests/</code>.</p>
+
+  <h3 class="sub-h">No Python <small>algoritmo, pastas e opções</small></h3>
+  <ol class="lista-num blocos" style="--cols: 2">
+    <li><b>Subir <code>CACHE_VERSION</code> quando o tempo da letra mudar</b><span>A versão entra na chave do <code>timings_&lt;chave&gt;.json</code>. Sem subir, a mesma música com a mesma letra devolve o resultado antigo do disco, e a mudança no alinhamento ou na <a class="termo" href="#termo-transcricao">transcrição</a> não aparece para quem já gerou. O teste mais perto, <code>test_cache_key_changes_with_inputs</code>, prova que a chave muda com as entradas, não que a versão subiu. <a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L19">timed.py#L19</a></span></li>
+    <li><b>Ler <code>paths.X</code> na hora do uso, nunca <code>from .paths import X</code></b><span>O <code>conftest</code> troca os atributos de <code>paths</code>; uma cópia feita no import não muda. Sem isso, um teste grava na pasta real de vídeos ou de cache de quem roda a suíte. O teste mais perto confere só o próprio <code>paths</code>, não quem o importa. <a class="arquivo" href="gh:onemoresong/paths.py#L1-L4">paths.py#L1</a></span></li>
+    <li><b>Criar a opção nova com o padrão que reproduz o visual de hoje</b><span>Quem não mexe na opção nova continua recebendo o mesmo vídeo, e as chaves do JSON da interface são os nomes dos campos de <code>KaraokeOptions</code>. Sem isso, todo vídeo muda de cara sem ninguém pedir. O teste mais perto, <code>test_defaults_keep_the_original_look</code>, confere uma lista fixa de campos; um campo novo fica fora dele até alguém acrescentar. <a class="arquivo" href="gh:tests/test_customization.py#L47-L52">test_customization.py#L47</a></span></li>
+    <li><b>Desenhar no ASS só com coordenadas &gt;= 0</b><span>O libass alinha um desenho <code>\p</code> a partir do ponto (0, 0); um ponto negativo desloca o desenho inteiro. O teste mais perto cobre só o logo; a contagem, os adornos do título e a caixa atrás da letra não têm essa conferência. <a class="arquivo" href="gh:tests/test_scenes.py#L35-L39">test_scenes.py#L35</a></span></li>
+  </ol>
+
+  <h3 class="sub-h">No ambiente <small>só aparece numa máquina com os modelos</small></h3>
+  <ol class="lista-num blocos" style="--cols: 2">
+    <li><b><code>import torch</code> antes de criar qualquer modelo do faster-whisper</b><span>O <code>torch</code> carrega a <code>libcublas</code> que o CTranslate2 precisa. Na ordem contrária: <code>libcublas.so.12 is not found</code>. Nenhum teste carrega o Whisper. <a class="arquivo" href="gh:onemoresong/lyrics/transcribe.py#L8">transcribe.py#L8</a></span></li>
+    <li><b>Ler áudio com <code>soundfile</code></b><span>O <code>torchaudio.load</code> exige o <code>torchcodec</code>, que não está instalado: a leitura falharia numa geração real. <a class="arquivo" href="gh:onemoresong/lyrics/align.py#L167-L168">align.py#L167</a></span></li>
+    <li><b>Manter o <code>onnxruntime</code> de CPU fora</b><span>O faster-whisper o pede, e instalado junto ele esconde o <code>onnxruntime-gpu</code>: a separação passa a rodar na CPU sem nenhum aviso, só mais devagar. O <code>override-dependencies</code> barra o pacote. Quem instalar com <code>pip</code> desinstala os dois e roda <code>pip install --no-deps onnxruntime-gpu</code>. <a class="arquivo" href="gh:pyproject.toml#L41-L43">pyproject.toml#L41</a></span></li>
+    <li><b><code>torch</code>, <code>torchaudio</code> e <code>torchvision</code> do mesmo índice <code>pytorch-cu128</code></b><span>O <code>torchvision</code> do PyPI é sem CUDA e quebra junto com um <code>torch</code> CUDA. Quem acrescentar um desses pacotes sem o <code>[tool.uv.sources]</code> mistura as duas builds. <a class="arquivo" href="gh:pyproject.toml#L47-L55">pyproject.toml#L47</a></span></li>
+    <li><b>Pillow abaixo da 13</b><span>A medida da largura de cada linha da legenda e as thumbnails foram calibradas na 12; a trava <code>pillow&gt;=12.3,&lt;13</code> impede que uma versão nova entre sem nova calibração. O teste mais perto, <code>test_text_width_matches_libass_rendering</code>, compara a medida com o libass, e só roda com FFmpeg; a aparência da thumbnail não tem teste. <a class="arquivo" href="gh:pyproject.toml#L19">pyproject.toml#L19</a></span></li>
+  </ol>
+
+  <h3 class="sub-h">Na interface <small>nenhum teste roda o JavaScript</small></h3>
+  <ol class="lista-num blocos">
+    <li><b>Conferir toda mudança de <code>frontend/js/</code> num navegador</b><span>Os módulos ES não passam por build nem por teste: um import errado ou uma variável reatribuída de outro módulo só aparece no console. Um módulo não reatribui o <code>let</code> de outro; expõe uma função, como <code>previewFromTitle</code>. Percorra as etapas e olhe o console antes de considerar pronto. <a class="arquivo" href="gh:CLAUDE.md#L56">CLAUDE.md#L56</a></span></li>
+  </ol>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que também não guarda nada</h3>
+    <ul>
+      <li><b>Lint</b><span>Não há linter configurado no projeto nem CI que rode algum. O README cita um comando do <code>ruff</code>, mas nenhum arquivo o configura nem o exige (<a href="#estado">Estado do projeto</a>).</span></li>
+      <li><b>Tipos</b><span>As anotações de tipo existem, mas nenhum verificador de tipos roda.</span></li>
+      <li><b>Teste de regressão de vídeo</b><span>Nenhum vídeo de referência é comparado quadro a quadro; os testes de pixel conferem pontos de um quadro (<a href="#testes">Testes</a>).</span></li>
+    </ul>
+  </div>
+</section>

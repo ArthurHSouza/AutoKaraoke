@@ -1,0 +1,205 @@
+<section class="secao shell" id="opcoes" aria-labelledby="h-opcoes">
+  <div class="sec-h">
+    <p class="kick">Opções</p>
+    <h2 id="h-opcoes">{{h2}}</h2>
+    <p>Cada escolha do passo Visual é um campo de <a class="arquivo" href="gh:onemoresong/config.py#L82-L137">KaraokeOptions</a>, e a validação de todos está num só método, <code>__post_init__</code>. O navegador não guarda cópia das faixas nem das listas: recebe padrões, limites e listas de <code>GET /api/config</code>. O servidor monta o objeto com o que chegou e deixa o construtor recusar o que não serve. Cada campo tem um padrão, e um pedido só com a música gera um vídeo completo: fundo liso cinza, Noto Sans branca com destaque azul, contagem em pontos e nenhum efeito ligado. O que cada opção faz na legenda e no vídeo está em <a href="#legenda">Legenda</a> e <a href="#video">Vídeo</a>; aqui ficam o padrão, a faixa e a recusa.</p>
+    <button class="btn sec abrir" type="button" data-alvo="pastas-opcoes" data-nome="opções" aria-pressed="false"><span class="material-symbols-rounded" aria-hidden="true">unfold_more</span><span class="abrir-t">Abrir todas as opções</span></button>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:cfg.cores}}</b>de {{fato:cfg.opcoes}} opções são cores, normalizadas para <code>#RRGGBB</code></span>
+    <span><b>{{fato:cfg.faixas}}</b>de {{fato:cfg.opcoes}} são números com faixa</span>
+    <span><b>{{fato:cfg.listas}}</b>de {{fato:cfg.opcoes}} são listas fechadas, além da fonte e da resolução</span>
+    <span><b>{{fato:cfg.ligadesliga}}</b>de {{fato:cfg.opcoes}} são liga e desliga</span>
+  </div>
+  <p class="fonte">Do código: <code>len(dataclasses.fields(KaraokeOptions))</code> e os laços de <a class="arquivo" href="gh:onemoresong/config.py#L139-L205">config.py#L139</a>, no commit do carimbo.</p>
+
+  <div class="fluxo">
+    <div class="fluxo-p"><span class="material-symbols-rounded" aria-hidden="true">settings_suggest</span><b>Padrões e limites</b><small><code>GET /api/config</code></small></div>
+    <span class="material-symbols-rounded fluxo-seta" aria-hidden="true">arrow_forward</span>
+    <div class="fluxo-p" style="--c: var(--dv3)"><span class="material-symbols-rounded" aria-hidden="true">tune</span><b>Passo Visual</b><small>controles presos aos limites</small></div>
+    <span class="material-symbols-rounded fluxo-seta" aria-hidden="true">arrow_forward</span>
+    <div class="fluxo-p" style="--c: var(--dv5)"><span class="material-symbols-rounded" aria-hidden="true">data_object</span><b>JSON <code>options</code></b><small>chave = nome do campo</small></div>
+    <span class="material-symbols-rounded fluxo-seta" aria-hidden="true">arrow_forward</span>
+    <div class="fluxo-p" style="--c: var(--dv1)"><span class="material-symbols-rounded" aria-hidden="true">verified</span><b><code>KaraokeOptions</code></b><small>valida ou recusa com 400</small></div>
+  </div>
+
+  <h3 class="sub-h">Todas as opções <small>agrupadas como no passo Visual; tamanhos em px numa tela de 1080p</small></h3>
+  <div class="pastas" id="pastas-opcoes">
+
+    <details class="pasta" id="p-op-video" style="--c: var(--dv1)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">movie</span></span><span class="pasta-t"><b>Vídeo e música</b><span>Tamanho do quadro, idioma, letra, título e artista.</span></span><span class="chip" data-conta="#p-op-video tbody tr">5</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>resolution</code></th><td data-r="Padrão"><code>1920x1080</code></td><td data-r="Aceita"><code>1280x720</code> ou <code>1920x1080</code></td><td data-r="Efeito">Tamanho do quadro. Os tamanhos em px das outras opções são de 1080p; em 720p, a legenda e o fundo escalam na mesma proporção.</td></tr>
+          <tr><th scope="row"><code>language</code></th><td data-r="Padrão">nulo, detecta sozinho</td><td data-r="Aceita">qualquer código; <code>auto</code> ou vazio viram nulo. A interface oferece {{fato:cfg.idiomas}} escolhas.</td><td data-r="Efeito">Vai para a <a class="termo" href="#termo-transcricao">transcrição</a> e para a chave do cache da etapa 2. <span class="nao"><b>Não:</b> é conferido contra a lista da interface.</span></td></tr>
+          <tr><th scope="row"><code>lyrics</code></th><td data-r="Padrão">nulo, sem letra</td><td data-r="Aceita">texto livre; espaços nas pontas saem e vazio vira nulo</td><td data-r="Efeito">Com letra, a etapa 2 alinha; sem letra, transcreve. Chega pelo campo <code>lyrics</code> do corpo do pedido, que substitui o de <code>options</code>.</td></tr>
+          <tr><th scope="row"><code>title</code></th><td data-r="Padrão">nulo</td><td data-r="Aceita">texto numa linha; espaços repetidos viram um</td><td data-r="Efeito">Com título ou artista, a <a class="termo" href="#termo-abertura">abertura</a> mostra o cartão de título. Também alimenta o título do passo Publicar.</td></tr>
+          <tr><th scope="row"><code>artist</code></th><td data-r="Padrão">nulo</td><td data-r="Aceita">texto numa linha</td><td data-r="Efeito">Linha menor abaixo do título, na abertura e na tela final.</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+
+    <details class="pasta" id="p-op-fundo" style="--c: var(--dv3)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">wallpaper</span></span><span class="pasta-t"><b>Fundo</b><span>O que fica atrás da letra e os filtros sobre ele.</span></span><span class="chip" data-conta="#p-op-fundo tbody tr">12</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>background_type</code></th><td data-r="Padrão"><code>solid</code></td><td data-r="Aceita"><code>solid</code>, <code>gradient</code>, <code>image</code>, <code>video</code></td><td data-r="Efeito">Escolhe a fonte do fundo no FFmpeg: cor lisa, gradiente animado, imagem repetida ou vídeo em loop.</td></tr>
+          <tr><th scope="row"><code>background_color</code></th><td data-r="Padrão"><code>#585858</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Cor do fundo liso. <span class="nao"><b>Não:</b> aparece nos outros tipos.</span></td></tr>
+          <tr><th scope="row"><code>gradient_colors</code></th><td data-r="Padrão">{{fato:cfg.gradiente_cores_padrao}} cores: <code>#1B2A6B</code>, <code>#7A2C8F</code>, <code>#0A7B83</code></td><td data-r="Aceita">de {{fato:cfg.gradiente_cores_min}} a {{fato:cfg.gradiente_cores_max}} cores; lista JSON vira tupla</td><td data-r="Efeito">Cores do gradiente, só no tipo <code>gradient</code>.</td></tr>
+          <tr><th scope="row"><code>gradient_type</code></th><td data-r="Padrão"><code>linear</code></td><td data-r="Aceita"><code>linear</code>, <code>radial</code>, <code>circular</code>, <code>spiral</code>, <code>square</code></td><td data-r="Efeito">Os tipos do filtro <code>gradients</code> do FFmpeg, que precisa de uma versão recente.</td></tr>
+          <tr><th scope="row"><code>gradient_speed</code></th><td data-r="Padrão">{{fato:cfg.velocidade_padrao}}</td><td data-r="Aceita">até {{fato:cfg.velocidade_max}}; zero para o gradiente</td><td data-r="Efeito">Velocidade do movimento do gradiente.</td></tr>
+          <tr><th scope="row"><code>background_image</code><small>chega como <code>background_image_id</code></small></th><td data-r="Padrão">nulo</td><td data-r="Aceita">id de um envio do tipo imagem</td><td data-r="Efeito">Obrigatória no tipo <code>image</code>; nos outros, o id é ignorado.</td></tr>
+          <tr><th scope="row"><code>background_video</code><small>chega como <code>background_video_id</code></small></th><td data-r="Padrão">nulo</td><td data-r="Aceita">id de um envio do tipo vídeo</td><td data-r="Efeito">Obrigatório no tipo <code>video</code>; repetido em loop até o fim da música.</td></tr>
+          <tr><th scope="row"><code>background_blur</code></th><td data-r="Padrão">sem</td><td data-r="Aceita">até {{fato:cfg.desfoque_max}} px</td><td data-r="Efeito">Desfoque do fundo, em qualquer tipo.</td></tr>
+          <tr><th scope="row"><code>background_dim</code></th><td data-r="Padrão">sem</td><td data-r="Aceita">até {{fato:cfg.escurecer_max}}, a fração de preto por cima</td><td data-r="Efeito">Escurece o fundo, em qualquer tipo.</td></tr>
+          <tr><th scope="row"><code>background_motion</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">Zoom lento na imagem. <span class="nao"><b>Não:</b> vale para o vídeo de fundo.</span></td></tr>
+          <tr><th scope="row"><code>grain</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">Grão de filme sobre o fundo.</td></tr>
+          <tr><th scope="row"><code>vignette</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">Vinheta nas bordas.</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+
+    <details class="pasta" id="p-op-visualizador" style="--c: var(--dv7)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">graphic_eq</span></span><span class="pasta-t"><b>Visualizador</b><span>A faixa que reage ao instrumental.</span></span><span class="chip" data-conta="#p-op-visualizador tbody tr">3</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>visualizer</code></th><td data-r="Padrão"><code>none</code></td><td data-r="Aceita"><code>none</code>, <code>waves</code>, <code>bars</code></td><td data-r="Efeito">Ondas ou barras desenhadas a partir do instrumental.</td></tr>
+          <tr><th scope="row"><code>visualizer_color</code></th><td data-r="Padrão"><code>#FFFFFF</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Cor das ondas ou das barras.</td></tr>
+          <tr><th scope="row"><code>visualizer_position</code></th><td data-r="Padrão"><code>auto</code></td><td data-r="Aceita"><code>auto</code>, <code>bottom</code>, <code>top</code>, <code>left</code>, <code>right</code></td><td data-r="Efeito"><code>auto</code> fica embaixo, ou no alto quando a letra está embaixo, para os dois não se cobrirem.</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+
+    <details class="pasta" id="p-op-letra" style="--c: var(--dv5)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">text_fields</span></span><span class="pasta-t"><b>Letra</b><span>Fonte, cores, contorno, efeitos e posição.</span></span><span class="chip" data-conta="#p-op-letra tbody tr">14</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>font</code></th><td data-r="Padrão"><code>noto-sans</code></td><td data-r="Aceita">o id de uma das {{fato:fontes.legenda}} fontes que vêm com o projeto</td><td data-r="Efeito">Família da legenda. <span class="nao"><b>Não:</b> aceita fonte instalada no sistema.</span></td></tr>
+          <tr><th scope="row"><code>font_size</code></th><td data-r="Padrão">{{fato:cfg.fonte_padrao}} px</td><td data-r="Aceita">de {{fato:cfg.fonte_min}} a {{fato:cfg.fonte_max}} px</td><td data-r="Efeito">Tamanho da letra. Linha que não cabe na largura é reduzida só nela.</td></tr>
+          <tr><th scope="row"><code>text_color</code></th><td data-r="Padrão"><code>#FFFFFF</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Texto ainda não cantado.</td></tr>
+          <tr><th scope="row"><code>highlight_color</code></th><td data-r="Padrão"><code>#00B4FF</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Texto já cantado, que avança pelo <a class="termo" href="#termo-preenchimento">preenchimento</a>.</td></tr>
+          <tr><th scope="row"><code>outline_color</code></th><td data-r="Padrão"><code>#000000</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Contorno. Também é a cor do brilho.</td></tr>
+          <tr><th scope="row"><code>outline_width</code></th><td data-r="Padrão">{{fato:cfg.contorno_padrao}} px</td><td data-r="Aceita">até {{fato:cfg.contorno_max}} px</td><td data-r="Efeito">Espessura do contorno.</td></tr>
+          <tr><th scope="row"><code>uppercase</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">Tudo em maiúsculas.</td></tr>
+          <tr><th scope="row"><code>letter_spacing</code></th><td data-r="Padrão">sem</td><td data-r="Aceita">de {{fato:cfg.espacamento_min}} a {{fato:cfg.espacamento_max}} px</td><td data-r="Efeito">Espaço entre letras; negativo aperta.</td></tr>
+          <tr><th scope="row"><code>shadow</code></th><td data-r="Padrão">sem</td><td data-r="Aceita">até {{fato:cfg.sombra_max}} px</td><td data-r="Efeito">Distância da sombra.</td></tr>
+          <tr><th scope="row"><code>shadow_color</code></th><td data-r="Padrão"><code>#000000</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Cor da sombra.</td></tr>
+          <tr><th scope="row"><code>glow</code></th><td data-r="Padrão">sem</td><td data-r="Aceita">até {{fato:cfg.brilho_max}} px</td><td data-r="Efeito">Desfoca o contorno e faz um brilho de neon.</td></tr>
+          <tr><th scope="row"><code>position</code></th><td data-r="Padrão"><code>center</code></td><td data-r="Aceita"><code>center</code>, <code>bottom</code>, <code>top</code></td><td data-r="Efeito">Onde ficam as duas linhas alternadas.</td></tr>
+          <tr><th scope="row"><code>line_box</code></th><td data-r="Padrão">sem</td><td data-r="Aceita">até {{fato:cfg.faixa_max}} de opacidade</td><td data-r="Efeito">Faixa atrás da letra; zero tira a faixa.</td></tr>
+          <tr><th scope="row"><code>line_box_color</code></th><td data-r="Padrão"><code>#000000</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Cor da faixa.</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+
+    <details class="pasta" id="p-op-animacao" style="--c: var(--primary)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">animation</span></span><span class="pasta-t"><b>Animação</b><span>Como a letra acende e como as linhas entram.</span></span><span class="chip" data-conta="#p-op-animacao tbody tr">4</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>fill_mode</code></th><td data-r="Padrão"><code>sweep</code></td><td data-r="Aceita"><code>sweep</code>, <code>word</code>, <code>jump</code></td><td data-r="Efeito">A cor desliza pela palavra (<code>\kf</code>), acende a palavra inteira (<code>\k</code>), ou cada palavra sobe ao ser cantada.</td></tr>
+          <tr><th scope="row"><code>word_pop</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">A palavra cantada cresce e volta.</td></tr>
+          <tr><th scope="row"><code>fade_lines</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">Linhas entram e saem suavemente.</td></tr>
+          <tr><th scope="row"><code>dim_next</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">A linha que ainda vai ser cantada fica mais apagada.</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+
+    <details class="pasta" id="p-op-contagem" style="--c: var(--dv4)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">timer</span></span><span class="pasta-t"><b>Contagem e pausas</b><span>O que avisa que a letra vai voltar.</span></span><span class="chip" data-conta="#p-op-contagem tbody tr">2</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>countdown</code></th><td data-r="Padrão"><code>dots</code></td><td data-r="Aceita"><code>dots</code>, <code>numbers</code>, <code>bar</code>, <code>ball</code>, <code>none</code></td><td data-r="Efeito">Desenho da <a class="termo" href="#termo-contagem">contagem</a> antes das linhas: pontos, números, pílula ou bolinha. Quando ela aparece está em <a href="#linha-do-tempo">Linha do tempo</a>.</td></tr>
+          <tr><th scope="row"><code>pause_counter</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">Nas pausas de {{fato:tempo.pausa_contador_s}} s ou mais, mostra os segundos que faltam.</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+
+    <details class="pasta" id="p-op-marca" style="--c: var(--warning)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">mic</span></span><span class="pasta-t"><b>Marca</b><span>As cores e o canto da marca One More Song.</span></span><span class="chip" data-conta="#p-op-marca tbody tr">3</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>brand_color</code></th><td data-r="Padrão"><code>#FFFFFF</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">Microfone e nome da marca.</td></tr>
+          <tr><th scope="row"><code>brand_accent</code></th><td data-r="Padrão"><code>#FFD400</code>, o <code>BRAND_YELLOW</code></td><td data-r="Aceita">cor</td><td data-r="Efeito">A cor que pinta o nome e o “Mais uma?” da tela final.</td></tr>
+          <tr><th scope="row"><code>brand_corner</code></th><td data-r="Padrão"><code>bottom-right</code></td><td data-r="Aceita"><code>bottom-right</code>, <code>bottom-left</code>, <code>top-right</code>, <code>top-left</code></td><td data-r="Efeito">Canto em que a marca vira <a class="termo" href="#termo-marca-dagua">marca d’água</a>. <span class="nao"><b>Não:</b> há opção que tire a marca; ela abre todo vídeo.</span></td></tr>
+        </tbody>
+      </table></div>
+    </details>
+
+    <details class="pasta" id="p-op-abertura" style="--c: var(--dv1)">
+      <summary><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">title</span></span><span class="pasta-t"><b>Abertura e tela final</b><span>Como o título entra e como o vídeo termina.</span></span><span class="chip" data-conta="#p-op-abertura tbody tr">5</span><span class="pasta-mais material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="pasta-corpo"><table class="tabela">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Padrão</th><th scope="col">Aceita</th><th scope="col">Efeito</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>title_style</code></th><td data-r="Padrão"><code>cinema</code></td><td data-r="Aceita"><code>cinema</code>, <code>karaoke</code>, <code>maquina</code>, <code>show</code></td><td data-r="Efeito">Como o título entra na abertura, depois da marca. Sem título nem artista, não há cartão.</td></tr>
+          <tr><th scope="row"><code>title_adornment</code></th><td data-r="Padrão"><code>none</code></td><td data-r="Aceita"><code>none</code>, <code>sublinhado</code>, <code>notas</code>, <code>moldura</code></td><td data-r="Efeito">O enfeite em volta do título da abertura.</td></tr>
+          <tr><th scope="row"><code>outro</code></th><td data-r="Padrão">desligado</td><td data-r="Aceita">liga e desliga</td><td data-r="Efeito">Liga a <a class="termo" href="#termo-tela-final">tela final</a>: título e artista, a marca e “Mais uma?”. Pode acrescentar silêncio ao fim do vídeo (<a href="#linha-do-tempo">Linha do tempo</a>).</td></tr>
+          <tr><th scope="row"><code>outro_style</code></th><td data-r="Padrão"><code>cinema</code></td><td data-r="Aceita">as mesmas de <code>title_style</code></td><td data-r="Efeito">Como o título entra na tela final.</td></tr>
+          <tr><th scope="row"><code>outro_adornment</code></th><td data-r="Padrão"><code>none</code></td><td data-r="Aceita">as mesmas de <code>title_adornment</code></td><td data-r="Efeito">O enfeite da tela final. Sem <code>outro</code>, os dois campos não têm efeito.</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+  </div>
+
+  <h3 class="sub-h">Como as opções chegam pelo JSON</h3>
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">key</span>chaves</span>
+      <h3>O nome do campo é a chave</h3>
+      <p>O objeto <code>options</code> do corpo de <code>POST /api/jobs</code> usa os nomes dos campos de <code>KaraokeOptions</code>, sem tradução. As exceções são os fundos: a interface manda <code>background_image_id</code> e <code>background_video_id</code>, e <code>make_options</code> troca o id pelo caminho do arquivo enviado só quando o tipo de fundo pede.</p>
+      <p class="nao"><b>Não:</b> aceita <code>background_image</code> ou <code>background_video</code> com caminho direto. Um caminho do disco nunca vem do navegador.</p>
+      <a class="arquivo" href="gh:onemoresong/web/payloads.py#L23-L41">payloads.make_options</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">share</span>limites</span>
+      <h3>A interface lê os limites do servidor</h3>
+      <p><code>GET /api/config</code> devolve os padrões de todos os campos que a interface pode mandar, {{fato:cfg.limites}} pares de mínimo e máximo em <code>limits</code> e {{fato:cfg.escolhas}} listas em <code>choices</code>. Os controles deslizantes usam esses limites, e uma escolha guardada que saiu da lista volta ao padrão quando a página abre.</p>
+      <p class="nao"><b>Não:</b> manda o passo de cada controle nem o texto de ajuda. Esses ficam em <code>RANGES</code>, no <a class="arquivo" href="gh:frontend/js/panels.js#L27-L37">panels.js</a>.</p>
+      <a class="arquivo" href="gh:onemoresong/web/payloads.py#L80-L101">payloads.config_payload</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv3)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">save</span>entre visitas</span>
+      <h3>O estilo fica no navegador</h3>
+      <p>As opções escolhidas ficam no <code>localStorage</code>, em <code>ak-style-v1</code>, e voltam na próxima visita. Título e artista são de cada música e recomeçam vazios. Um fundo de imagem ou vídeo volta ao padrão, porque o arquivo enviado não sobrevive à sessão.</p>
+      <p class="nao"><b>Não:</b> guarda nada no servidor. Cada geração manda as opções inteiras.</p>
+      <a class="arquivo" href="gh:frontend/js/main.js#L23-L29">main.js#L23</a>
+    </article>
+  </div>
+
+  <h3 class="sub-h">Quando uma opção é recusada <small>na ordem em que o código confere; valores recusados ilustrativos</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Mensagem literal</th><th scope="col">Quando</th><th scope="col">O que corrigir</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Em <code>make_options</code>, antes de criar o objeto</th></tr>
+      <tr><th scope="row"><code>Opções desconhecidas: font_color</code><small>payloads.py#L28-L30</small></th><td data-r="Quando">Uma chave que não é campo nem um dos dois ids de fundo. Todas as desconhecidas vão juntas, em ordem alfabética.</td><td data-r="O que corrigir">Usar o nome do campo.</td></tr>
+      <tr><th scope="row"><code>Arquivo enviado não encontrado. Envie de novo.</code><small>uploads.py#L111-L112</small></th><td data-r="Quando">O id do fundo não existe nesta sessão.</td><td data-r="O que corrigir">Enviar a imagem ou o vídeo de novo.</td></tr>
+      <tr><th scope="row"><code>Esperava um arquivo de imagem.</code><small>uploads.py#L113-L114</small></th><td data-r="Quando">O id aponta para um envio de outro tipo.</td><td data-r="O que corrigir">Mandar o id do envio certo.</td></tr>
+      <tr class="grupo"><th colspan="3" scope="colgroup">Em <code>KaraokeOptions.__post_init__</code></th></tr>
+      <tr><th scope="row"><code>Cor inválida: 'azul'. Use o formato #RRGGBB.</code><small>config.py#L61</small></th><td data-r="Quando">Uma das cores não está no formato <code>#RGB</code> ou <code>#RRGGBB</code>. Valor que nem é texto recebe só <code>Cor inválida:</code> e o valor, sem a dica.</td><td data-r="O que corrigir">Usar <code>#RGB</code> ou <code>#RRGGBB</code>; o <code>#</code> é opcional.</td></tr>
+      <tr><th scope="row"><code>Tamanho da fonte inválido: 'grande'</code><small>config.py#L212</small></th><td data-r="Quando">Um campo numérico não vira número.</td><td data-r="O que corrigir">Mandar número.</td></tr>
+      <tr><th scope="row"><code>Tamanho da fonte deve estar entre {{fato:cfg.fonte_min}} e {{fato:cfg.fonte_max}}, recebido 200</code><small>config.py#L214</small></th><td data-r="Quando">Número fora da faixa. A ordem de conferência é contorno, fonte, velocidade do gradiente, desfoque, escurecimento, espaçamento, sombra, brilho e faixa.</td><td data-r="O que corrigir">Ficar dentro da faixa da tabela.</td></tr>
+      <tr><th scope="row"><code>Preenchimento inválido: 'fade'. Opções: sweep, word, jump</code><small>config.py#L164-L165</small></th><td data-r="Quando">Um valor fora de uma lista fechada. O texto antes de “inválido” é o rótulo do campo.</td><td data-r="O que corrigir">Escolher um valor da lista.</td></tr>
+      <tr><th scope="row"><code>Fonte inválida: 'arial'. Opções: noto-sans, poppins, anton, bebas-neue, archivo-black, bungee, pacifico, permanent-marker</code><small>config.py#L168-L169</small></th><td data-r="Quando">Id que não está em <code>fonts.FONTS</code>.</td><td data-r="O que corrigir">Usar um dos ids.</td></tr>
+      <tr><th scope="row"><code>O gradiente precisa de {{fato:cfg.gradiente_cores_min}} a {{fato:cfg.gradiente_cores_max}} cores.</code><small>config.py#L172-L173</small></th><td data-r="Quando">Cores de menos ou de mais, em qualquer tipo de fundo.</td><td data-r="O que corrigir">Ajustar a lista.</td></tr>
+      <tr><th scope="row"><code>Escolha a imagem de fundo.</code><small>config.py#L181</small></th><td data-r="Quando">Tipo <code>image</code> sem id de imagem. O vídeo tem a mensagem irmã, <code>Escolha o vídeo de fundo.</code></td><td data-r="O que corrigir">Enviar o arquivo ou trocar o tipo.</td></tr>
+      <tr><th scope="row"><code>Arquivo de fundo não encontrado: fundo.png</code><small>config.py#L189-L190</small></th><td data-r="Quando">O caminho não é um arquivo. Pela API, um envio sumido já para antes, em <code>make_options</code>; esta mensagem vale para quem cria o objeto direto no Python.</td><td data-r="O que corrigir">Passar um caminho que existe.</td></tr>
+      <tr><th scope="row"><code>Resolução inválida: '4k'. Opções: 1280x720, 1920x1080</code><small>config.py#L202-L205</small></th><td data-r="Quando">Resolução fora das {{fato:cfg.resolucoes}} aceitas.</td><td data-r="O que corrigir">Escolher uma das duas.</td></tr>
+    </tbody>
+  </table>
+  <div class="nota barra" style="--c: var(--info)"><span class="material-symbols-rounded" aria-hidden="true">info</span><div><p><b>Quem vê essas mensagens.</b> Pela interface, quase nenhuma: os controles só oferecem valores das listas e das faixas. Elas aparecem num pedido direto à API ou num número guardado no navegador que ficou fora de uma faixa. A resposta é sempre 400, com a primeira mensagem, antes de o <a class="termo" href="#termo-job">job</a> entrar na <a class="termo" href="#termo-fila">fila</a>; ver <a href="#api">API</a>.</p></div></div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que as opções não fazem</h3>
+    <ul>
+      <li><b>Mudar o tempo da letra</b><span>Nenhuma opção visual entra na chave do cache da etapa 2. Trocar fonte, cor ou fundo refaz só a legenda e o vídeo; quem muda o tempo é a letra, o idioma e as marcações (<a href="#marcar">Marcar linhas</a>).</span></li>
+      <li><b>Tirar a marca ou mudar a duração dela</b><span>A abertura com a marca dura sempre {{fato:tempo.marca_s}} s e aparece em todo vídeo. As opções mudam só as cores e o canto.</span></li>
+      <li><b>Corrigir o valor em silêncio</b><span>Fora as normalizações (cor em maiúsculas com <code>#</code>, texto sem espaço sobrando, <code>auto</code> como nulo, liga e desliga convertido para verdadeiro ou falso), um valor fora da regra recusa o pedido inteiro. Nada é cortado para o limite.</span></li>
+      <li><b>Escolher codificador, quadros por segundo ou qualidade do áudio</b><span>São constantes do render, não opções (<a href="#video">Vídeo</a>).</span></li>
+    </ul>
+  </div>
+</section>

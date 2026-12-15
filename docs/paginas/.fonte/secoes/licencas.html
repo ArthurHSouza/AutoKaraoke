@@ -1,0 +1,90 @@
+<section class="secao shell" id="licencas" aria-labelledby="h-licencas">
+  <div class="sec-h">
+    <p class="kick">Licenças</p>
+    <h2 id="h-licencas">{{h2}}</h2>
+    <p>O código que o projeto usa tem licenças permissivas, MIT e BSD na maior parte; o que pede atenção são os pesos dos modelos e as músicas. Dos {{fato:modelos.total|extenso}} modelos, um é não comercial, o MMS_FA, e o código só o carrega quando há letra colada; outro, o BS-RoFormer, vem sem licença comercial explícita e só roda quando a música chega misturada. A regra que vale mais não é sobre modelo: o vídeo publica a gravação e a letra de outra pessoa, e isso exige autorização com ou sem dinheiro envolvido. Esta seção repete o que dizem o README §G e <a class="arquivo" href="gh:docs/direitos-autorais.md">docs/direitos-autorais.md</a>, e os dois avisam que não são aconselhamento jurídico.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:modelos.total}}</b>modelos de IA, cada um com a licença dos pesos</span>
+    <span><b>{{fato:fontes.arquivos}}</b>arquivos de fonte em <code>assets/fonts/</code>, cada um com a licença ao lado</span>
+    <span><b>{{fato:direitos.avisos_canal}}</b>avisos de remoção encerram um canal no YouTube</span>
+  </div>
+  <p class="fonte">Licenças dos pesos: tabela "O inventário" do <a class="arquivo" href="gh:README.md#L737-L741">README#L737</a> e "Licenças e créditos" em <a class="arquivo" href="gh:README.md#L1214-L1229">README#L1214</a>. Fontes: <code>assets/fonts/*.ttf</code> e <code>LICENSE-*.txt</code> no commit do carimbo. Avisos de remoção: <a class="arquivo" href="gh:docs/direitos-autorais.md#L23">direitos-autorais.md#L23</a>.</p>
+
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">call_split</span>separação</span>
+      <h3>BS-RoFormer <span class="chip aviso">sem licença explícita</span></h3>
+      <p>Pesos treinados pela comunidade e distribuídos pelo ecossistema do Ultimate Vocal Remover sem arquivo de licença. O README lembra que arquivo sem licença não é livre: é "todos os direitos reservados", e para uso comercial este é "o elo mais fraco da cadeia". Ocupa {{fato:modelos.separador_mb}} MB em <code>models/separator/</code>.</p>
+      <p class="nao"><b>Não:</b> roda no modo de faixas. Com vocal e instrumental já separados, o separador é pulado.</p>
+      <a class="arquivo" href="gh:onemoresong/audio/separation.py#L17">separation.py#L17</a>
+    </article>
+    <article class="cartao" style="--c: var(--success)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">record_voice_over</span>transcrição</span>
+      <h3>Whisper large-v3 <span class="chip ok">MIT</span></h3>
+      <p>Pesos publicados pela OpenAI sob MIT, na conversão do faster-whisper. A MIT permite usar, copiar, modificar e vender, com a condição de manter o aviso de copyright. O README resume: uso comercial permitido. Ocupa {{fato:modelos.whisper_gb}} GB em <code>models/whisper/</code>.</p>
+      <p class="nao"><b>Não:</b> roda quando há letra colada. Com letra, o tempo das palavras vem do MMS.</p>
+      <a class="arquivo" href="gh:onemoresong/lyrics/transcribe.py#L13">transcribe.py#L13</a>
+    </article>
+    <article class="cartao" style="--c: var(--danger)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">lyrics</span>alinhamento</span>
+      <h3>MMS_FA <span class="chip erro">CC-BY-NC 4.0</span></h3>
+      <p>CC-BY-NC 4.0: uso não comercial. O texto da licença define não comercial como uso que "não tem como objetivo principal vantagem comercial ou compensação monetária". O modelo só calcula em que segundo cada palavra é cantada; o vídeo não contém nada dos pesos. Ocupa {{fato:modelos.mms_gb}} GB em <code>models/mms_fa/</code>.</p>
+      <p class="nao"><b>Não:</b> entra na transcrição automática. Só carrega com letra colada, com ou sem marcações (<a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L84-L86">timed.py#L84</a>).</p>
+      <a class="arquivo" href="gh:onemoresong/lyrics/align.py#L176-L186">align.py#L176</a>
+    </article>
+  </div>
+
+  <h3 class="sub-h">Qual licença entra em cada caminho <small>na primeira geração de cada música; com o cache, nenhum modelo carrega</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Caminho</th><th scope="col">BS-RoFormer</th><th scope="col">Whisper</th><th scope="col">MMS_FA</th><th scope="col">Licenças em jogo</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Música misturada, sem letra</th><td data-r="BS-RoFormer">roda</td><td data-r="Whisper">roda</td><td data-r="MMS_FA">—</td><td data-r="Licenças em jogo"><span class="chip aviso">sem licença explícita</span> <span class="chip ok">MIT</span></td></tr>
+      <tr><th scope="row">Música misturada, letra colada</th><td data-r="BS-RoFormer">roda</td><td data-r="Whisper">—</td><td data-r="MMS_FA">roda</td><td data-r="Licenças em jogo"><span class="chip aviso">sem licença explícita</span> <span class="chip erro">não comercial</span></td></tr>
+      <tr><th scope="row">Música misturada, com marcações</th><td data-r="BS-RoFormer">roda</td><td data-r="Whisper">—</td><td data-r="MMS_FA">roda</td><td data-r="Licenças em jogo"><span class="chip aviso">sem licença explícita</span> <span class="chip erro">não comercial</span></td></tr>
+      <tr><th scope="row">Faixas próprias, sem letra</th><td data-r="BS-RoFormer">—</td><td data-r="Whisper">roda</td><td data-r="MMS_FA">—</td><td data-r="Licenças em jogo"><span class="chip ok">MIT</span></td></tr>
+      <tr><th scope="row">Faixas próprias, letra colada ou marcações</th><td data-r="BS-RoFormer">—</td><td data-r="Whisper">—</td><td data-r="MMS_FA">roda</td><td data-r="Licenças em jogo"><span class="chip erro">não comercial</span></td></tr>
+    </tbody>
+  </table>
+  <p class="fonte">Do código: <code>prepare_stems</code> pula o separador no modo <code>stems</code> (<a class="arquivo" href="gh:onemoresong/pipeline.py#L106-L112">pipeline.py#L106</a>); <code>get_timed_lyrics</code> escolhe alinhamento com letra e transcrição sem ela (<a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L84-L96">timed.py#L84</a>). A sincronização assistida exige letra colada. As licenças das bibliotecas e do FFmpeg estão em <a href="#stack">Stack</a>.</p>
+
+  <h3 class="sub-h">As fontes que aparecem no vídeo e na thumbnail</h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Fonte</th><th scope="col">Licença</th><th scope="col">Onde aparece</th><th scope="col">Arquivo da licença</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">SIL Open Font License 1.1</th></tr>
+      <tr><th scope="row">Noto Sans Bold</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Legenda (padrão) e reserva da thumbnail quando falta um glifo.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-NotoSans.txt">LICENSE-NotoSans.txt</a></td></tr>
+      <tr><th scope="row">Poppins Bold</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Legenda, se escolhida, e thumbnail.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-poppins.txt">LICENSE-poppins.txt</a></td></tr>
+      <tr><th scope="row">Anton</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Legenda, se escolhida, e thumbnail.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-anton.txt">LICENSE-anton.txt</a></td></tr>
+      <tr><th scope="row">Archivo Black</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Legenda, se escolhida, e thumbnail.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-archivoblack.txt">LICENSE-archivoblack.txt</a></td></tr>
+      <tr><th scope="row">Pacifico</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Legenda, se escolhida, e thumbnail.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-pacifico.txt">LICENSE-pacifico.txt</a></td></tr>
+      <tr><th scope="row">Bebas Neue</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Legenda, se escolhida.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-bebasneue.txt">LICENSE-bebasneue.txt</a></td></tr>
+      <tr><th scope="row">Bungee</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Legenda, se escolhida.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-bungee.txt">LICENSE-bungee.txt</a></td></tr>
+      <tr><th scope="row">Monoton</th><td data-r="Licença">OFL 1.1</td><td data-r="Onde aparece">Só na thumbnail: não está entre as {{fato:fontes.legenda}} fontes da legenda.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-monoton.txt">LICENSE-monoton.txt</a></td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Apache 2.0</th></tr>
+      <tr><th scope="row">Permanent Marker</th><td data-r="Licença">Apache 2.0</td><td data-r="Onde aparece">Legenda, se escolhida.</td><td data-r="Arquivo da licença"><a class="arquivo" href="gh:assets/fonts/LICENSE-permanentmarker.txt">LICENSE-permanentmarker.txt</a></td></tr>
+    </tbody>
+  </table>
+  <p class="fonte">Legenda: <code>FONTS</code> em <a class="arquivo" href="gh:onemoresong/fonts.py#L39-L46">fonts.py#L39</a>. Thumbnail: <a class="arquivo" href="gh:onemoresong/publish/thumbnail.py#L35-L40">thumbnail.py#L35</a>. As fontes da interface (Geist e Geist Mono, OFL 1.1) ficam em <code>frontend/ui-fonts/</code> e não entram no vídeo; a marca One More Song é do próprio projeto, em <code>assets/marca/</code>.</p>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>A música é o risco maior</h3>
+      <p>Um vídeo de karaokê publica duas obras protegidas: a gravação, porque o instrumental sai da faixa original, e a letra. Pelo <a class="arquivo" href="gh:docs/direitos-autorais.md#L12-L18">direitos-autorais.md</a>, publicar sem autorização viola o direito autoral mesmo sem ganhar dinheiro: a Lei 9.610/98 não tem exceção ampla como o <i>fair use</i>. Por isso a descrição montada no <a href="#publicar">Publicar</a> traz o aviso de direitos autorais nos dois idiomas.</p>
+    </div>
+    <ol class="lista-num blocos">
+      <li><b>O Content ID tende a reconhecer o instrumental</b><span>Ele sai da própria gravação. O doc diz que isso costuma valer também para vídeo não listado.</span></li>
+      <li><b>O comum é a reivindicação</b><span>O vídeo continua no ar, o dono dos direitos põe anúncios e fica com a receita; às vezes o vídeo é bloqueado em alguns países ou em todos. Reivindicação não é aviso.</span></li>
+      <li><b>O sério é a remoção formal</b><span>Ela gera um aviso, e {{fato:direitos.avisos_canal}} avisos encerram o canal.</span></li>
+      <li><b>Publicar sem esse risco</b><span>Usar música com licença que permita obra derivada (Creative Commons compatível, domínio público, composição própria) ou pedir autorização a quem tem os direitos.</span></li>
+    </ol>
+  </div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que esta seção não decide</h3>
+    <ul>
+      <li><b>Se um canal é comercial</b><span>A CC-BY-NC olha o objetivo do uso. O README dá a regra geral: vídeo pessoal sem monetização, patrocínio nem negócio tende a ser não comercial; canal monetizado ou serviço vendido tende a ser comercial, e aí o MMS fica fora da permissão. A leitura de cada canal é de quem publica.</span></li>
+      <li><b>Uma troca de modelo</b><span>Para tirar a dúvida em uso comercial, o README e o doc de direitos apontam trocar o alinhador por um modelo de licença permissiva, conferindo a licença do checkpoint. Isso é pendência, não código; ver <a href="#estado">Estado do projeto</a>.</span></li>
+      <li><b>Aconselhamento jurídico</b><span>Os dois documentos avisam isso antes de tudo: o README na abertura do §G (<a class="arquivo" href="gh:README.md#L1822-L1823">README#L1822</a>) e o doc de direitos no topo (<a class="arquivo" href="gh:docs/direitos-autorais.md#L3">direitos-autorais.md#L3</a>).</span></li>
+    </ul>
+  </div>
+</section>

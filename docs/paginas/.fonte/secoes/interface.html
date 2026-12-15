@@ -1,0 +1,86 @@
+<section class="secao shell" id="interface" aria-labelledby="h-interface">
+  <div class="sec-h">
+    <p class="kick">Interface</p>
+    <h2 id="h-interface">{{h2}}</h2>
+    <p>A interface é uma página só, em HTML, CSS e JavaScript em módulos, sem etapa de build: o servidor entrega a pasta <code>frontend/</code> como está. Ela mostra uma tela por vez, com o nome dela no endereço (<code>#musica</code>, <code>#visual</code>…), e um indicador de passos no topo que só deixa pular para frente quando os passos anteriores estão completos. A regra de cada passo é conferida duas vezes: a tela avisa antes, para a pessoa não esperar a resposta, e a <a href="#api">API</a> confere de novo, porque é ela que vale. O que a pessoa escolhe de visual fica no navegador; a música, os envios e as marcações não. O código está em <a class="arquivo" href="gh:frontend/js/nav.js#L17-L78">frontend/js/nav.js</a> e nos módulos ao lado.</p>
+  </div>
+  <div class="hstat est">
+    <span><b data-conta="#x-interface-telas tbody tr">7</b>telas; o indicador mostra as do meio, de Música e letra a Publicar</span>
+    <span><b>{{fato:jobs.polling_ms}} ms</b>entre consultas a uma geração</span>
+    <span><b>{{fato:jobs.polling_envio_ms}} ms</b>entre consultas a um envio ao YouTube</span>
+    <span><b data-conta="#x-interface-chaves tbody tr">9</b>chaves guardadas no <code>localStorage</code></span>
+  </div>
+  <p class="fonte">Do código: <code>ORDER</code> e <code>steps()</code> em <a class="arquivo" href="gh:frontend/js/nav.js#L18-L20">nav.js#L18</a>; o <code>setTimeout</code> de <a class="arquivo" href="gh:frontend/js/job.js#L49-L68">job.js#L49</a> e de <a class="arquivo" href="gh:frontend/js/publish.js#L145-L156">publish.js#L145</a>; as chaves contadas por busca de <code>store.set</code> e <code>store.get</code> em <code>frontend/js/</code>. Uso real da interface: não medido; o programa não registra navegação.</p>
+
+  <h3 class="sub-h">As telas, na ordem <small>o que pedem e o que segura o avanço</small></h3>
+  <table class="tabela" id="x-interface-telas">
+    <thead><tr><th scope="col">Tela</th><th scope="col">O que pede</th><th scope="col">O que bloqueia o avanço</th><th scope="col">Chamadas à API</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>#inicio</code><small>a capa</small></th><td data-r="O que pede">Nada: um botão de tela inteira, Karaokêtizar música, e o atalho para o Armazenamento.</td><td data-r="O que bloqueia o avanço">Nada.</td><td data-r="Chamadas à API">Ao abrir a página, em qualquer tela: <code>GET /api/config</code> e <code>GET /api/jobs/active</code>.</td></tr>
+      <tr><th scope="row"><code>#musica</code><small>Música e letra</small></th><td data-r="O que pede">O áudio (a música, ou o vocal e o instrumental), título e artista, o modo de sincronização (automática ou <a class="termo" href="#termo-sincronizacao-assistida">assistida</a>), a letra e o idioma. Ver <a href="#origem">O que entra</a>.</td><td data-r="O que bloqueia o avanço"><code>Espere o envio dos arquivos terminar.</code>, <code>Envie a música para continuar.</code>, <code>Envie as duas faixas: o vocal e o instrumental.</code>, faixas com durações diferentes em mais de {{fato:stems.tolerancia_s}} s, e, na assistida, <code>Cole a letra: na sincronização assistida é ela que você marca.</code></td><td data-r="Chamadas à API"><code>POST /api/uploads</code>, um por arquivo, assim que ele é escolhido.</td></tr>
+      <tr><th scope="row"><code>#marcar</code><small>só na sincronização assistida</small></th><td data-r="O que pede">Ouvir a música e apertar Enter no começo de cada linha; segurar Enter marca também o fim. Ver <a href="#marcar">Marcar linhas</a>.</td><td data-r="O que bloqueia o avanço"><code>Espere o áudio carregar.</code>, <code>Carregue a letra e a música para marcar as linhas.</code>, <code>A música ou a letra mudou depois de carregar. Carregue de novo para marcar a versão atual.</code>, marcações fora de ordem e <code>Marque o início de pelo menos uma linha (de preferência de todas).</code></td><td data-r="Chamadas à API"><code>POST /api/sync/load</code> ao entrar, se ainda não carregou; o player toca <code>GET /api/uploads/{id}/file</code>.</td></tr>
+      <tr><th scope="row"><code>#visual</code><small>Visual do vídeo</small></th><td data-r="O que pede">Temas, fonte, cores, efeitos, fundo, contagem, abertura e tela final, com a prévia ao lado. Ver <a href="#opcoes">Opções</a>.</td><td data-r="O que bloqueia o avanço">Fundo de imagem ou vídeo sem o arquivo: <code>Escolha a imagem de fundo (aba Fundo) ou outro tipo de fundo.</code> ou <code>Escolha o vídeo de fundo (aba Fundo) ou outro tipo de fundo.</code> O botão Gerar karaokê fica desligado enquanto outra geração roda.</td><td data-r="Chamadas à API"><code>POST /api/uploads</code> para o fundo; as fontes vêm de <code>/fonts</code>. Gerar faz <code>POST /api/jobs</code>.</td></tr>
+      <tr><th scope="row"><code>#video</code><small>a geração e o player</small></th><td data-r="O que pede">Esperar: a barra mostra as <a href="#geracao">etapas da geração</a>, e no fim o player toca o vídeo, com os botões de baixar o vídeo e a legenda.</td><td data-r="O que bloqueia o avanço">Chegar aqui sem ter gerado: <code>Gere o vídeo primeiro.</code></td><td data-r="Chamadas à API"><code>GET /api/jobs/{id}</code> a cada {{fato:jobs.polling_ms}} ms; <code>GET /api/output/{name}</code> para tocar e baixar.</td></tr>
+      <tr><th scope="row"><code>#publicar</code><small>Publicar no YouTube</small></th><td data-r="O que pede">Música e banda, o estilo da thumbnail, a capa, os textos e, se ligado, o envio direto. Ver <a href="#publicar">Publicar</a>.</td><td data-r="O que bloqueia o avanço">Chegar aqui sem nenhum vídeo gerado neste navegador: <code>Gere o vídeo primeiro.</code></td><td data-r="Chamadas à API"><code>GET</code> e <code>POST /api/publish/{name}</code>, <code>/cover</code>, <code>/upload</code>, as três de <code>/api/youtube</code>, e <code>GET /api/jobs/{id}</code> a cada {{fato:jobs.polling_envio_ms}} ms durante o envio.</td></tr>
+      <tr><th scope="row"><code>#armazenamento</code><small>fora do indicador</small></th><td data-r="O que pede">Confirmar Apagar cache ou Apagar vídeos. Os modelos aparecem como protegidos. Ver <a href="#armazenamento">Armazenamento</a>.</td><td data-r="O que bloqueia o avanço">Nada; não é um passo. Com uma geração rodando, mostra <code>Esperando a geração em andamento terminar para apagar…</code></td><td data-r="Chamadas à API"><code>GET /api/storage</code> ao entrar; <code>POST /api/storage/clear</code>.</td></tr>
+    </tbody>
+  </table>
+  <div class="nota" style="--c: var(--dv5)"><span class="material-symbols-rounded" aria-hidden="true">link</span><div><p><b>O endereço manda, mas não fura a ordem.</b> Abrir a página com <code>#visual</code> sem música enviada leva ao primeiro passo incompleto e mostra o motivo; um nome de tela desconhecido, ou <code>#marcar</code> na sincronização automática, leva ao <code>#inicio</code> (<a class="arquivo" href="gh:frontend/js/nav.js#L36-L49">nav.js#L36</a>). Ao gerar, a tela confere de novo todos os passos antes de chamar a API (<a class="arquivo" href="gh:frontend/js/job.js#L29-L48">job.js#L29</a>).</p></div></div>
+
+  <h3 class="sub-h">Acompanhar um job <small>consulta em intervalos, sem conexão aberta</small></h3>
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>Por que consulta, e não espera</h3>
+      <p>O servidor não empurra nada para a página: ela pergunta pelo <a class="termo" href="#termo-job">job</a> a cada {{fato:jobs.polling_ms}} ms enquanto ele está em <code>queued</code> ou <code>running</code>. Assim a geração sobrevive a recarregar a página: ao abrir, a tela pede <code>/api/jobs/active</code> e, se há uma geração em curso, volta a acompanhá-la.</p>
+      <p>Uma falha de rede numa consulta não interrompe nada: a próxima tenta de novo. O nome do vídeo pronto é guardado no navegador, e é por ele que o passo Publicar abre depois.</p>
+      <a class="arquivo" href="gh:frontend/js/main.js#L13-L38">main.js#L13</a>
+    </div>
+    <ol class="lista-num blocos">
+      <li><b>Gerar</b><span><code>POST /api/jobs</code> devolve o job em <code>queued</code>, com a posição na <a class="termo" href="#termo-fila">fila</a>.</span></li>
+      <li><b>Consultar</b><span><code>GET /api/jobs/{id}</code> a cada {{fato:jobs.polling_ms}} ms. A barra vem de <code>progress</code>, e a etapa acesa de <code>layout.stages</code>, recebido do <code>/api/config</code>.</span></li>
+      <li><b>Terminar</b><span>Em <code>done</code>, a tela abre o player e guarda <code>result.publish</code>. Em <code>error</code>, mostra o texto de <code>error</code>; ver <a href="#falhas">Quando dá errado</a>.</span></li>
+    </ol>
+  </div>
+
+  <h3 class="sub-h">O que fica no navegador <small><code>localStorage</code>, por navegador e por endereço</small></h3>
+  <table class="tabela" id="x-interface-chaves">
+    <thead><tr><th scope="col">Chave</th><th scope="col">O que guarda</th><th scope="col">Sem ela</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>ak-style-v1</code></th><td data-r="O que guarda">O visual atual: as opções do passo Visual, sem título, artista e letra. Ao abrir, só voltam as chaves que o <code>/api/config</code> ainda conhece, e um fundo de imagem ou vídeo volta ao padrão, porque o arquivo não existe mais.</td><td data-r="Sem ela">O visual começa no padrão do vídeo original.</td></tr>
+      <tr><th scope="row"><code>ak-themes-v1</code></th><td data-r="O que guarda">Os temas salvos pela pessoa, com nome.</td><td data-r="Sem ela">Só os temas que vêm prontos aparecem.</td></tr>
+      <tr><th scope="row"><code>ak-theme</code></th><td data-r="O que guarda">Claro, escuro ou do sistema, da própria interface.</td><td data-r="Sem ela">Segue o sistema.</td></tr>
+      <tr><th scope="row"><code>ak-syncmode</code></th><td data-r="O que guarda"><code>auto</code> ou <code>assistida</code>.</td><td data-r="Sem ela">Sincronização automática, sem o passo Marcar linhas.</td></tr>
+      <tr><th scope="row"><code>ak-lyrics</code></th><td data-r="O que guarda">A letra colada, gravada pouco depois de parar de digitar.</td><td data-r="Sem ela">O campo de letra começa vazio.</td></tr>
+      <tr><th scope="row"><code>ak-vtab</code></th><td data-r="O que guarda">A aba aberta no passo Visual.</td><td data-r="Sem ela">Abre na aba Temas.</td></tr>
+      <tr><th scope="row"><code>ak-sync-view</code></th><td data-r="O que guarda">O modo de exibição do Marcar linhas: foco ou lista.</td><td data-r="Sem ela">Abre no modo foco.</td></tr>
+      <tr><th scope="row"><code>ak-publish-name</code></th><td data-r="O que guarda">O nome do último MP4 gerado neste navegador.</td><td data-r="Sem ela">O passo Publicar fica bloqueado até a próxima geração.</td></tr>
+      <tr><th scope="row"><code>ak-thumb-style</code></th><td data-r="O que guarda">O último estilo de thumbnail escolhido, reaplicado ao abrir o Publicar de um vídeo novo.</td><td data-r="Sem ela">Cada vídeo novo começa no estilo <code>palco</code>.</td></tr>
+    </tbody>
+  </table>
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que não fica no navegador</h3>
+    <ul>
+      <li><b>Os arquivos enviados</b><span>O id de cada envio vive só na memória da página, e o arquivo só na pasta temporária do servidor. Recarregar pede a música de novo.</span></li>
+      <li><b>Título e artista</b><span>Ficam fora do visual salvo de propósito, para um tema não carregar o nome de outra música (<a class="arquivo" href="gh:frontend/js/state.js#L27-L32">state.js#L27</a>). Recarregar apaga os dois campos.</span></li>
+      <li><b>As marcações</b><span>As linhas marcadas no <code>#marcar</code> vivem só na memória. Recarregar a página perde as marcações; mudar a letra ou a música as deixa desatualizadas, e a tela pede para carregar de novo.</span></li>
+    </ul>
+  </div>
+
+  <h3 class="sub-h">A prévia do passo Visual <small>desenhada no navegador, aproximada</small></h3>
+  <div class="grade" style="--cols: 2; --min: 280px">
+    <article class="cartao" style="--c: var(--success)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">check</span>Imita</span>
+      <h3>As medidas, vindas do servidor</h3>
+      <p>A fonte da legenda, carregada de <code>/fonts</code> e convertida para o tamanho que o libass usa. A altura das linhas em cada posição, de <code>layout.position_center</code>. A duração da <a class="termo" href="#termo-abertura">abertura</a>, de <code>layout.brand_seconds</code>. Esses números não são escritos à mão no JavaScript, então mudar o vídeo muda a prévia (<a class="arquivo" href="gh:frontend/js/preview.js#L19-L26">preview.js#L19</a>).</p>
+      <p class="nao"><b>Não:</b> desenha a letra que a pessoa vai cantar com o tempo dela. Mostra as duas primeiras linhas da letra colada, ou um texto de exemplo, num laço fixo.</p>
+    </article>
+    <article class="cartao" style="--c: var(--warning)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">close</span>Não imita</span>
+      <h3>O que só o FFmpeg faz</h3>
+      <p>Nenhum quadro passa pelo FFmpeg nem pelo libass. O gradiente é aproximado; o visualizador é uma onda sintética, não o áudio; o contador de pausa conta um número fixo de exemplo; a resolução escolhida é só um rótulo. As proporções do visualizador estão copiadas no JavaScript, não vêm do <code>/api/config</code>.</p>
+      <p class="nao"><b>Não:</b> existe mais uma "prévia exata" desenhada pelo servidor; ela saiu do projeto (<a class="arquivo" href="gh:docs/decisoes.md#L271">decisoes.md#L271</a>).</p>
+    </article>
+  </div>
+  <p>A própria tela avisa, no texto de ajuda da prévia: <code>É uma aproximação feita no navegador; o vídeo final é desenhado pelo FFmpeg e pode ter pequenas diferenças.</code> (<a class="arquivo" href="gh:frontend/js/ui.js#L111">ui.js#L111</a>).</p>
+
+  <div class="nota barra" style="--c: var(--danger)"><span class="material-symbols-rounded" aria-hidden="true">science</span><div><p><b>Nenhum teste roda este JavaScript.</b> Os {{fato:testes.total}} testes conferem só que a página e cada módulo importado são servidos (<a class="arquivo" href="gh:tests/test_web.py#L76-L92">test_web.py#L76</a>). Mudou a interface, confira num navegador de verdade, com o console aberto; ver <a href="#testes">Testes</a>. Um módulo não pode reatribuir o <code>let</code> de outro: exponha uma função.</p></div></div>
+</section>

@@ -1,0 +1,37 @@
+<div class="shell hero-g">
+  <div>
+    <a class="ann" href="gh:pyproject.toml#L3"><em>Versão {{fato:stack.versao}}</em>roda local, em Windows e Linux · <b>Python {{fato:stack.python}}</b><span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+    <h1 id="h-hero"><span class="sr">Um MP3 vira karaokê: sem voz, com letra, no tempo.</span><span aria-hidden="true">Um MP3 vira karaokê <span class="tw-l"><span class="typew" data-words="sem voz.|com letra.|no tempo.">sem voz.</span></span></span></h1>
+    <p class="lead">O One More Song tira a voz de uma música, sincroniza a letra palavra por palavra e grava um MP4 com a legenda que se pinta enquanto se canta. <strong>Tudo roda no computador de quem usa, sem API paga.</strong> Não hospeda nada, não tem conta de usuário e não publica sozinho.</p>
+    <div class="ctas"><a class="btn" href="gh:">Abrir o repositório<span class="material-symbols-rounded" aria-hidden="true">open_in_new</span></a><a class="btn sec" href="#origem">Começar por aqui<span class="material-symbols-rounded" aria-hidden="true">arrow_downward</span></a></div>
+    <figure class="mini-q"><span class="av" aria-hidden="true"><span class="material-symbols-rounded cheio">format_quote</span></span><div><blockquote>Um karaokê fora de sincronia é pior que nenhum.</blockquote><figcaption>A premissa do projeto, em <a class="arquivo" href="gh:README.md#L11">README.md#L11</a></figcaption></div></figure>
+    <div class="hstat"><span><b>{{fato:testes.total}}</b>testes, nenhum carrega modelo de IA</span><span><b>{{fato:cfg.opcoes}}</b>opções de visual, todas com padrão</span><span><b>{{fato:api.rotas}}</b>rotas na API local</span></div>
+    <p class="fonte">Contados do código no commit de 12/11/2026 (<code>pytest --collect-only</code>, <code>dataclasses.fields(KaraokeOptions)</code>, decorators das rotas). Não há produção: o programa roda na máquina de quem usa, e nenhum número desta página vem de uso real.</p>
+  </div>
+  <div class="hfloat">
+    <figure class="mock">
+      <div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>GET /api/jobs/{id} · label e progress</span></div>
+      <ol class="mock-passos" data-anima aria-label="As quatro etapas de uma geração e a fatia da barra de progresso de cada uma">
+        <li><span class="num" aria-hidden="true">1</span><span class="mp-t"><b>Separando a voz do instrumental</b><small>BS-RoFormer, uma vez por música</small></span><span class="mp-v"><span>barra <b>0 → 55%</b></span></span></li>
+        <li><span class="num" aria-hidden="true">2</span><span class="mp-t"><b>Sincronizando a letra</b><small>Whisper ou alinhamento CTC</small></span><span class="mp-v"><span>barra <b>55 → 75%</b></span></span></li>
+        <li><span class="num" aria-hidden="true">3</span><span class="mp-t"><b>Gerando a legenda</b><small>arquivo ASS com <code>\kf</code></small></span><span class="mp-v"><span>barra <b>75 → 78%</b></span></span></li>
+        <li><span class="num" aria-hidden="true">4</span><span class="mp-t"><b>Gerando o vídeo</b><small>FFmpeg, NVENC ou libx264</small></span><span class="mp-v"><span>barra <b>78 → 100%</b></span></span></li>
+      </ol>
+      <div class="mock-fim"><span class="chip ok mono">state done</span><span class="chip primario mono">label Pronto</span></div>
+      <figcaption>Os rótulos e as fatias são os literais de <a class="arquivo" href="gh:onemoresong/pipeline.py#L22-L33">pipeline.py#L22</a>. Sem tempos: a duração depende da música e da placa de vídeo.</figcaption>
+    </figure>
+    <div class="fc" style="--c: var(--primary)"><span class="fc-ic"><span class="radar" aria-hidden="true"><i></i><i></i><i></i></span></span><div><b>Uma thread na fila</b><small>gerações, limpezas e envios, um por vez</small></div></div>
+    <div class="fc" style="--c: var(--success)"><span class="fc-ic"><span class="material-symbols-rounded cheio" aria-hidden="true">check_circle</span></span><div><b>Cache pelo conteúdo</b><small>trocar a cor refaz só a legenda e o vídeo</small></div></div>
+    <div class="fc" style="--c: var(--warning)"><span class="fc-ic"><span class="material-symbols-rounded cheio" aria-hidden="true">report</span></span><div><b>Aviso de qualidade</b><small>quando a voz é difícil, ele avisa</small></div></div>
+  </div>
+</div>
+<div class="shell resumo">
+  <h2 class="kick">Em trinta segundos</h2>
+  <div class="grade" style="--cols: 4; --min: 220px">
+    <article class="feat" style="--c: var(--dv1)"><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">input</span></span><h3>O que entra</h3><p>Uma música misturada (MP3, WAV, FLAC…) ou o par voz e instrumental já separado. A letra colada e as marcações de linha são opcionais. Mais as escolhas de visual: fundo, fonte, cores, contagem, título.</p></article>
+    <article class="feat" style="--c: var(--primary)"><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">memory</span></span><h3>O que faz</h3><p>Separa a voz, acha o tempo de cada palavra, escreve uma legenda ASS com preenchimento progressivo e renderiza o vídeo com o FFmpeg, numa fila de uma thread que usa a GPU.</p></article>
+    <article class="feat" style="--c: var(--success)"><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">movie</span></span><h3>O que sai</h3><p>Um MP4 e o ASS em <code>output/</code>, mais título, descrição bilíngue, tags e thumbnail prontos para o YouTube. O envio direto existe, mas fica desligado até a auditoria do Google.</p></article>
+    <article class="feat" style="--c: var(--danger)"><span class="ladrilho"><span class="material-symbols-rounded cheio" aria-hidden="true">block</span></span><h3>O que recusa</h3><p>Faixas com durações que diferem mais de {{fato:stems.tolerancia_s}} s, marcações fora de ordem, letra que some na limpeza e opções fora da faixa. Não alinha letra em alfabeto não latino.</p></article>
+  </div>
+  <ul class="tec" aria-label="Tecnologias"><li>Construído com</li><li>Python {{fato:stack.python}}</li><li>PyTorch {{fato:stack.torch}}</li><li>audio-separator {{fato:stack.audio_separator}}</li><li>faster-whisper {{fato:stack.faster_whisper}}</li><li>pysubs2 {{fato:stack.pysubs2}}</li><li>FFmpeg + libass</li><li>FastAPI {{fato:stack.fastapi}}</li><li>HTML, CSS e JS sem build</li></ul>
+</div>

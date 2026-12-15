@@ -1,0 +1,170 @@
+<section class="secao shell" id="api" aria-labelledby="h-api">
+  <div class="sec-h">
+    <p class="kick">API</p>
+    <h2 id="h-api">{{h2}}</h2>
+    <p>A API não é uma porta de integração: ela existe para a interface do próprio programa, que é o único cliente. O servidor escuta só em <code>{{fato:api.host}}</code>, na porta {{fato:cfg.porta}}, e nenhuma rota pede login, token ou chave. As páginas <code>/docs</code> e <code>/redoc</code> do FastAPI estão desligadas. Tudo o que demora (gerar, limpar, enviar ao YouTube) vira um <a class="termo" href="#termo-job">job</a> na <a class="termo" href="#termo-fila">fila</a> de uma thread e é acompanhado por <code>GET /api/jobs/{id}</code>; a única espera fora da fila é a autorização do Google. As rotas estão em <a class="arquivo" href="gh:onemoresong/web/routes/generate.py">web/routes/</a>, montadas por <a class="arquivo" href="gh:onemoresong/web/app.py#L31-L52">web/app.py</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:api.rotas_gerar}}</b>rotas da geração</span>
+    <span><b>{{fato:api.rotas_publicar}}</b>rotas do Publicar</span>
+    <span><b>{{fato:api.rotas_armazenamento}}</b>rotas do armazenamento</span>
+    <span><b>{{fato:jobs.guardados}}</b>jobs terminados guardados em memória</span>
+  </div>
+  <p class="fonte">Do código: decoradores <code>@r.get</code> e <code>@r.post</code> em <a class="arquivo" href="gh:onemoresong/web/routes/generate.py#L27-L113">generate.py</a>, <a class="arquivo" href="gh:onemoresong/web/routes/publish.py#L93-L185">publish.py</a> e <a class="arquivo" href="gh:onemoresong/web/routes/storage.py#L16-L31">storage.py</a>; <code>HOST</code> em <a class="arquivo" href="gh:server.py#L19">server.py#L19</a>; <code>KEEP_FINISHED</code> em <a class="arquivo" href="gh:onemoresong/web/jobs.py#L14">jobs.py#L14</a>. Uso real das rotas: não medido; falta um log de acesso, que o servidor não grava (o uvicorn roda com <code>log_level="warning"</code>).</p>
+
+  <div class="grade" style="--cols: 3; --min: 240px">
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">lan</span>Rede</span>
+      <h3>Só este computador</h3>
+      <p>O uvicorn sobe com <code>host="{{fato:api.host}}"</code>, fixo no código. Outro computador da rede não alcança a porta, e nenhuma variável muda isso.</p>
+      <p class="nao"><b>Não:</b> confere quem chama. Não há middleware, cabeçalho, origem nem token conferidos em rota nenhuma.</p>
+      <a class="arquivo" href="gh:server.py#L19-L53">server.py#L19</a>
+    </article>
+    <article class="cartao" style="--c: var(--primary)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">queue</span>Fila</span>
+      <h3>Um job por vez</h3>
+      <p>Gerações (<code>generate</code>), limpezas (<code>clear</code>) e envios (<code>upload</code>) entram na mesma <code>queue.Queue</code>, consumida por uma thread só, porque a GPU é uma só. A limpeza espera a geração em andamento, e a requisição HTTP dela fica aberta até a vez chegar.</p>
+      <p class="nao"><b>Não:</b> cancela nem persiste. Não há rota para cancelar um job, e reiniciar o servidor esvazia a lista.</p>
+      <a class="arquivo" href="gh:onemoresong/web/jobs.py#L40-L113">jobs.py#L40</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv3)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">folder_open</span>Arquivos</span>
+      <h3>Só o que o programa gravou</h3>
+      <p><code>GET /api/output/{name}</code> resolve o caminho e só serve arquivos da raiz de <code>output/</code> terminados em <code>.mp4</code>, <code>.ass</code>, <code>.thumb.jpg</code> ou <code>.capa.jpg</code>. <code>..%2Fsegredo.mp4</code> responde 404.</p>
+      <p class="nao"><b>Não:</b> serve o <code>.publicar.json</code>, subpastas de <code>output/</code> nem nada de <code>cache/</code>.</p>
+      <a class="arquivo" href="gh:onemoresong/web/routes/generate.py#L105-L113">generate.py#L105</a>
+    </article>
+  </div>
+
+  <div class="nota barra" style="--c: var(--warning)"><span class="material-symbols-rounded" aria-hidden="true">lock_open</span><div><p><b>Sem autenticação, o que isso implica.</b> Qualquer programa que rode neste computador, de qualquer conta de usuário dele, chama todas as rotas: pode enfileirar gerações, apagar o cache e os vídeos com <code>POST /api/storage/clear</code>, marcar a auditoria como aprovada e, se houver <code>token.json</code>, mandar um vídeo de <code>output/</code> para o canal. O que protege é só o bind em <code>{{fato:api.host}}</code>. Os arquivos enviados ficam acessíveis por id durante a sessão em <code>GET /api/uploads/{id}/file</code>.</p></div></div>
+
+  <h3 class="sub-h">As {{fato:api.rotas}} rotas <small>agrupadas pelo arquivo que as define</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Método e caminho</th><th scope="col">Para quê</th><th scope="col">Corpo</th><th scope="col">Códigos e mensagens literais</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Gerar, {{fato:api.rotas_gerar}} rotas em <code>routes/generate.py</code></th></tr>
+      <tr><th scope="row"><code>GET /api/config</code></th><td data-r="Para quê">Padrões, limites, escolhas, fontes, idiomas e as medidas do vídeo que a prévia repete. Lido uma vez, ao abrir a página.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200</td></tr>
+      <tr><th scope="row"><code>POST /api/uploads</code></th><td data-r="Para quê">Recebe um arquivo, confere o tipo com ffprobe ou Pillow e devolve <code>id</code>, <code>name</code>, <code>size</code>, <code>duration</code> ou <code>width</code>/<code>height</code>, e <code>url</code>.</td><td data-r="Corpo">multipart: <code>kind</code> (<code>audio</code>, <code>image</code>, <code>video</code>) e <code>file</code></td><td data-r="Códigos e mensagens literais">200; 400 com as mensagens de <a href="#origem">O que entra</a>, como <code>Tipo de arquivo inválido: 'x'</code>; 422 do FastAPI sem <code>kind</code> ou <code>file</code></td></tr>
+      <tr><th scope="row"><code>GET /api/uploads/{upload_id}/file</code></th><td data-r="Para quê">Devolve um arquivo enviado, ou a mistura das faixas que o player da sincronização assistida toca.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200; 404 <code>Arquivo não encontrado.</code></td></tr>
+      <tr><th scope="row"><code>POST /api/sync/load</code></th><td data-r="Para quê">Prepara a <a class="termo" href="#termo-sincronizacao-assistida">sincronização assistida</a>: devolve <code>audio_url</code>, as linhas limpas e <code>source_key</code>. No modo <code>stems</code>, já roda a etapa 1.</td><td data-r="Corpo"><code>mode</code>, <code>audio</code> ou <code>vocals</code> e <code>instrumental</code>, <code>lyrics</code></td><td data-r="Códigos e mensagens literais">200; 400 <code>Cole a letra na etapa Música e letra: a sincronização assistida precisa dela.</code> e os erros de origem e de duração das faixas</td></tr>
+      <tr><th scope="row"><code>POST /api/jobs</code></th><td data-r="Para quê">Valida tudo e enfileira uma geração; devolve o job em <code>queued</code>.</td><td data-r="Corpo"><code>mode</code>, ids de envio, <code>lyrics</code>, <code>options</code> (chaves de <a href="#opcoes">KaraokeOptions</a>, com <code>background_image_id</code> e <code>background_video_id</code>), <code>sync</code> opcional com <code>rows</code>, <code>lines</code> e <code>source_key</code></td><td data-r="Códigos e mensagens literais">200; 400 <code>Opções desconhecidas: …</code>, <code>A música ou a letra mudou depois de carregar. Clique em “Carregar letra e música” de novo.</code>, <code>Marque o início de pelo menos uma linha (de preferência de todas).</code>, e as de <a href="#opcoes">Opções</a> e <a href="#marcar">Marcar linhas</a></td></tr>
+      <tr><th scope="row"><code>GET /api/jobs/active</code></th><td data-r="Para quê">A geração mais recente ainda em <code>queued</code> ou <code>running</code>, para a página retomar depois de recarregar.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200 com <code>{"job": … }</code> ou <code>{"job": null}</code></td></tr>
+      <tr><th scope="row"><code>GET /api/jobs/{job_id}</code></th><td data-r="Para quê">O estado de um job de qualquer tipo. É o que a tela consulta em intervalos.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200; 404 <code>Geração não encontrada.</code>, também quando o job saiu dos {{fato:jobs.guardados}} guardados</td></tr>
+      <tr><th scope="row"><code>GET /api/output/{name}</code></th><td data-r="Para quê">O vídeo, a legenda, a thumbnail ou a capa. Com <code>?download=1</code>, vem como anexo.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200; 404 <code>Arquivo não encontrado.</code></td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Publicar, {{fato:api.rotas_publicar}} rotas em <code>routes/publish.py</code></th></tr>
+      <tr><th scope="row"><code>GET /api/publish/{name}</code></th><td data-r="Para quê">O estado, os textos (editados ou padrão), os avisos, as URLs da thumbnail, da capa e do vídeo, os estilos e o status do YouTube. Desenha a thumbnail se ela falta.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200; 404 <code>Vídeo não encontrado.</code></td></tr>
+      <tr><th scope="row"><code>POST /api/publish/{name}</code></th><td data-r="Para quê">Aplica as mudanças, redesenha a thumbnail e só então salva. Uma chave com <code>null</code> volta o texto ao padrão.</td><td data-r="Corpo"><code>song</code>, <code>artist</code>, <code>style</code>, <code>title</code>, <code>description</code>, <code>tags</code>, todos opcionais</td><td data-r="Códigos e mensagens literais">200; 400 <code>Preencha o nome da música.</code>, <code>Preencha o nome da banda.</code>, <code>Estilo de thumbnail desconhecido: x.</code>, <code>O estilo Capa precisa de uma capa: envie uma imagem.</code>, os três do título (ver <a href="#publicar">Publicar</a>), <code>As tags precisam ser uma lista de textos.</code>; 404</td></tr>
+      <tr><th scope="row"><code>POST /api/publish/{name}/cover</code></th><td data-r="Para quê">Recebe a capa, corta em quadrado no <code>.capa.jpg</code> e redesenha se o estilo é <code>capa</code>.</td><td data-r="Corpo">multipart: <code>file</code></td><td data-r="Códigos e mensagens literais">200; 400 <code>A capa precisa ser uma imagem JPG, PNG ou WebP.</code>, <code>A imagem é grande demais. Use uma capa menor (até uns 8000×8000 pixels).</code>, <code>Não consegui abrir essa imagem.</code>; 404</td></tr>
+      <tr><th scope="row"><code>POST /api/publish/{name}/upload</code></th><td data-r="Para quê">Enfileira o <a class="termo" href="#termo-envio-direto">envio direto</a> como job <code>upload</code>.</td><td data-r="Corpo"><code>privacy</code> (padrão <code>private</code>), <code>again</code></td><td data-r="Códigos e mensagens literais">200; 409 e 400 na ordem de <a href="#publicar">Publicar</a>; 404</td></tr>
+      <tr><th scope="row"><code>GET /api/youtube</code></th><td data-r="Para quê"><code>audited</code>, <code>has_secret</code>, <code>connected</code> e <code>enabled</code>, sem acessar a rede.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200</td></tr>
+      <tr><th scope="row"><code>POST /api/youtube/settings</code></th><td data-r="Para quê">Liga ou desliga o envio direto, gravando <code>credenciais/youtube.json</code>.</td><td data-r="Corpo"><code>audited</code></td><td data-r="Códigos e mensagens literais">200 com o status</td></tr>
+      <tr><th scope="row"><code>POST /api/youtube/connect</code></th><td data-r="Para quê">Abre a autorização do Google no navegador e espera até {{fato:publicar.oauth_s}} s, fora da fila.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200 com o status; 400 com as mensagens de conexão de <a href="#publicar">Publicar</a></td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Armazenamento, {{fato:api.rotas_armazenamento}} rotas em <code>routes/storage.py</code></th></tr>
+      <tr><th scope="row"><code>GET /api/storage</code></th><td data-r="Para quê">Quantidade e bytes do cache e dos vídeos, e os bytes de <code>models/</code>.</td><td data-r="Corpo">nenhum</td><td data-r="Códigos e mensagens literais">200</td></tr>
+      <tr><th scope="row"><code>POST /api/storage/clear</code></th><td data-r="Para quê">Apaga o cache ou os vídeos, como job da fila; a resposta só volta quando o job termina, com <code>freed</code> e o uso novo.</td><td data-r="Corpo"><code>kind</code>: <code>cache</code> ou <code>output</code></td><td data-r="Códigos e mensagens literais">200; 400 <code>Escolha o que apagar: cache ou vídeos.</code>; 500 com o erro do job, ou <code>Não consegui apagar.</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-h">Além das rotas <small>pastas servidas como arquivos estáticos</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Caminho</th><th scope="col">Pasta servida</th><th scope="col">Para quê</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>/fonts/*</code></th><td data-r="Pasta servida"><code>assets/fonts/</code></td><td data-r="Para quê">As fontes da legenda, para a prévia desenhar com a mesma fonte do vídeo.</td></tr>
+      <tr><th scope="row"><code>/marca/*</code></th><td data-r="Pasta servida"><code>assets/marca/</code></td><td data-r="Para quê">O logo e os ícones da aba.</td></tr>
+      <tr><th scope="row"><code>/</code></th><td data-r="Pasta servida"><code>frontend/</code>, com <code>index.html</code> na raiz</td><td data-r="Para quê">A interface inteira. Fica por último: qualquer caminho que não seja rota nem as duas pastas cai aqui.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-h">O que <code>/api/config</code> manda para a prévia <small>recorte: <code>limits</code> e <code>layout</code></small></h3>
+  <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>GET /api/config · recorte, formatado</span></div>
+<pre class="json">{
+  <span class="jk">"limits"</span>: {
+    <span class="jk">"font_size"</span>: [<span class="jnum">40</span>, <span class="jnum">150</span>],
+    <span class="jk">"outline_width"</span>: [<span class="jnum">0.0</span>, <span class="jnum">10.0</span>],
+    <span class="jk">"gradient_speed"</span>: [<span class="jnum">0</span>, <span class="jnum">10.0</span>],
+    <span class="jk">"gradient_colors"</span>: [<span class="jnum">2</span>, <span class="jnum">4</span>],
+    <span class="jk">"background_blur"</span>: [<span class="jnum">0</span>, <span class="jnum">40.0</span>],
+    <span class="jk">"background_dim"</span>: [<span class="jnum">0</span>, <span class="jnum">0.8</span>],
+    <span class="jk">"letter_spacing"</span>: [<span class="jnum">-5.0</span>, <span class="jnum">30.0</span>],
+    <span class="jk">"shadow"</span>: [<span class="jnum">0</span>, <span class="jnum">15.0</span>],
+    <span class="jk">"glow"</span>: [<span class="jnum">0</span>, <span class="jnum">20.0</span>],
+    <span class="jk">"line_box"</span>: [<span class="jnum">0</span>, <span class="jnum">0.9</span>]
+  },
+  <span class="jk">"layout"</span>: {
+    <span class="jk">"position_center"</span>: {<span class="jk">"center"</span>: <span class="jnum">0.5</span>, <span class="jk">"bottom"</span>: <span class="jnum">0.76</span>, <span class="jk">"top"</span>: <span class="jnum">0.26</span>},
+    <span class="jk">"brand_seconds"</span>: <span class="jnum">2.5</span>,
+    <span class="jk">"stages"</span>: {
+      <span class="jk">"separation"</span>: [<span class="jnum">0.0</span>, <span class="jnum">0.55</span>],
+      <span class="jk">"lyrics"</span>: [<span class="jnum">0.55</span>, <span class="jnum">0.75</span>],
+      <span class="jk">"subtitles"</span>: [<span class="jnum">0.75</span>, <span class="jnum">0.78</span>],
+      <span class="jk">"render"</span>: [<span class="jnum">0.78</span>, <span class="jnum">1.0</span>]
+    }
+  }
+}</pre>
+  <figcaption>Valores reais, lidos das constantes que <a class="arquivo" href="gh:onemoresong/web/payloads.py#L80-L113">payloads.config_payload</a> junta: <code>config.py</code>, <code>ass/layout.POSITION_CENTER</code>, <code>ass/timeline.BRAND_SECONDS</code> e <code>pipeline.STAGES</code>. Formatado; o servidor manda numa linha só. A resposta inteira tem também <code>defaults</code>, <code>choices</code>, <code>fonts</code> e <code>languages</code>.</figcaption></figure>
+  <dl class="campos">
+    <div><dt>limits</dt><dd>O mínimo e o máximo de cada controle deslizante do passo Visual, os mesmos que <code>KaraokeOptions</code> valida. A tela não guarda cópia deles.</dd></div>
+    <div><dt>layout.position_center</dt><dd>A altura, em fração do quadro, do centro do par de linhas em cada posição. A prévia posiciona a letra com isso; ver <a href="#legenda">Legenda</a>.</dd></div>
+    <div><dt>layout.brand_seconds</dt><dd>Quanto dura a <a class="termo" href="#termo-abertura">abertura</a> com a marca. A prévia da abertura usa o mesmo tempo; ver <a href="#linha-do-tempo">Linha do tempo</a>.</dd></div>
+    <div><dt>layout.stages</dt><dd>As fatias da barra de progresso de cada etapa. A barra do job e a lista de etapas na tela vêm daqui; ver <a href="#geracao">Uma geração</a>.</dd></div>
+  </dl>
+
+  <h3 class="sub-h">Um job, como a tela o recebe <small><code>GET /api/jobs/{id}</code> de uma geração pronta</small></h3>
+  <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>GET /api/jobs/5b1e0c7a9d2f4e6b8a3c1d0e9f7a6b5c · simulado, formatado</span></div>
+<pre class="json">{
+  <span class="jk">"id"</span>: <span class="js">"5b1e0c7a9d2f4e6b8a3c1d0e9f7a6b5c"</span>,
+  <span class="jk">"kind"</span>: <span class="js">"generate"</span>,
+  <span class="jk">"state"</span>: <span class="js">"done"</span>,
+  <span class="jk">"progress"</span>: <span class="jnum">1.0</span>,
+  <span class="jk">"label"</span>: <span class="js">"Pronto"</span>,
+  <span class="jk">"result"</span>: {
+    <span class="jk">"seconds"</span>: <span class="jnum">96</span>,
+    <span class="jk">"lines"</span>: <span class="jnum">31</span>,
+    <span class="jk">"mode"</span>: <span class="js">"alignment"</span>,
+    <span class="jk">"language"</span>: <span class="jn">null</span>,
+    <span class="jk">"language_name"</span>: <span class="jn">null</span>,
+    <span class="jk">"language_prob"</span>: <span class="jn">null</span>,
+    <span class="jk">"anchors"</span>: <span class="jnum">0</span>,
+    <span class="jk">"ends"</span>: <span class="jnum">0</span>,
+    <span class="jk">"provided_stems"</span>: <span class="jb">false</span>,
+    <span class="jk">"warning"</span>: <span class="jn">null</span>,
+    <span class="jk">"video"</span>: {
+      <span class="jk">"name"</span>: <span class="js">"Noite Clara - karaoke.mp4"</span>,
+      <span class="jk">"size"</span>: <span class="jnum">8123456</span>,
+      <span class="jk">"url"</span>: <span class="js">"/api/output/Noite Clara - karaoke.mp4"</span>,
+      <span class="jk">"download_url"</span>: <span class="js">"/api/output/Noite Clara - karaoke.mp4?download=1"</span>
+    },
+    <span class="jk">"subtitles"</span>: {
+      <span class="jk">"name"</span>: <span class="js">"Noite Clara - karaoke.ass"</span>,
+      <span class="jk">"size"</span>: <span class="jnum">48211</span>,
+      <span class="jk">"url"</span>: <span class="js">"/api/output/Noite Clara - karaoke.ass"</span>,
+      <span class="jk">"download_url"</span>: <span class="js">"/api/output/Noite Clara - karaoke.ass?download=1"</span>
+    },
+    <span class="jk">"publish"</span>: <span class="js">"Noite Clara - karaoke.mp4"</span>
+  },
+  <span class="jk">"error"</span>: <span class="jn">null</span>,
+  <span class="jk">"created"</span>: <span class="jnum">1794830400.12</span>,
+  <span class="jk">"started"</span>: <span class="jnum">1794830400.15</span>,
+  <span class="jk">"finished"</span>: <span class="jnum">1794830496.41</span>,
+  <span class="jk">"queue_position"</span>: <span class="jnum">0</span>
+}</pre>
+  <figcaption>Dado simulado: música, tamanhos e horários inventados. Os campos e a ordem são os de <a class="arquivo" href="gh:onemoresong/web/jobs.py#L17-L33">Job.public</a> e de <a class="arquivo" href="gh:onemoresong/web/payloads.py#L54-L67">payloads.summarize</a>.</figcaption></figure>
+  <dl class="campos">
+    <div><dt>kind</dt><dd><code>generate</code>, <code>clear</code> ou <code>upload</code>. Só <code>generate</code> aparece em <code>/api/jobs/active</code>.</dd></div>
+    <div><dt>state</dt><dd><code>queued</code>, <code>running</code>, <code>done</code> ou <code>error</code>. Os dois últimos não mudam mais. Em <code>error</code>, o <code>progress</code> fica onde parou e <code>error</code> traz a frase que a tela mostra; ver <a href="#falhas">Quando dá errado</a>.</dd></div>
+    <div><dt>progress, label</dt><dd>De 0 a 1, dentro da fatia da etapa, e o rótulo dela: <code>Na fila</code>, <code>Começando</code>, os quatro rótulos de <code>pipeline.STAGE_LABELS</code> e <code>Pronto</code>. No envio ao YouTube, <code>Enviando ao YouTube (N%)</code>.</dd></div>
+    <div><dt>result.mode, warning</dt><dd><code>alignment</code> ou <code>transcription</code>, e o <a class="termo" href="#termo-aviso-de-qualidade">aviso de qualidade</a>, que a tela mostra com o atalho para a sincronização assistida.</dd></div>
+    <div><dt>result.anchors, ends</dt><dd>Quantas linhas foram marcadas no início e quantas também no fim. Zero na sincronização automática.</dd></div>
+    <div><dt>result.publish</dt><dd>O nome do MP4 que o passo Publicar abre. A tela o guarda no navegador para voltar ao Publicar depois.</dd></div>
+    <div><dt>queue_position</dt><dd>Quantos jobs ativos estão na frente. Zero é a vez dele.</dd></div>
+    <div><dt>created, started, finished</dt><dd>Segundos desde 1970, do relógio do servidor. A tela calcula o tempo decorrido a partir de <code>started</code>.</dd></div>
+  </dl>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que fica de fora, de propósito</h3>
+    <ul>
+      <li><b>Acesso de outro computador</b><span>O bind é fixo em <code>{{fato:api.host}}</code>. Abrir a API para a rede pediria autenticação, que não existe.</span></li>
+      <li><b>Documentação gerada</b><span><code>docs_url</code>, <code>redoc_url</code> e <code>openapi_url</code> são <code>None</code>: esta seção é a referência.</span></li>
+      <li><b>Histórico de jobs</b><span>A fila vive em memória e esquece os terminados além dos {{fato:jobs.guardados}} mais recentes. O que sobra de uma geração está no disco; ver <a href="#no-disco">No disco</a>.</span></li>
+    </ul>
+  </div>
+</section>

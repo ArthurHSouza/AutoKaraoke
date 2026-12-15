@@ -1,0 +1,113 @@
+<section class="secao shell" id="linha-do-tempo" aria-labelledby="h-linha-do-tempo">
+  <div class="sec-h">
+    <p class="kick">Linha do tempo</p>
+    <h2 id="h-linha-do-tempo">{{h2}}</h2>
+    <p>O vídeo não começa junto com a música. Todo vídeo abre com a marca, e às vezes com o cartão de título. Se a introdução da música é curta demais para essa <a class="termo" href="#termo-abertura">abertura</a>, o programa acrescenta silêncio antes do instrumental e desloca a letra inteira pelo mesmo valor. Com a <a class="termo" href="#termo-tela-final">tela final</a> ligada, acontece o mesmo no fim: se a música acaba logo depois da última linha, o vídeo continua em silêncio até a tela final cumprir o tempo mínimo. As duas contas ficam num lugar só, <code>ass/timeline.py</code>. A legenda e o áudio do vídeo usam os mesmos resultados. O resto deste mapa só posiciona elementos dentro desse tempo e nunca o estica.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:tempo.marca_s}} s</b>de marca no início de todo vídeo</span>
+    <span><b>{{fato:tempo.titulo_min_s}} s</b>de título, no mínimo, sem acrescentar tempo</span>
+    <span><b>{{fato:tempo.final_min_s}} s</b>de tela final, no mínimo</span>
+    <span><b>{{fato:tempo.linha_antes_s}} s</b>é o máximo que uma linha aparece antes de ser cantada</span>
+  </div>
+  <p class="fonte">Do código: as constantes estão em <a class="arquivo" href="gh:onemoresong/ass/timeline.py#L16-L30">timeline.py#L16</a>, <a class="arquivo" href="gh:onemoresong/ass/layout.py#L14-L16">layout.py#L14</a> e <a class="arquivo" href="gh:onemoresong/ass/pauses.py#L17-L19">pauses.py#L17</a>. Os tempos são do vídeo, já com o silêncio da abertura.</p>
+
+  <h3 class="sub-h">O mapa do vídeo, do primeiro ao último segundo <small>na ordem em que aparece</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Elemento</th><th scope="col">Quando aparece e some</th><th scope="col">Quando existe</th><th scope="col">Efeito na duração</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Abertura</th></tr>
+      <tr><th scope="row">Marca One More Song<small><code>add_brand_intro</code></small></th><td data-r="Quando aparece e some">De 0 a {{fato:tempo.marca_s}} s, no centro. A partir de {{fato:tempo.marca_move_s}} s, vai para o canto e vira a <a class="termo" href="#termo-marca-dagua">marca d'água</a>. A marca d'água fica até a tela final, ou até o fim do vídeo.</td><td data-r="Quando existe">Sempre. <code>pipeline.run</code> não tem como desligar.</td><td data-r="Efeito na duração">Entra no cálculo da abertura. Mesmo sem título, uma letra que começa logo no início ganha silêncio antes.</td></tr>
+      <tr><th scope="row">Cartão de título<small><code>add_title_card</code></small></th><td data-r="Quando aparece e some">Do fim da marca até o fim da abertura. Numa introdução longa, fica no máximo {{fato:tempo.titulo_max_s}} s. Quando é preciso acrescentar tempo, fica {{fato:tempo.titulo_mostra_s}} s.</td><td data-r="Quando existe">Com título ou artista preenchidos.</td><td data-r="Efeito na duração">Precisa de {{fato:tempo.titulo_min_s}} s livres depois da marca. Se não há, acrescenta silêncio.</td></tr>
+      <tr><th scope="row">Respiro<small><code>TITLE_GAP</code></small></th><td data-r="Quando aparece e some">{{fato:tempo.respiro_s}} s entre o fim da abertura e a primeira coisa da letra (linha ou contagem).</td><td data-r="Quando existe">Sempre que há abertura.</td><td data-r="Efeito na duração">Faz parte da conta. Nenhuma linha aparece antes do fim da abertura mais o respiro.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Letra</th></tr>
+      <tr><th scope="row"><a class="termo" href="#termo-contagem">Contagem</a><small><code>countdown_events</code></small></th><td data-r="Quando aparece e some">Nos {{fato:tempo.contagem_s}} s antes da primeira palavra da linha, com três, dois e um pontos (ou o desenho escolhido).</td><td data-r="Quando existe">Antes de uma linha cantada {{fato:tempo.contagem_pausa_s}} s ou mais depois do fim da anterior, ou do início da música. O silêncio acrescentado não conta, então não cria contagem. Exige <code>countdown</code> diferente de <code>none</code>.</td><td data-r="Efeito na duração">Nenhum. Mas, quando existe, é ela que marca o começo da letra na conta da abertura.</td></tr>
+      <tr><th scope="row">Linhas<small><code>layout_events</code></small></th><td data-r="Quando aparece e some">Aparecem até {{fato:tempo.linha_antes_s}} s antes de serem cantadas, assim que o <a class="termo" href="#termo-slot">slot</a> fica livre. Ficam {{fato:tempo.linha_depois_s}} s depois da última palavra. Uma linha some pelo menos {{fato:tempo.linha_min_s}} s antes de começar a linha de duas posições à frente, que usa o mesmo slot.</td><td data-r="Quando existe">Sempre. As linhas alternam entre o slot de cima e o de baixo.</td><td data-r="Efeito na duração">Nenhum. Os tempos são arredondados para centésimos sempre para fora, então nunca cortam uma palavra.</td></tr>
+      <tr><th scope="row"><code>INTRODUÇÃO</code><small><code>add_pause_counters</code></small></th><td data-r="Quando aparece e some">Do fim da abertura até a contagem normal, {{fato:tempo.contagem_s}} s antes de cantar. Mostra os segundos que faltam e uma barra que se esvazia.</td><td data-r="Quando existe">Com <code>pause_counter</code> ligado e introdução de {{fato:tempo.pausa_contador_s}} s ou mais. Se o contador ficaria com menos de {{fato:tempo.contador_min_s}} s, ele não aparece.</td><td data-r="Efeito na duração">Nenhum.</td></tr>
+      <tr><th scope="row"><code>INSTRUMENTAL</code><small><code>add_pause_counters</code></small></th><td data-r="Quando aparece e some">Do momento em que uma linha some até a contagem da seguinte.</td><td data-r="Quando existe">Com <code>pause_counter</code> ligado e pausa de {{fato:tempo.pausa_contador_s}} s ou mais entre duas linhas. Vale a mesma regra dos {{fato:tempo.contador_min_s}} s.</td><td data-r="Efeito na duração">Nenhum.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Fim</th></tr>
+      <tr><th scope="row"><code>FIM DA LETRA</code><small>e o "Acabou!"</small></th><td data-r="Quando aparece e some">Logo depois que a última linha some, até a tela final ou até o fim da música.</td><td data-r="Quando existe">Com <code>pause_counter</code> ligado e pelo menos {{fato:tempo.fim_letra_min_s}} s entre o sumiço da última linha e esse limite.</td><td data-r="Efeito na duração">Nenhum. Num final instrumental longo, também ganha a barra que se esvazia.</td></tr>
+      <tr><th scope="row">Tela final<small><code>add_outro</code></small></th><td data-r="Quando aparece e some">{{fato:tempo.final_atraso_s}} s depois que a última linha some. Num final instrumental longo, aparece só nos últimos {{fato:tempo.final_max_s}} s. Mostra o título, a marca grande e "Mais uma?", e escurece nos últimos {{fato:tempo.final_escurece_s}} s.</td><td data-r="Quando existe">Com <code>outro</code> ligado.</td><td data-r="Efeito na duração">Precisa de {{fato:tempo.final_min_s}} s. Se a música acaba antes disso, acrescenta silêncio depois dela.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3><code>plan_title</code>: quanto silêncio antes</h3>
+      <p>A conta compara o tempo livre da introdução com o mínimo que a abertura precisa. O tempo livre é o instante em que aparece a primeira coisa da letra (linha ou contagem), menos o respiro. O mínimo é a marca e, se houver título, mais o título mínimo.</p>
+      <p>Se a abertura cabe, nada é acrescentado e o título ocupa o tempo livre, até o máximo. Se não cabe, a abertura passa a durar o tamanho-alvo: a marca mais o título de quando se acrescenta tempo. O silêncio é a diferença entre esse alvo e o tempo livre, arredondada para cima em décimos de segundo. O tempo livre pode ser negativo, quando a letra aparece no instante zero. Nesse caso, o respiro também é acrescentado (<a class="arquivo" href="gh:onemoresong/ass/timeline.py#L77-L95">timeline.py#L77</a>).</p>
+    </div>
+    <ol class="lista-num blocos">
+      <li><b>Tempo livre</b><span><code>available = first_visual_start − TITLE_GAP</code></span></li>
+      <li><b>Mínimo</b><span><code>minimum = BRAND_SECONDS + TITLE_MIN</code>. O segundo termo só entra com título.</span></li>
+      <li><b>Se cabe</b><span><code>offset = 0</code>. Com título, a abertura vai até <code>min(available, BRAND_SECONDS + TITLE_MAX)</code>. Sem título, vai até o fim da marca.</span></li>
+      <li><b>Se não cabe</b><span><code>target = BRAND_SECONDS + TITLE_SHOW</code>, e o segundo termo só entra com título. <code>offset = ⌈(target − available) × 10⌉ / 10</code>.</span></li>
+    </ol>
+  </div>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3><code>plan_outro</code>: quanto silêncio depois</h3>
+      <p>Tudo é contado no tempo do vídeo, já com o silêncio da abertura. A tela final começa no mais tarde de dois instantes: o fim da última linha mais o atraso, ou o fim da música menos o máximo. Ela termina no mais tarde entre o fim da música e o próprio início mais o tempo mínimo. O que passa do fim da música vira silêncio, arredondado para cima em décimos (<a class="arquivo" href="gh:onemoresong/ass/timeline.py#L104-L115">timeline.py#L104</a>).</p>
+      <p>Sem a tela final, nada é acrescentado no fim e o vídeo acaba com a música.</p>
+    </div>
+    <ol class="lista-num blocos">
+      <li><b>Fim da música no vídeo</b><span><code>media_end = music_duration + offset</code></span></li>
+      <li><b>Fim da última linha</b><span><code>last = última palavra + offset + LINGER</code></span></li>
+      <li><b>Início</b><span><code>start = max(last + OUTRO_DELAY, media_end − OUTRO_MAX)</code></span></li>
+      <li><b>Fim e silêncio</b><span><code>end = max(media_end, start + OUTRO_SHOW)</code>; <code>padding = ⌈(end − media_end) × 10⌉ / 10</code></span></li>
+    </ol>
+  </div>
+
+  <h3 class="sub-h">Um caso de ponta a ponta <small>caso simulado, com durações ilustrativas</small></h3>
+  <p class="sub-p">Uma música de 200 s, com título preenchido e tela final ligada. A primeira palavra é cantada em 1,8 s e a última termina em 196,0 s. A primeira linha aparece no instante zero. Ela não tem contagem, porque 1,8 s é menos que {{fato:tempo.contagem_pausa_s}} s.</p>
+
+  <div class="linha-tempo" style="--c: var(--dv1)">
+    <h4>Abertura: 6,8 s de silêncio antes da música</h4>
+    <p>O tempo livre é 0 − 0,3 = −0,3 s. O mínimo é 2,5 + 3 = 5,5 s, que não cabe. O alvo é 2,5 + 4 = 6,5 s, e o silêncio é ⌈(6,5 + 0,3) × 10⌉ / 10 = 6,8 s. A letra pode aparecer a partir de 6,5 + 0,3 = 6,8 s, e a primeira palavra passa para 1,8 + 6,8 = 8,6 s. Não aparece contagem entre 6,8 s e 8,6 s, porque ela é medida a partir do início da música.</p>
+    <div class="lt-trilha" role="img" aria-label="Escala de 0 a 10 segundos. Silêncio de 0 a 6,8 s. Marca de 0 a 2,5 s, título de 2,5 a 6,5 s, a primeira linha aparece em 6,8 s e a primeira palavra é cantada em 8,6 s.">
+      <span class="lt-vao" style="--x: 0%; --w: 68%"><em>6,8 s de silêncio</em></span>
+      <i class="lt-ponto evento" style="--x: 25%"></i>
+      <i class="lt-ponto" style="--x: 65%"></i>
+      <i class="lt-ponto evento" style="--x: 68%"></i>
+      <span class="lt-fim" style="--x: 86%; --c: var(--success)"><em>primeira palavra</em></span>
+    </div>
+    <div class="lt-eixo" aria-hidden="true"><span style="--x: 2%">0 s</span><span style="--x: 68%">6,8 s</span><span style="--x: 98%">10 s</span></div>
+    <div class="legendas"><span class="legenda" style="--c: var(--dv1)"><i></i>a marca vai para o canto em 2,5 s, a letra aparece em 6,8 s</span><span class="legenda" style="--c: var(--success)"><i></i>a primeira palavra é cantada em 8,6 s</span></div>
+  </div>
+
+  <div class="linha-tempo" style="--c: var(--dv5)">
+    <h4>Fim: 3,5 s de silêncio depois da música</h4>
+    <p>A música acaba em 200 + 6,8 = 206,8 s no vídeo. A última linha some em 196 + 6,8 + 0,5 = 203,3 s. A tela final começa em max(204,3; 196,8) = 204,3 s e termina em max(206,8; 210,3) = 210,3 s. O silêncio é 210,3 − 206,8 = 3,5 s. O <code>FIM DA LETRA</code> não aparece, porque entre 203,3 s e 204,3 s há menos de {{fato:tempo.fim_letra_min_s}} s.</p>
+    <div class="lt-trilha" role="img" aria-label="Escala de 200 a 211 segundos do vídeo. A última palavra acaba em 202,8 s, a linha some em 203,3 s, a tela final começa em 204,3 s, a música acaba em 206,8 s e o vídeo acaba em 210,3 s, com 3,5 s de silêncio no fim.">
+      <i class="lt-ponto" style="--x: 25%"></i>
+      <i class="lt-ponto apagado" style="--x: 30%"></i>
+      <i class="lt-ponto evento" style="--x: 39%"></i>
+      <span class="lt-vao" style="--x: 62%; --w: 32%"><em>3,5 s de silêncio</em></span>
+      <span class="lt-fim" style="--x: 94%; --c: var(--success)"><em>fim do vídeo</em></span>
+    </div>
+    <div class="lt-eixo" aria-hidden="true"><span style="--x: 2%">200 s</span><span style="--x: 62%">206,8 s</span><span style="--x: 94%">210,3 s</span></div>
+    <div class="legendas"><span class="legenda" style="--c: var(--dv5)"><i></i>a tela final começa em 204,3 s</span><span class="legenda" style="--c: var(--success)"><i></i>o vídeo acaba em 210,3 s</span></div>
+  </div>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>Como o render aplica os dois silêncios</h3>
+      <p>A legenda desloca tudo por <code>offset</code> dentro de <code>build_ass</code>. <code>pipeline.run</code> calcula os mesmos valores com <code>ass.audio_offset</code> e <code>ass.audio_padding</code> e os entrega ao render, então a legenda e o áudio nunca discordam. O <code>-t</code> passa a ser a duração do instrumental mais os dois silêncios, e o fundo continua desenhado durante eles.</p>
+    </div>
+    <figure class="mock log"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>filtro de áudio · caso simulado, sem visualizador</span></div>
+<pre>[1:a]adelay=6800:all=1,apad=pad_dur=3.5[aout]
+-t 210.300</pre>
+      <figcaption>Montado por <a class="arquivo" href="gh:onemoresong/render.py#L151-L189">render.filter_graph</a> com os valores do caso simulado. Os valores chegam de <a class="arquivo" href="gh:onemoresong/pipeline.py#L152-L155">pipeline.py#L152</a>. Os testes <a class="arquivo" href="gh:tests/test_title.py#L106-L120">test_title.py#L106</a> e <a class="arquivo" href="gh:tests/test_customization.py#L268-L277">test_customization.py#L268</a> conferem o atraso e o silêncio no fim.</figcaption>
+    </figure>
+  </div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que a linha do tempo não faz</h3>
+    <ul>
+      <li><b>Cortar a música</b><span>Os silêncios só são acrescentados, nunca tirados. Uma introdução longa continua inteira, e o título só ocupa parte dela.</span></li>
+      <li><b>Criar contagem no silêncio acrescentado</b><span>A contagem é medida a partir do início da música, não do vídeo.</span></li>
+      <li><b>Deixar o título invadir a letra</b><span>O título sempre some antes do respiro. O teste <a class="arquivo" href="gh:tests/test_title.py#L142">test_title.py#L142</a> verifica isso.</span></li>
+      <li><b>Acrescentar tempo por causa dos contadores ou do <code>FIM DA LETRA</code></b><span>Eles só aparecem quando há espaço. Se não há, ficam de fora.</span></li>
+    </ul>
+  </div>
+</section>

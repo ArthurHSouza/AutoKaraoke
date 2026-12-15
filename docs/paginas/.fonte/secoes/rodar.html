@@ -1,0 +1,64 @@
+<section class="secao shell" id="rodar" aria-labelledby="h-rodar">
+  <div class="sec-h">
+    <p class="kick">Rodar</p>
+    <h2 id="h-rodar">{{h2}}</h2>
+    <p>O One More Song não tem instalador, imagem Docker nem serviço do sistema: é uma pasta com um <code>.venv</code> e um <code>server.py</code> que sobe na hora em que alguém abre. O <code>uv</code> monta o ambiente com as versões exatas do <code>uv.lock</code>, e o <code>torch</code> vem de um índice próprio com CUDA. O FFmpeg fica de fora do ambiente Python e precisa estar no PATH: sem ele o servidor nem sobe. Os modelos de IA não vêm no repositório; cada um é baixado para <code>models/</code> na primeira geração que precisa dele. Os comandos estão no README, em <a class="arquivo" href="gh:README.md#L917-L937">README.md#L917</a>, e o que o servidor confere ao subir está em <a class="arquivo" href="gh:server.py#L29-L53">server.main</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:stack.python}}</b>a única versão de Python aceita</span>
+    <span><b>{{fato:modelos.gb}} GB</b>de modelos, baixados no primeiro uso</span>
+    <span><b>{{fato:cfg.porta}}</b>porta padrão, só em {{fato:api.host}}</span>
+  </div>
+  <p class="fonte">Do código e do README: <code>requires-python</code> em <a class="arquivo" href="gh:pyproject.toml#L6">pyproject.toml#L6</a>, a porta em <a class="arquivo" href="gh:server.py#L19-L30">server.py#L19</a>. O tamanho dos modelos é o que o README declara em <a class="arquivo" href="gh:README.md#L926">README.md#L926</a>; não foi medido nesta varredura.</p>
+
+  <h3 class="sub-h">Instalar <small>uma vez por computador</small></h3>
+  <ol class="ciclo">
+    <li><span class="num" aria-hidden="true">1</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">deployed_code</span><code>uv sync</code></h4><p>Cria o <code>.venv</code> com o Python {{fato:stack.python}} e as versões fixadas no <code>uv.lock</code>. O <code>torch</code>, o <code>torchaudio</code> e o <code>torchvision</code> vêm do índice <code>pytorch-cu128</code>; o <code>onnxruntime</code> de CPU é barrado por <code>override-dependencies</code>. O <code>uv</code> só resolve para Windows e Linux x86_64, os sistemas em que existe PyTorch com CUDA.</p><p class="nao"><b>Não:</b> roda no macOS nem em Linux ARM; o <code>environments</code> do <code>pyproject.toml</code> não os lista. No Fedora, o <code>diffq</code> pode precisar de compilação: <code>sudo dnf install -y python3.11-devel gcc</code>.</p><a class="arquivo" href="gh:pyproject.toml#L37-L55">pyproject.toml#L37</a></div><div class="ciclo-s"><span class="chip ok mono">.venv</span></div></li>
+    <li style="--c: var(--dv5)"><span class="num" aria-hidden="true">2</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">movie</span>FFmpeg com libass no PATH</h4><p>No Windows, <code>winget install Gyan.FFmpeg</code>. No Linux, o FFmpeg da distribuição; <code>ffmpeg -filters | grep " ass "</code> confirma que o filtro de legenda existe. O fundo em gradiente animado precisa de um FFmpeg recente, testado no {{fato:stack.ffmpeg_testado}}.</p><p class="nao"><b>Não:</b> vem pelo <code>uv</code>. É um programa externo, chamado por <code>subprocess</code>.</p><a class="arquivo" href="gh:README.md#L925">README.md#L925</a></div><div class="ciclo-s"><span class="chip ok mono">ffmpeg</span><span class="chip ok mono">ffprobe</span></div></li>
+    <li style="--c: var(--dv1)"><span class="num" aria-hidden="true">3</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">play_arrow</span><code>uv run server.py</code> ou um lançador</h4><p>Sobe a interface em <code>http://{{fato:api.host}}:{{fato:cfg.porta}}</code> e abre o navegador. Os dois lançadores fazem o mesmo com dois cliques; ver <a href="#rodar-lancadores">os lançadores</a>.</p><a class="arquivo" href="gh:server.py#L29-L53">server.py#L29</a></div><div class="ciclo-s"><span class="chip primario mono">127.0.0.1</span></div></li>
+    <li style="--c: var(--dv3)"><span class="num cheio" aria-hidden="true">4</span><div class="ciclo-c"><h4><span class="material-symbols-rounded" aria-hidden="true">download</span>A primeira geração baixa os modelos</h4><p>Cada modelo é carregado sob demanda e guardado numa subpasta de <code>models/</code>: o separador na primeira vez que a voz é separada (<code>models/separator</code>), o Whisper na primeira <a class="termo" href="#termo-transcricao">transcrição</a> (<code>models/whisper</code>) e o MMS no primeiro <a class="termo" href="#termo-alinhamento">alinhamento</a> de letra colada (<code>models/mms_fa</code>). Só esse download precisa de internet.</p><p class="nao"><b>Não:</b> baixa nada ao subir o servidor. Quem só usa a transcrição nunca baixa o MMS. Nunca mova uma pasta <code>models--X</code> para fora de <code>models/whisper</code>: é um cache do Hugging Face.</p><a class="arquivo" href="gh:onemoresong/lyrics/transcribe.py#L13-L14">transcribe.py#L13</a></div><div class="ciclo-s"><span class="chip aviso mono">{{fato:modelos.gb}} GB</span></div></li>
+  </ol>
+
+  <h3 class="sub-h" id="rodar-subida">O que o <code>server.py</code> faz ao subir <small>na ordem do código</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Situação</th><th scope="col">O que aparece no terminal</th><th scope="col">O que fazer</th><th scope="col">Saída</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Antes do Python, só nos lançadores</th></tr>
+      <tr><th scope="row">Sem <code>.venv</code><small>.bat#L8-L13 · .sh#L7-L11</small></th><td data-r="O que aparece no terminal"><code>Nao encontrei o ambiente .venv nesta pasta.</code> e a janela espera uma tecla.</td><td data-r="O que fazer">Rodar <code>uv sync</code> na pasta do projeto.</td><td data-r="Saída">código 1</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Dentro de <code>server.main</code></th></tr>
+      <tr><th scope="row"><code>ONEMORESONG_PORT</code> não numérica<small>server.py#L30</small></th><td data-r="O que aparece no terminal">Traceback com <code>ValueError: invalid literal for int()</code>. Não há mensagem própria.</td><td data-r="O que fazer">Usar só dígitos; ver <a href="#configuracao">Configuração</a>.</td><td data-r="Saída">código 1</td></tr>
+      <tr><th scope="row">Algo já responde na porta<small>server.py#L22-L37</small></th><td data-r="O que aparece no terminal"><code>O One More Song já está aberto em http://127.0.0.1:{{fato:cfg.porta}}.</code></td><td data-r="O que fazer">Nada: o navegador abre na instância que já roda. A sonda espera {{fato:server.sonda_s}} s e supõe que quem responde é o próprio programa.</td><td data-r="Saída">código 0, sem subir outro</td></tr>
+      <tr><th scope="row">Sem <code>ffmpeg</code> ou <code>ffprobe</code> no PATH<small>server.py#L38-L41</small></th><td data-r="O que aparece no terminal"><code>Não encontrei ffmpeg e ffprobe no PATH. Instale o FFmpeg; se acabou de instalar, abra um terminal novo (no VS Code, reinicie o VS Code) e rode de novo.</code></td><td data-r="O que fazer">Instalar o FFmpeg e abrir um terminal novo, para o PATH ser relido.</td><td data-r="Saída">código 1</td></tr>
+      <tr><th scope="row">Sem permissão para criar <code>logs/</code><small>log.py#L26-L33</small></th><td data-r="O que aparece no terminal"><code>Não consegui abrir o arquivo de log: …</code> com o erro do sistema.</td><td data-r="O que fazer">Liberar a escrita ou mover os dados com <code>ONEMORESONG_DATA_DIR</code>. O servidor sobe mesmo assim, com log só no terminal.</td><td data-r="Saída">segue</td></tr>
+      <tr><th scope="row">Tudo certo<small>server.py#L47-L53</small></th><td data-r="O que aparece no terminal"><code>One More Song em http://127.0.0.1:{{fato:cfg.porta}}</code> e <code>Para encerrar, feche esta janela (ou aperte Ctrl+C).</code></td><td data-r="O que fazer">O navegador abre {{fato:server.navegador_s}} s depois, salvo com <code>ONEMORESONG_NO_BROWSER=1</code>.</td><td data-r="Saída">roda até Ctrl+C</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-h" id="rodar-lancadores">Os lançadores <small>dois cliques no lugar do terminal</small></h3>
+  <div class="grade" style="--cols: 2; --min: 280px">
+    <article class="cartao" style="--c: var(--dv5)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">desktop_windows</span>Windows</span>
+      <h3><code>Abrir One More Song.bat</code></h3>
+      <p>Troca o console para UTF-8, entra na pasta do arquivo e confere o <code>.venv</code>. Se o <code>ffmpeg</code> não está no PATH desta sessão, procura a instalação do winget em <code>%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg*</code> e a acrescenta só para esta janela. Depois roda <code>.venv\Scripts\python.exe server.py</code> e pausa se ele sair com erro.</p>
+      <p class="nao"><b>Não:</b> instala nada nem roda <code>uv sync</code>. Fechar a janela preta encerra o servidor.</p>
+      <a class="arquivo" href="gh:Abrir One More Song.bat#L1-L27">Abrir One More Song.bat</a>
+    </article>
+    <article class="cartao" style="--c: var(--dv1)">
+      <span class="rotulo"><span class="material-symbols-rounded" aria-hidden="true">terminal</span>Linux</span>
+      <h3><code>abrir-one-more-song.sh</code></h3>
+      <p>Entra na pasta do script, confere o <code>.venv/bin/python</code> e roda <code>server.py</code>. Se o servidor sair com erro, espera um Enter para a mensagem não sumir com a janela.</p>
+      <p class="nao"><b>Não:</b> procura o FFmpeg fora do PATH, como o <code>.bat</code> faz. O <code>.gitattributes</code> mantém o arquivo com fim de linha LF.</p>
+      <a class="arquivo" href="gh:abrir-one-more-song.sh#L1-L13">abrir-one-more-song.sh</a>
+    </article>
+  </div>
+
+  <div class="nota" style="--c: var(--info)"><span class="material-symbols-rounded" aria-hidden="true">memory</span><div><p><b>Testado em, não requisito mínimo.</b> O README registra o ambiente onde o programa foi testado: {{fato:hw.testado_sistemas}}, placa {{fato:hw.testado_gpu}}, FFmpeg {{fato:stack.ffmpeg_testado}}, cerca de {{fato:hw.disco_gb}} GB de disco. A placa NVIDIA é recomendada; sem ela tudo roda na CPU, bem mais devagar. VRAM mínima e tempo de geração sem GPU: não medidos; falta rodar uma geração numa máquina sem placa NVIDIA e numa placa com menos memória (<a class="arquivo" href="gh:README.md#L919-L927">README.md#L919</a>).</p></div></div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que fica de fora, de propósito</h3>
+    <ul>
+      <li><b>Acesso de outra máquina</b><span>O <code>HOST</code> é fixo em <code>{{fato:api.host}}</code>; nenhuma variável o muda. A API não tem login porque só este computador alcança a porta (<a href="#api">API</a>).</span></li>
+      <li><b>Servidor de produção, Docker, CI</b><span>Não existem. O programa roda onde foi instalado, aberto por quem vai usar.</span></li>
+      <li><b>Instalar o FFmpeg</b><span>O <code>uv</code> instala só pacotes Python. O FFmpeg vem do winget ou da distribuição.</span></li>
+    </ul>
+  </div>
+</section>

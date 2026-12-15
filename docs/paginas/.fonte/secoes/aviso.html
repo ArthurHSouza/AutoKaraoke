@@ -1,0 +1,75 @@
+<section class="secao shell" id="aviso" aria-labelledby="h-aviso">
+  <div class="sec-h">
+    <p class="kick">Aviso de qualidade</p>
+    <h2 id="h-aviso">{{h2}}</h2>
+    <p>O <a class="termo" href="#termo-aviso-de-qualidade">aviso de qualidade</a> não é uma nota nem um bloqueio: é uma frase só, com o motivo, que aparece embaixo do vídeo pronto. Ao fim da etapa 2, <code>assess_quality</code> confere até {{fato:qualidade.sinais|extenso}} sinais na ordem do código e devolve a frase do primeiro que falha; se nenhum falha, devolve <code>None</code> e nada aparece. O README dá o motivo do formato: uma nota não diz o que fazer, e cada frase diz. Os limiares são constantes do código, calibradas pelo autor em {{fato:qualidade.cal_musicas|extensa}} músicas de teste, e nenhuma opção da tela os muda. Tudo mora em <a class="arquivo" href="gh:onemoresong/lyrics/quality.py#L12-L57">lyrics/quality.py</a>.</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:qualidade.sinais}}</b>sinais, e só o primeiro que falha vira aviso</span>
+    <span><b>{{fato:voz.db_abaixo_pico}} dB</b>abaixo do pico da voz ainda contam como voz ativa</span>
+    <span><b>{{fato:qualidade.cal_musicas}}</b>músicas de teste na calibração dos limiares</span>
+  </div>
+  <p class="fonte">Do código no commit do carimbo: <code>CTC_MIN_MEDIAN_SCORE</code>, <code>WHISPER_MIN_MEDIAN_PROB</code>, <code>LANGUAGE_MIN_PROB</code> e <code>MIN_COVERAGE</code> em <a class="arquivo" href="gh:onemoresong/lyrics/quality.py#L14-L17">quality.py#L14</a>; <code>ACTIVITY_BELOW_PEAK_DB</code> em <a class="arquivo" href="gh:onemoresong/audio/activity.py#L11">activity.py#L11</a>. A calibração é do autor, registrada em <a class="arquivo" href="gh:docs/decisoes.md#L417-L430">decisoes.md#L417</a>.</p>
+
+  <h3 class="sub-h">Os sinais, na ordem em que o código confere <small>o primeiro que falha devolve o aviso</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Sinal</th><th scope="col">Acende quando</th><th scope="col">Medido na calibração (voz difícil × voz clara)</th><th scope="col">Frase literal que aparece</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Sem letra colada: <a class="termo" href="#termo-transcricao">transcrição</a> pelo Whisper</th></tr>
+      <tr><th scope="row">1 · Certeza do idioma<small><code>language_prob</code>, quality.py#L44</small></th><td data-r="Acende quando">abaixo de {{fato:qualidade.idioma}}. Só existe quando o idioma é detectado: escolher o idioma na tela tira este sinal da conta.</td><td data-r="Medido na calibração (voz difícil × voz clara)">{{fato:qualidade.cal_idioma_dificil}} × {{fato:qualidade.cal_idioma_clara}}. Na voz difícil, o Whisper achou que era ucraniano.</td><td data-r="Frase literal que aparece"><code>A transcrição automática provavelmente está errada (não foi possível identificar o idioma da voz). Cole a letra correta (ou escolha o idioma) para sincronizá-la.</code></td></tr>
+      <tr><th scope="row">2 · Cobertura da voz ativa<small><code>coverage</code>, quality.py#L46</small></th><td data-r="Acende quando">abaixo de {{fato:qualidade.cobertura}}: menos dessa fração da <a class="termo" href="#termo-voz-ativa">voz ativa</a> caiu dentro de alguma linha transcrita.</td><td data-r="Medido na calibração (voz difícil × voz clara)">{{fato:qualidade.cal_cobertura_dificil}} × {{fato:qualidade.cal_cobertura_clara}}</td><td data-r="Frase literal que aparece"><code>A transcrição automática provavelmente está errada (boa parte do canto ficou sem letra). Cole a letra correta (ou escolha o idioma) para sincronizá-la.</code></td></tr>
+      <tr><th scope="row">4 · Confiança da transcrição<small>mediana, quality.py#L55</small></th><td data-r="Acende quando">a mediana, por linha, da probabilidade das palavras fica abaixo de {{fato:qualidade.whisper_mediana}}.</td><td data-r="Medido na calibração (voz difícil × voz clara)">voz difícil: sem número, a transcrição foi recusada antes; voz clara: {{fato:qualidade.cal_whisper_clara}}</td><td data-r="Frase literal que aparece"><code>A transcrição automática provavelmente está errada (confiança baixa). Cole a letra correta (ou escolha o idioma) para sincronizá-la.</code></td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Com letra colada, sem marcações: <a class="termo" href="#termo-alinhamento">alinhamento</a> pelo MMS</th></tr>
+      <tr><th scope="row">3 · Confiança do alinhamento<small>mediana, quality.py#L52</small></th><td data-r="Acende quando">a mediana, por linha, da confiança do CTC fica abaixo de {{fato:qualidade.ctc_mediana}}.</td><td data-r="Medido na calibração (voz difícil × voz clara)">{{fato:qualidade.cal_ctc_dificil}} × {{fato:qualidade.cal_ctc_clara}}</td><td data-r="Frase literal que aparece"><code>A voz desta música é difícil de reconhecer e a sincronização pode estar errada. Use a sincronização assistida: marque o início das linhas ouvindo a música.</code></td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Com marcações de linha</th></tr>
+      <tr><th scope="row">Nenhum sinal<small>timed.py#L88-L89</small></th><td data-r="Acende quando">nunca. Com <a class="termo" href="#termo-ancora">âncoras</a>, o aviso é <code>None</code> sem olhar a confiança.</td><td data-r="Medido na calibração (voz difícil × voz clara)">voz difícil com {{fato:qualidade.cal_marcas}} marcações: erro de {{fato:qualidade.cal_marcas_erro}} nos tempos de referência</td><td data-r="Frase literal que aparece">Nenhuma. O comentário do código diz o motivo: quem marcou já conferiu o tempo das linhas.</td></tr>
+    </tbody>
+  </table>
+  <p class="fonte">Os números medidos ficam nos comentários de <a class="arquivo" href="gh:onemoresong/lyrics/quality.py#L12-L17">quality.py#L12-L17</a> e no README §F.3. A numeração segue a ordem do corpo de <code>assess_quality</code>: o sinal 3 vem antes do 4 no código, mas os dois nunca valem na mesma geração.</p>
+
+  <div class="ci" style="--esq: .62fr">
+    <div class="ci-t">
+      <h3>Por que mediana, e mediana de quê</h3>
+      <p>Os sinais 3 e 4 usam a mediana, não a média. O README explica: numa música clara com poucas palavras mal alinhadas, a média cai e a mediana continua alta; numa música com metade das linhas erradas, a mediana cai. É essa diferença que o aviso quer separar.</p>
+      <p>A conta é por linha. Cada linha vale a média da confiança das palavras dela (<a class="arquivo" href="gh:onemoresong/timing.py#L32-L35">Line.score</a>), as linhas são ordenadas e o código pega o elemento do meio, <code>scores[len(scores) // 2]</code>. Palavra sem confiança (<code>None</code>, sem letra latina) fica fora da conta.</p>
+    </div>
+    <div class="ci-c">
+      <div class="fluxo">
+        <div class="fluxo-p"><span class="material-symbols-rounded" aria-hidden="true">graphic_eq</span><b>Quadros de {{fato:voz.quadro_cobertura_s}} s</b><small>volume em dB RMS da faixa de voz</small></div>
+        <span class="material-symbols-rounded fluxo-seta" aria-hidden="true">arrow_forward</span>
+        <div class="fluxo-p" style="--c: var(--dv5)"><span class="material-symbols-rounded" aria-hidden="true">equalizer</span><b>Pico = percentil {{fato:voz.percentil_pico}}</b><small>um estalo isolado não vira referência</small></div>
+        <span class="material-symbols-rounded fluxo-seta" aria-hidden="true">arrow_forward</span>
+        <div class="fluxo-p" style="--c: var(--dv3)"><span class="material-symbols-rounded" aria-hidden="true">mic</span><b>Voz ativa</b><small>até {{fato:voz.db_abaixo_pico}} dB abaixo do pico</small></div>
+        <span class="material-symbols-rounded fluxo-seta" aria-hidden="true">arrow_forward</span>
+        <div class="fluxo-p" style="--c: var(--success)"><span class="material-symbols-rounded" aria-hidden="true">percent</span><b>Cobertura</b><small>voz ativa dentro de alguma linha ÷ voz ativa</small></div>
+      </div>
+      <p>O critério de voz é só volume, e funciona porque a faixa já é a voz separada: no vocal, silêncio é silêncio (README §F.1). O alinhamento usa o mesmo critério em quadros de {{fato:align.quadro_ms}} ms, com buracos menores que {{fato:voz.buraco_s}} s contados como voz; a cobertura não preenche buracos. Sem nenhum quadro de voz ativa, a cobertura conta como total e o sinal 2 não acende. Código: <a class="arquivo" href="gh:onemoresong/audio/activity.py#L14-L22">activity.py</a>, <a class="arquivo" href="gh:onemoresong/lyrics/quality.py#L20-L35">quality.py#L20-L35</a>.</p>
+    </div>
+  </div>
+
+  <h3 class="sub-h">A calibração <small>do autor, em 09/11/2026, nas músicas de teste</small></h3>
+  <table class="tabela">
+    <thead><tr><th scope="col">Cenário</th><th scope="col" class="cel-num">Tempo da etapa</th><th scope="col">Resultado nos tempos de referência</th><th scope="col">O que o aviso fez</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Voz difícil: <code>samples/MusicTest.mp3</code>, voz cerca de {{fato:qualidade.cal_voz_db}} dB abaixo dos instrumentos</th></tr>
+      <tr><th scope="row">Automático, sem letra</th><td class="cel-num" data-r="Tempo da etapa">{{fato:qualidade.cal_auto_dificil_s}} s</td><td data-r="Resultado nos tempos de referência">O Whisper só alucinou, o texto inteiro foi filtrado e a geração parou com <code>Não foi possível reconhecer a letra. Cole a letra para sincronizá-la.</code></td><td data-r="O que o aviso fez">Nada: não houve vídeo. Ver <a href="#falhas">Quando dá errado</a>.</td></tr>
+      <tr><th scope="row">Letra colada</th><td class="cel-num" data-r="Tempo da etapa">{{fato:qualidade.cal_colada_dificil_s}} s</td><td data-r="Resultado nos tempos de referência">{{fato:qualidade.cal_colada_certos}} tempos certos: erro de {{fato:qualidade.cal_meio_erro}} no meio da música e de cerca de {{fato:qualidade.cal_inicio_erro_s}} s no início.</td><td data-r="O que o aviso fez">Acendeu o sinal 3 e sugeriu a <a class="termo" href="#termo-sincronizacao-assistida">sincronização assistida</a>.</td></tr>
+      <tr><th scope="row">Letra e {{fato:qualidade.cal_marcas}} marcações</th><td class="cel-num" data-r="Tempo da etapa">{{fato:qualidade.cal_marcas_s}} s</td><td data-r="Resultado nos tempos de referência">Erro de {{fato:qualidade.cal_marcas_erro}}.</td><td data-r="O que o aviso fez">Nenhum aviso, como o código manda com marcações.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup">Voz clara: <code>samples/STARBENDERS - Time Stops</code></th></tr>
+      <tr><th scope="row">Automático, sem letra</th><td class="cel-num" data-r="Tempo da etapa">{{fato:qualidade.cal_auto_clara_s}} s</td><td data-r="Resultado nos tempos de referência">{{fato:qualidade.cal_auto_clara_linhas}} linhas, uma por verso, idioma inglês com certeza {{fato:qualidade.cal_idioma_clara}}.</td><td data-r="O que o aviso fez">Nenhum aviso.</td></tr>
+    </tbody>
+  </table>
+  <p class="fonte">Calibração do autor, 09/11/2026, numa máquina com RTX 5060 Ti. Registro em <a class="arquivo" href="gh:docs/decisoes.md#L417-L430">decisoes.md#L417-L430</a> e no README §F.3. Os tempos de referência de <code>MusicTest.mp3</code> estão em <a class="arquivo" href="gh:docs/decisoes.md#L444-L448">decisoes.md#L444</a>. O projeto não tem produção: quantas gerações acendem o aviso no uso real não é medido, e falta um registro do campo <code>warning</code> de cada geração para medir.</p>
+
+  <div class="nota barra" style="--c: var(--warning)"><span class="material-symbols-rounded" aria-hidden="true">warning</span><div><p><b>Calibrar com {{fato:qualidade.cal_musicas|extensa}} músicas não é estatística.</b> O README avisa: os limiares separam bem as músicas de teste e fazem sentido físico, mas não foram medidos numa coleção grande. Um aviso que não aparece não prova que a sincronização está certa; por isso existem a prévia e o player.</p></div></div>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que o aviso não faz</h3>
+    <ul>
+      <li><b>Não bloqueia</b><span>O vídeo e a legenda já estão gravados em <code>output/</code> quando o aviso aparece. Ele chega no campo <code>warning</code> do resultado do <a class="termo" href="#termo-job">job</a>, e a tela mostra a frase com o botão <code>Refazer com a sincronização assistida</code> (<a class="arquivo" href="gh:frontend/js/job.js#L108">job.js#L108</a>). O botão é o mesmo para qualquer frase, até as que pedem para colar a letra.</span></li>
+      <li><b>Não corrige os tempos</b><span>As correções por voz ativa acontecem antes, no alinhamento (<a href="#letra">Letra com tempo</a>). O aviso só lê o resultado.</span></li>
+      <li><b>Não avalia letra inteira sem alfabeto latino</b><span>Nenhuma palavra ganha confiança, a lista de medianas fica vazia e <code>assess_quality</code> devolve <code>None</code> (<a class="arquivo" href="gh:onemoresong/lyrics/quality.py#L48-L50">quality.py#L48</a>).</span></li>
+      <li><b>Não se recalcula sozinho</b><span>A frase é gravada no <code>timings_&lt;chave&gt;.json</code> do <a class="termo" href="#termo-cache">cache</a>. Mudar um limiar não muda o aviso de uma música já em cache enquanto <code>CACHE_VERSION</code> não subir (<a class="arquivo" href="gh:onemoresong/lyrics/timed.py#L79-L98">timed.py#L79</a>). Ver <a href="#como-mudar">Como mudar sem quebrar</a>.</span></li>
+    </ul>
+  </div>
+  <p class="fonte">Os testes que seguram as frases e os limiares: <a class="arquivo" href="gh:tests/test_lyrics.py#L125-L135">test_assess_quality</a>, <a class="arquivo" href="gh:tests/test_lyrics.py#L138-L150">test_vocal_activity_and_coverage</a> e <a class="arquivo" href="gh:tests/test_lyrics.py#L184-L192">test_get_timed_lyrics_transcription_result</a>.</p>
+</section>

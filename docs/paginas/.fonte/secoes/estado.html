@@ -1,0 +1,39 @@
+<section class="secao shell" id="estado" aria-labelledby="h-estado">
+  <div class="sec-h">
+    <p class="kick">Estado do projeto</p>
+    <h2 id="h-estado">{{h2}}</h2>
+    <p>O caminho de uma música até o MP4 está completo: música inteira ou faixas separadas, com ou sem letra, com ou sem marcações, a personalização e o passo Publicar para subir à mão. O que não está ligado depende de fora do código. O <a class="termo" href="#termo-envio-direto">envio direto</a> ao YouTube está implementado e testado com um serviço falso, mas fica desligado até o projeto do Google passar pela auditoria, porque vídeos de um projeto não verificado ficam privados para sempre. Esta seção separa o que está pronto, o que funciona com limite, o que está só planejado e o que não existe, com base no código e na seção Estado do README (<a class="arquivo" href="gh:README.md#L1251-L1271">README.md#L1251</a>).</p>
+  </div>
+  <div class="hstat est">
+    <span><b>{{fato:stack.versao}}</b>versão no <code>pyproject.toml</code></span>
+    <span><b>{{fato:testes.total}}</b>testes, nenhum da interface</span>
+    <span><b>desligado</b>o envio direto, até a auditoria</span>
+  </div>
+  <p class="fonte">Do código e dos docs no SHA do carimbo. A plataforma testada é a que o README registra (<a class="arquivo" href="gh:README.md#L923">README.md#L923</a>).</p>
+
+  <table class="tabela">
+    <thead><tr><th scope="col">O quê</th><th scope="col">Como está</th><th scope="col">O que falta</th><th scope="col">Quem destrava</th></tr></thead>
+    <tbody>
+      <tr class="grupo"><th colspan="4" scope="colgroup"><span class="chip ok">pronto</span></th></tr>
+      <tr><th scope="row">A geração completa<small>pipeline.py</small></th><td data-r="Como está">Música misturada ou faixas separadas; sem letra (<a class="termo" href="#termo-transcricao">transcrição</a>), letra colada (<a class="termo" href="#termo-alinhamento">alinhamento</a>) ou <a class="termo" href="#termo-sincronizacao-assistida">sincronização assistida</a>; legenda e vídeo com {{fato:cfg.opcoes}} opções (<a href="#geracao">Uma geração</a>).</td><td data-r="O que falta">Nada para o uso pessoal.</td><td data-r="Quem destrava">—</td></tr>
+      <tr><th scope="row">Publicar à mão<small>publish/</small></th><td data-r="Como está">Título, descrição bilíngue, tags e thumbnail em {{fato:publicar.estilos}} estilos, prontos para copiar e subir pelo site do YouTube (<a href="#publicar">Publicar</a>).</td><td data-r="O que falta">Nada.</td><td data-r="Quem destrava">—</td></tr>
+      <tr><th scope="row">Cache e limpeza<small>cache.py</small></th><td data-r="Como está">Separação e tempos guardados por música, limpeza pela tela (<a href="#armazenamento">Armazenamento</a>).</td><td data-r="O que falta">Nenhuma limpeza automática; é escolha, não pendência.</td><td data-r="Quem destrava">—</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup"><span class="chip aviso">funciona com limite</span></th></tr>
+      <tr><th scope="row">Envio direto ao YouTube<small>publish/youtube.py</small></th><td data-r="Como está">Implementado: autorização, envio resumível, thumbnail. Desligado: <code>status()</code> só liga com <code>"auditado": true</code> em <code>credenciais/youtube.json</code> e uma credencial <code>client_secret*.json</code> (<a class="arquivo" href="gh:onemoresong/publish/youtube.py#L61-L66">youtube.py#L61</a>).</td><td data-r="O que falta">A auditoria do projeto no Google (“YouTube API Services – Audit and Quota Extension”). Enquanto isso, a subida é à mão.</td><td data-r="Quem destrava">O dono do projeto no Google Cloud.</td></tr>
+      <tr><th scope="row">Letra não latina colada<small>lyrics/align.py</small></th><td data-r="Como está">O alinhamento só entende <code>a–z</code> e o apóstrofo; palavra sem letra latina fica com duração zero.</td><td data-r="O que falta">Um alinhador com outros alfabetos. Hoje, para japonês, coreano ou russo: deixar a letra vazia e usar a transcrição.</td><td data-r="Quem destrava">Quem trocar o modelo de alinhamento (<a href="#licencas">Licenças</a>).</td></tr>
+      <tr><th scope="row">Plataformas<small>pyproject.toml</small></th><td data-r="Como está">Testado em {{fato:hw.testado_sistemas}}. O <code>uv</code> só resolve para Windows e Linux x86_64.</td><td data-r="O que falta">macOS e Linux ARM ficam fora: o PyTorch com CUDA não existe neles.</td><td data-r="Quem destrava">—</td></tr>
+      <tr><th scope="row">Uso comercial<small>README · direitos-autorais.md</small></th><td data-r="Como está">O alinhador MMS é não comercial, e os pesos da separação não têm licença comercial explícita.</td><td data-r="O que falta">Trocar o alinhamento e a separação por modelos com licença permissiva.</td><td data-r="Quem destrava">Decisão do dono; ver <a href="#licencas">Licenças</a>.</td></tr>
+      <tr class="grupo"><th colspan="4" scope="colgroup"><span class="chip info">planejado</span></th></tr>
+      <tr><th scope="row">Forma de onda real na barra da assistida<small>README.md#L1270</small></th><td data-r="Como está">Adiado.</td><td data-r="O que falta">Gerar os picos da voz no servidor.</td><td data-r="Quem destrava">Quem mantém o código.</td></tr>
+      <tr><th scope="row">Testes automáticos da interface<small>README.md#L1271</small></th><td data-r="Como está">A interface é conferida à mão num navegador.</td><td data-r="O que falta">Um executor de testes para <code>frontend/js/</code>.</td><td data-r="Quem destrava">Quem mantém o código.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="fora"><h3><span class="material-symbols-rounded" aria-hidden="true">do_not_disturb_on</span>O que não existe no projeto</h3>
+    <ul>
+      <li><b>Lint</b><span>Não há lint no projeto: nenhum arquivo configura um linter e nada o roda. O README lista <code>uvx ruff check --select F,E9 onemoresong tests server.py</code> como portão (<a class="arquivo" href="gh:README.md#L969">README.md#L969</a>), mas é um comando avulso, sem configuração no <code>pyproject.toml</code> nem CI.</span></li>
+      <li><b>CI</b><span>Não há workflow no repositório. Os testes rodam quando alguém roda <code>uv run pytest</code>.</span></li>
+      <li><b>Produção</b><span>Não há servidor nem deploy. Cada instalação é um computador; não existe número de uso para medir.</span></li>
+    </ul>
+  </div>
+</section>
